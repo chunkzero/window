@@ -58,12 +58,11 @@ public final class WindowValidationExtension implements ValidationExtension {
                 InspectorState.instance().descriptors().stream()
                         .filter(value -> value.resource().getNamespace().equals(namespace))
                         .findFirst()
-                        .orElseThrow(
-                                () ->
-                                        new AssertionError(
-                                                "active ResourceManager has no Window descriptor"
-                                                        + " for "
-                                                        + namespace));
+                        .orElseThrow(() ->
+                                new AssertionError(
+                                        "active ResourceManager has no Window descriptor"
+                                                + " for "
+                                                + namespace));
         if (!descriptor.valid()) {
             throw new AssertionError("active Window descriptor is invalid: " + descriptor.error());
         }
@@ -113,10 +112,9 @@ public final class WindowValidationExtension implements ValidationExtension {
         consumedFrames.add(frameKey(currentFrame));
         InspectorState.instance()
                 .firstMismatch()
-                .ifPresent(
-                        value -> {
-                            throw new AssertionError(value);
-                        });
+                .ifPresent(value -> {
+                    throw new AssertionError(value);
+                });
         context.artifacts()
                 .retainText(id, "window_frame", "json", JSON.toJson(currentFrame.json()));
         context.artifacts()
@@ -134,13 +132,11 @@ public final class WindowValidationExtension implements ValidationExtension {
                 .filter(frame -> frame.frameId() > afterFrameId)
                 .filter(frame -> !consumedFrames.contains(frameKey(frame)))
                 .filter(frame -> reason.equals(frame.json().get("reason").getAsString()))
-                .filter(
-                        frame -> {
-                            JsonObject correlation = frame.json().getAsJsonObject("correlation");
-                            return surfaceKind.equals(correlation.get("surface_kind").getAsString())
-                                    && semanticId.equals(
-                                            correlation.get("semantic_id").getAsString());
-                        })
+                .filter(frame -> {
+                    JsonObject correlation = frame.json().getAsJsonObject("correlation");
+                    return surfaceKind.equals(correlation.get("surface_kind").getAsString())
+                            && semanticId.equals(correlation.get("semantic_id").getAsString());
+                })
                 .reduce((first, second) -> second)
                 .orElse(null);
     }
@@ -217,15 +213,14 @@ public final class WindowValidationExtension implements ValidationExtension {
 
         FramebufferMetrics framebuffer =
                 context.client()
-                        .computeOnClient(
-                                client ->
-                                        new FramebufferMetrics(
-                                                client.getWindow().getWidth()
-                                                        / client.getWindow().getGuiScaledWidth(),
-                                                client.getWindow().getHeight()
-                                                        / client.getWindow().getGuiScaledHeight(),
-                                                client.getWindow().getWidth(),
-                                                client.getWindow().getHeight()));
+                        .computeOnClient(client ->
+                                new FramebufferMetrics(
+                                        client.getWindow().getWidth()
+                                                / client.getWindow().getGuiScaledWidth(),
+                                        client.getWindow().getHeight()
+                                                / client.getWindow().getGuiScaledHeight(),
+                                        client.getWindow().getWidth(),
+                                        client.getWindow().getHeight()));
         List<ArtifactBounds> geometry = new ArrayList<>();
         for (RenderObservation.GlyphQuad glyph : observed.glyphs()) {
             int left = Math.max(0, (int) Math.floor(glyph.left() * framebuffer.scaleX()));

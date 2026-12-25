@@ -31,37 +31,33 @@ public final class DescriptorCatalog {
         List<Descriptor> descriptors = new ArrayList<>();
         candidates.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .forEach(
-                        entry -> {
-                            Resource resource = entry.getValue();
-                            try (InputStream input = resource.open()) {
-                                byte[] bytes = readBounded(input, MAX_DESCRIPTOR_BYTES);
-                                JsonObject json =
-                                        JsonParser.parseString(
-                                                        new String(
-                                                                bytes,
-                                                                java.nio.charset.StandardCharsets
-                                                                        .UTF_8))
-                                                .getAsJsonObject();
-                                int schema = requiredSchema(json);
-                                String validationError = validateResources(resources, json);
-                                descriptors.add(
-                                        new Descriptor(
-                                                entry.getKey(),
-                                                resource.sourcePackId(),
-                                                schema,
-                                                sha256(bytes),
-                                                bytes,
-                                                json,
-                                                validationError));
-                            } catch (IOException | RuntimeException error) {
-                                descriptors.add(
-                                        Descriptor.invalid(
-                                                entry.getKey(),
-                                                resource.sourcePackId(),
-                                                error.toString()));
-                            }
-                        });
+                .forEach(entry -> {
+                    Resource resource = entry.getValue();
+                    try (InputStream input = resource.open()) {
+                        byte[] bytes = readBounded(input, MAX_DESCRIPTOR_BYTES);
+                        JsonObject json =
+                                JsonParser.parseString(
+                                                new String(
+                                                        bytes,
+                                                        java.nio.charset.StandardCharsets.UTF_8))
+                                        .getAsJsonObject();
+                        int schema = requiredSchema(json);
+                        String validationError = validateResources(resources, json);
+                        descriptors.add(
+                                new Descriptor(
+                                        entry.getKey(),
+                                        resource.sourcePackId(),
+                                        schema,
+                                        sha256(bytes),
+                                        bytes,
+                                        json,
+                                        validationError));
+                    } catch (IOException | RuntimeException error) {
+                        descriptors.add(
+                                Descriptor.invalid(
+                                        entry.getKey(), resource.sourcePackId(), error.toString()));
+                    }
+                });
         return List.copyOf(descriptors);
     }
 
