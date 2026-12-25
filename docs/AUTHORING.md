@@ -1510,4 +1510,15 @@ Generated Kotlin is built from handles only. The abstract members of handles are
 The JVM runtime drops the helpers that served named controls: `WindowScope.buttonItem`, `buttonState`, `tooltip`,
 `toggle`, `choice`, and `enabledButton`, and `WindowView.buttonItem`, `buttonState`, and `tooltip`. Hand-written views
 bind entries with `switch`, `button`, `slot`, `sprite`, `item`, `collection`, and `anvilInput`, and set a region's
-tooltip in its source. The compiled definition is schema version 9; regenerate packs and Kotlin together.
+tooltip in its source. The compiled definition is schema version 10; regenerate packs and Kotlin together.
+
+Also new since `0.1.0-alpha.0`:
+
+- Maven artifacts and Kotlin packages moved from `dev.oglass.window` to `com.chunkzero.window`. Servers depend on the
+  [host](../README.md#servers) for their server, and `kotlin.target` selects it.
+- [Plugin options](#plugin-options) are grouped: `hudShaders` is `coreShaders.hud`.
+- Windows with an anvil input can no longer change their title at runtime unless `experimental.anvilUpdates` is set.
+- The server renders and sends HUDs itself; see [HUDs](../README.md#huds).
+
+A `WindowHost` written for an earlier nightly now also provides the player's `locale`, and calls its container
+listener's `onSettingsChange` when the player changes their language.

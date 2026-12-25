@@ -34,7 +34,7 @@ concurrency:
 env:
   CHANNEL: ${{ inputs.channel || 'nightly' }}
   # The rpp in mise.toml; the registry action requires it as an input.
-  RPP_VERSION: 0.1.0-nightly.20261225205616.g915b039b9212
+  RPP_VERSION: 0.1.0-alpha.1
 
 jobs:
   version:
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: rust java just chunkzero:rpp-nightly
+          install_args: rust java just chunkzero:rpp-beta
       - name: Check rpp matches RPP_VERSION
         run: test "$(rpp --version)" = "rpp $RPP_VERSION"
       # Shares CI's unoptimized component; published builds always compile their own.
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: java just chunkzero:rpp-nightly
+          install_args: java just chunkzero:rpp-beta
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
