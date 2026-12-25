@@ -19,6 +19,12 @@ import net.minestom.server.network.packet.server.common.ClearDialogPacket
 import net.minestom.server.network.packet.server.common.ShowDialogPacket
 import java.util.concurrent.atomic.AtomicLong
 
+/** What a prompt keeps of [text] the client sent: at most [maxLength] characters a vanilla text field accepts. */
+internal fun typed(
+    text: String,
+    maxLength: Int,
+): String = text.filter { it >= ' ' && it != '\u007f' && it != '§' }.take(maxLength)
+
 /**
  * The text prompt of [player]'s full-screen window, and the one owner of its state: [current] is the open prompt, a
  * native dialog or the anvil keyboard ([MinestomAnvilKeyboard]), and opening either kind replaces it, taking the
@@ -30,7 +36,7 @@ import java.util.concurrent.atomic.AtomicLong
  * the strip the pack's shader clips while the HUD is hidden. The keyboard holds at most 50 characters and ends with its
  * text when the player presses Escape; a click on a slot or outside the anvil may end it too.
  *
- * Either kind also ends with `null` when replaced, when a server container takes over (on the next tick), or with
+ * Either kind also ends with `null` when replaced, when the server takes it off the client (on the next tick), or with
  * [cancel]. Each end reports to its callback once, after the prompt has left [current], so a callback may open the
  * next prompt.
  */
@@ -124,7 +130,7 @@ internal class MinestomTextPrompt(
                 current.confirm -> {
                     ((event.payload as? CompoundBinaryTag)?.get(FIELD) as? StringBinaryTag)
                         ?.value()
-                        ?.take(DIALOG_MAX_LENGTH)
+                        ?.let { typed(it, DIALOG_MAX_LENGTH) }
                         ?: return
                 }
 
@@ -154,21 +160,18 @@ internal class MinestomTextPrompt(
         keyboard.close()
     }
 
-    /** Records, from the packets as the writer sends them, which prompt's dialog the client is showing. */
-    fun onWritten(packet: ServerPacket) {
-        when (packet) {
-            is ShowDialogPacket -> shown = (pending as? Pending.Dialog)?.takeIf { it.show == packet }
-            is ClearDialogPacket -> shown = null
-            else -> Unit
-        }
-    }
-
     /**
-     * Cancels the open prompt on the player's next tick when a container replaces the dialog the client is showing.
-     * A prompt whose dialog has not been sent yet is unaffected, as its dialog arrives after the container. The
-     * keyboard's anvil reports its own replacement.
+     * Follows which prompt's dialog the client is showing, from each packet as the writer sends it. A server container
+     * opening, any container closing, another dialog, and a cleared dialog each take the shown one off the client
+     * without an answer, so its prompt is cancelled on the player's next tick. A prompt whose dialog has not been sent
+     * yet is unaffected, as its dialog arrives after [packet]. The keyboard's anvil reports its own replacement.
      */
-    fun coverByContainer() {
+    fun onWritten(packet: ServerPacket) {
+        val showing = (pending as? Pending.Dialog)?.takeIf { it.show == packet }
+        if (showing != null) {
+            shown = showing
+            return
+        }
         val covered = shown?.takeIf { it === pending } ?: return
         shown = null
         player.scheduler().scheduleNextTick { cancel(covered) }

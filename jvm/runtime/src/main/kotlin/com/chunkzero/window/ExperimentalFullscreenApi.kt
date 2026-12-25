@@ -1,8 +1,8 @@
 package com.chunkzero.window
 
 /**
- * Marks full-screen window API that relies on client behaviour Window cannot fully control, such as the keyboard text
- * prompt, which disguises a vanilla anvil. Its behaviour and signature may change between releases.
+ * Marks the full-screen window API, which relies on client behaviour Window cannot fully control, such as the vanilla
+ * anvil the keyboard text prompt disguises. Its behaviour and signatures may change between releases.
  */
 @RequiresOptIn(
     message = "This full-screen window API is experimental and may change between releases.",

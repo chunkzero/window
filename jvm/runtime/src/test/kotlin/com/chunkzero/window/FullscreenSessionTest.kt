@@ -20,6 +20,7 @@ import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 
+@OptIn(ExperimentalFullscreenApi::class)
 class FullscreenSessionTest :
     StringSpec({
         fun text(component: Component) = PlainTextComponentSerializer.plainText().serialize(component)
@@ -49,6 +50,31 @@ class FullscreenSessionTest :
             host.listener.onClick()
 
             menu.plays shouldBe 2
+        }
+
+        "of overlapping controls, the smallest is hovered and clicked, whatever their names" {
+            val host = FakeFullscreenHost()
+            val manifest = FullscreenManifests.manifest()
+            val menu = manifest.fullscreens.getValue("menu")
+            val play = menu.controls.getValue("play")
+            // "next" covers "play" and comes before it by name; "secret" covers both but is in an inactive case.
+            val next = menu.controls.getValue("next").copy(x = 90, y = 90, width = 100, height = 100)
+            val secret = menu.controls.getValue("secret").copy(x = play.x, y = play.y, width = 5, height = 5)
+            val controls = sortedMapOf("next" to next, "play" to play, "secret" to secret)
+            val overlapping =
+                manifest.copy(fullscreens = mapOf("menu" to menu.copy(controls = menu.controls + controls)))
+            val view = Menu(host, definition = FullscreenDefinition(overlapping, "menu")).also { it.open() }
+
+            host.look(102, 102)
+            text(host.shown.last()) shouldContain "OUTLINE"
+            host.listener.onClick()
+            view.plays shouldBe 1
+
+            // Within the hit margin of "play" but on "next", which wins as the exact hit.
+            host.look(99, 102)
+            text(host.shown.last()) shouldNotContain "OUTLINE"
+            host.listener.onClick()
+            view.plays shouldBe 1
         }
 
         "a control in an inactive switch case is not hit" {
@@ -214,6 +240,33 @@ class FullscreenSessionTest :
             menu.scrolls shouldContainExactly listOf(1)
         }
 
+        "the cursor follows a look received while prompting once the prompt ends" {
+            val host = FakeFullscreenHost()
+            val menu = Menu(host).also { it.open() }
+
+            menu.prompt("a")
+            host.look(110, 110)
+            text(host.shown.last()) shouldNotContain "OUTLINE"
+            host.answer(null)
+
+            text(host.shown.last()) shouldContain "OUTLINE"
+            host.listener.onClick()
+            menu.plays shouldBe 1
+        }
+
+        "a prompt that asks again on null stops once the window is closed" {
+            val host = FakeFullscreenHost()
+            val menu = Menu(host)
+            val session = menu.open()
+
+            fun ask(): Unit = menu.prompt("a") { ask() }
+            session.close()
+            ask()
+            ask()
+
+            menu.prompts shouldContainExactly listOf(null, null)
+        }
+
         "a callback that opens a prompt while another replaces it leaves that prompt pending" {
             val host = FakeFullscreenHost()
             val menu = Menu(host).also { it.open() }
@@ -289,7 +342,8 @@ class FullscreenSessionTest :
 private class Menu(
     host: FullscreenHost,
     mode: FullscreenMode = FullscreenMode.UNLOCKED,
-) : FullscreenView(FullscreenDefinition(FullscreenManifests.manifest(mode), "menu"), host) {
+    definition: FullscreenDefinition = FullscreenDefinition(FullscreenManifests.manifest(mode), "menu"),
+) : FullscreenView(definition, host) {
     var count by state(0)
     var suffix by state("")
     var mode by state("off")
@@ -339,6 +393,7 @@ private class Menu(
     }
 }
 
+@OptIn(ExperimentalFullscreenApi::class)
 private class FakeFullscreenHost :
     FullscreenHost,
     OpenFullscreen {
@@ -352,6 +407,8 @@ private class FakeFullscreenHost :
     lateinit var listener: FullscreenListener
 
     override val latencyMillis = 50
+
+    override val isOpen get() = open
 
     override fun open(
         definition: FullscreenDefinition,
@@ -378,7 +435,6 @@ private class FakeFullscreenHost :
 
     override val promptOpen get() = pending != null
 
-    @ExperimentalFullscreenApi
     override fun promptText(
         initial: String,
         onEdit: (String) -> Unit,
