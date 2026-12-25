@@ -8,7 +8,8 @@ world client-assets {
         contents: list<u8>,
     }
 
-    /// The files under each of `directories`, such as `assets/minecraft/font/`, in a client jar or a directory laid
-    /// out like one. Fails when a directory holds no file.
-    export read-assets: func(source: string, directories: list<string>) -> result<list<asset>, string>;
+    /// The files at `paths` in a client jar or a directory laid out like one. A path ending in `/`, such as
+    /// `assets/minecraft/font/`, reads every file under it and fails when there is none; an absent file is left out.
+    /// The jar stays open for further calls.
+    export read-assets: func(source: string, paths: list<string>) -> result<list<asset>, string>;
 }

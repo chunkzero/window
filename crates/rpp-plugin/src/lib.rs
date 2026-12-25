@@ -69,7 +69,8 @@ pub fn compile_project(
 }
 
 /// Render the previews `previews_json` lists from a TypeScript-authored Window project, as `<name>.png` files.
-/// `client_files` are the Minecraft client's font files, if the project supplies them.
+/// `client_files` are the Minecraft client's font files and those [`preview_item_files`] asks for, if the project
+/// supplies them.
 pub fn render_previews(
     project_json: String,
     files: Vec<SourceFileInput>,
@@ -84,6 +85,14 @@ pub fn render_previews(
         window_core::pipeline::preview::render(&project, &input, &client, &requests)
     };
     render().map_err(|error| error.to_string())
+}
+
+/// The paths of the files `client_files` lacks to draw the items `previews_json` names.
+pub fn preview_item_files(client_files: Vec<SourceFileInput>, previews_json: String) -> Result<Vec<String>, String> {
+    let client = client_files.into_iter().map(|file| (file.path, file.contents)).collect();
+    window_core::pipeline::preview::requests_from_json(previews_json.as_bytes())
+        .and_then(|requests| window_core::pipeline::preview::item_files(&client, &requests))
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(target_family = "wasm")]
@@ -119,6 +128,10 @@ impl Guest for Component {
     ) -> Result<Vec<OutputFile>, String> {
         render_previews(project_json, source_files(files), source_files(client_files), previews_json)
             .map(|files| files.into_iter().map(to_wit_output_file).collect())
+    }
+
+    fn preview_item_files(client_files: Vec<SourceFile>, previews_json: String) -> Result<Vec<String>, String> {
+        preview_item_files(source_files(client_files), previews_json)
     }
 }
 

@@ -279,7 +279,8 @@ const previewed = preview(handles, [
     [lamp.at(1, 2), true],
     [lamps, [[true, false], [true]]],
     [badge, "lamp_on"],
-    [collection("products"), { count: 4, selected: 0 }],
+    [collection("products"), { count: 4, items: ["minecraft:diamond"], selected: 0 }],
+    [items("featured"), "minecraft:diamond"],
     [input("query"), "amethyst"],
     [tone, "warn"],
 ]);

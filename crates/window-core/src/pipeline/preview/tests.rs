@@ -459,6 +459,209 @@ fn default_font_text_draws_the_clients_glyphs_and_falls_back_without_one() {
     assert!(error.contains("have no `assets/minecraft/textures/font/sheet.png`"), "{error}");
 }
 
+/// Client files by path, from JSON for `.json` paths and a texture otherwise.
+fn client_files(json: &[(&str, Value)], textures: &[(&str, Texture)]) -> BTreeMap<String, Vec<u8>> {
+    let json = json.iter().map(|(path, value)| (format!("assets/{path}.json"), value.to_string().into_bytes()));
+    let textures = textures.iter().map(|(path, texture)| (format!("assets/{path}.png"), texture.encode_png().unwrap()));
+    let font = json!({ "providers": [] }).to_string().into_bytes();
+    json.chain(textures).chain([("assets/minecraft/font/default.json".to_string(), font)]).collect()
+}
+
+fn square(size: u32, rgba: impl Fn(u32, u32) -> [u8; 4]) -> Texture {
+    let pixels = (0..size * size).flat_map(|i| rgba(i % size, i / size)).collect();
+    Texture { width: size, height: size, rgba: pixels }
+}
+
+/// Renders a `generic_9x1` window whose first slot, at (8, 18), holds `item`, at `scale`.
+fn preview_item(item: &str, scale: u32, client: BTreeMap<String, Vec<u8>>) -> Result<Texture> {
+    let project = json!({ "windows": [{ "name": "shop", "container": "generic_9x1", "children": [
+        { "type": "item", "handle": { "kind": "items", "id": "icon" },
+          "slots": [{ "area": "container", "first": 0, "last": 0 }] }
+    ] }] });
+    let request = json!({ "name": "shot", "target": { "kind": "window", "name": "shop" }, "scale": scale,
+                          "state": [{ "handle": "icon", "value": { "item": item } }] });
+    render_with(project, request, Vec::new(), client)
+}
+
+fn model(id: &str) -> Value {
+    json!({ "type": "minecraft:model", "model": id })
+}
+
+#[test]
+fn an_item_draws_the_gui_model_of_its_definition_in_tinted_layers() {
+    let definition = json!({ "model": {
+        "type": "select", "property": "display_context", "fallback": model("absent"),
+        "cases": [{ "when": ["gui", "fixed"], "model": {
+            "type": "condition", "property": "using_item", "on_true": model("absent"), "on_false": {
+                "type": "model", "model": "window:item/gem", "tints": [{ "type": "constant", "value": -16776961 }]
+            }
+        } }]
+    } });
+    // The first frame of an animation whose left half is white and whose second frame is opaque, under a red dot.
+    let mut base = square(16, |x, _| if x < 8 { [255; 4] } else { [0; 4] });
+    base.height = 32;
+    base.rgba.extend([255; 4 * 16 * 16]);
+    let dot = square(16, |x, y| if (x, y) == (3, 4) { RED } else { [0; 4] });
+    let gem = json!({ "parent": "item/generated", "textures": { "layer0": "window:item/gem", "layer1": "#dot", "dot": "window:item/dot" } });
+    let client = client_files(
+        &[
+            ("window/items/gem", definition),
+            ("window/models/item/gem", gem),
+            ("minecraft/models/item/generated", json!({ "parent": "builtin/generated", "gui_light": "front" })),
+        ],
+        &[("window/textures/item/gem", base), ("window/textures/item/dot", dot)],
+    );
+    let animation = json!({ "animation": { "frametime": 2 } }).to_string().into_bytes();
+    let mut animated = client.clone();
+    animated.insert("assets/window/textures/item/gem.png.mcmeta".to_string(), animation);
+    let shot = preview_item("window:gem", 1, animated).unwrap();
+
+    assert_eq!(columns(&shot, BLUE), Some((8, 15)), "tint 0 colors layer 0");
+    assert_eq!(shot.get(8 + 3, 18 + 4), RED, "layer 1 has no tint");
+    assert_eq!(shot.get(8, 17)[3], 0);
+    assert_eq!(shot.get(8, 34)[3], 0);
+
+    let still = preview_item("window:gem", 1, client).unwrap();
+    assert_eq!(columns(&still, BLUE), Some((8, 23)), "a tall texture without an animation is drawn whole");
+}
+
+#[test]
+fn a_block_item_draws_its_lit_faces_at_the_scale_of_the_image() {
+    let face = |texture: &str| json!({ "texture": texture });
+    let block = json!({
+        "display": { "gui": { "rotation": [30, 225, 0], "scale": [0.625, 0.625, 0.625] } },
+        "textures": { "red": "red", "green": "green", "blue": "blue" },
+        "elements": [{ "from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+            "up": face("#red"), "north": face("#green"), "east": face("#blue"),
+            "down": face("#hidden"), "south": face("#red"), "west": face("#red")
+        } }]
+    });
+    let mut block = block;
+    block["textures"]["hidden"] = json!("green");
+    let client = client_files(
+        &[("minecraft/items/crate", json!({ "model": model("crate") })), ("minecraft/models/crate", block)],
+        &[
+            ("minecraft/textures/red", square(1, |_, _| RED)),
+            ("minecraft/textures/green", square(1, |_, _| GREEN)),
+            ("minecraft/textures/blue", square(1, |_, _| BLUE)),
+        ],
+    );
+    let shot = preview_item("crate", 4, client).unwrap();
+    let at = |x: u32, y: u32| shot.get((8 * 4) + x, (18 * 4) + y);
+
+    // The slot is 64 pixels wide. The client lights the top fully, the left side at 65% and the right side at 40%.
+    assert_eq!(at(32, 16), RED);
+    assert_eq!(at(16, 40), [0, 0, 166, 255]);
+    assert_eq!(at(48, 40), [0, 102, 0, 255]);
+    assert_eq!(at(1, 1)[3], 0, "the corner of the slot stays empty");
+}
+
+#[test]
+fn an_item_draws_every_form_the_client_accepts_with_the_values_of_a_plain_stack() {
+    let quad = |uv: Value, rotation: i32| {
+        let face = json!({ "texture": "#all", "uv": uv, "rotation": rotation });
+        json!({ "gui_light": "front", "parent": "", "textures": { "all": "sheet" },
+                "elements": [{ "from": [0, 0, 8], "to": [16, 16, 8], "faces": { "south": face } }] })
+    };
+    // Four quadrants: red and green over blue and transparent.
+    let sheet = square(2, |x, y| [RED, GREEN, BLUE, [0; 4]][(y * 2 + x) as usize]);
+    let halved = |transformation: Value| json!({ "type": "model", "model": "whole", "transformation": transformation });
+    let half = [0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let still = json!({ "angle": 0.0, "axis": [0.0, 1.0, 0.0] });
+    let parts = json!({ "translation": [0.0, 0.0, 0.0], "scale": [0.5, 0.5, 1.0],
+                        "left_rotation": still, "right_rotation": [0.0, 0.0, 0.0, 1.0] });
+    let single = json!({ "type": "range_dispatch", "property": "count", "normalize": false, "fallback": model("turned"),
+                         "entries": [{ "threshold": 1, "model": model("whole") }] });
+    let uncharged = json!({ "type": "select", "property": "charge_type", "fallback": model("turned"),
+                            "cases": [{ "when": "none", "model": model("whole") }] });
+    let white = json!({ "type": "model", "model": "flat", "tints": [{ "type": "dye", "default": 4278255360u32 }] });
+    let item = |model: Value| json!({ "model": model });
+    let mut broken = quad(json!([0, 0, 16, 16]), 0);
+    broken["textures"] = json!({});
+    let client = client_files(
+        &[
+            ("minecraft/items/whole", item(model("whole"))),
+            ("minecraft/items/turned", item(model("turned"))),
+            ("minecraft/items/matrix", item(halved(json!(half)))),
+            ("minecraft/items/parts", item(halved(parts))),
+            ("minecraft/items/single", item(single)),
+            ("minecraft/items/uncharged", item(uncharged)),
+            ("minecraft/items/tinted", item(white)),
+            ("minecraft/items/broken", item(model("broken"))),
+            ("minecraft/models/whole", quad(json!([0, 0, 16, 16]), 0)),
+            ("minecraft/models/turned", quad(json!([0, 0, 16, 16]), -90)),
+            ("minecraft/models/broken", broken),
+            ("minecraft/models/flat", json!({ "parent": "builtin/generated", "textures": { "layer0": "white" } })),
+        ],
+        &[("minecraft/textures/sheet", sheet), ("minecraft/textures/white", square(1, |_, _| [255; 4]))],
+    );
+    let shot = |item: &str| preview_item(item, 1, client.clone()).unwrap();
+    let corners = |shot: &Texture| [(8, 18), (23, 18), (8, 33), (23, 33)].map(|(x, y)| shot.get(x, y));
+    let empty = [0; 4];
+
+    let whole = shot("whole");
+    assert_eq!(corners(&whole), [RED, GREEN, BLUE, empty]);
+    assert_eq!(corners(&shot("turned")), [GREEN, empty, RED, BLUE], "a quarter turn counterclockwise");
+    assert_eq!(corners(&shot("matrix")), [empty, empty, BLUE, empty], "the lower left quarter of the slot");
+    assert_eq!(shot("parts").rgba, shot("matrix").rgba);
+    assert_eq!(shot("single").rgba, whole.rgba);
+    assert_eq!(shot("uncharged").rgba, whole.rgba);
+    assert_eq!(corners(&shot("tinted")), [GREEN; 4]);
+    let (black, magenta) = ([0, 0, 0, 255], [0xf8, 0, 0xf8, 255]);
+    assert_eq!(corners(&shot("broken")), [black, magenta, magenta, black], "an unresolved texture");
+}
+
+#[test]
+fn item_files_are_asked_for_until_the_item_can_be_drawn() {
+    let all = client_files(
+        &[
+            ("minecraft/items/gem", json!({ "model": model("item/gem") })),
+            (
+                "minecraft/models/item/gem",
+                json!({ "parent": "builtin/generated", "textures": { "layer0": "a", "layer1": "b" } }),
+            ),
+        ],
+        &[("minecraft/textures/a", square(1, |_, _| RED)), ("minecraft/textures/b", square(1, |_, _| RED))],
+    );
+    let request = json!([{ "name": "shot", "target": { "kind": "window", "name": "shop" },
+                           "state": [{ "handle": "icon", "value": { "items": ["gem"] } }] }]);
+    let requests = requests_from_json(request.to_string().as_bytes()).unwrap();
+    let mut files = BTreeMap::new();
+    let mut rounds = Vec::new();
+    loop {
+        let missing = item_files(&files, &requests).unwrap();
+        let found: Vec<_> = missing.iter().filter_map(|path| Some((path.clone(), all.get(path)?.clone()))).collect();
+        let done = found.is_empty();
+        files.extend(found);
+        rounds.push(missing);
+        if done {
+            break;
+        }
+    }
+    let expected: [&[&str]; 4] = [
+        &["assets/minecraft/items/gem.json"],
+        &["assets/minecraft/models/item/gem.json"],
+        &["assets/minecraft/textures/a.png", "assets/minecraft/textures/b.png"],
+        &["assets/minecraft/textures/a.png.mcmeta", "assets/minecraft/textures/b.png.mcmeta"],
+    ];
+    assert_eq!(rounds, expected);
+}
+
+#[test]
+fn an_item_drawn_in_code_is_outlined_and_an_unknown_one_fails() {
+    let chest = json!({ "model": { "type": "special", "base": "item/chest", "model": { "type": "chest" } } });
+    let client = client_files(&[("minecraft/items/chest", chest)], &[]);
+    let outlined = preview_item("chest", 1, client.clone()).unwrap();
+    assert_eq!(columns(&outlined, ITEM_OUTLINE), Some((8, 23)));
+
+    assert_eq!(
+        preview_item("chset", 1, client).unwrap_err().to_string(),
+        "preview `shot`: neither the pack nor the client has an item `chset`"
+    );
+    let unsupplied = preview_item("chset", 1, BTreeMap::new()).unwrap();
+    assert_eq!(unsupplied.rgba, outlined.rgba, "without client files every item is an outline");
+}
+
 #[test]
 fn hovers_draw_what_each_region_draws_in_the_pack_where_it_draws_it() {
     let region = |x: u32, fields: Value| {
@@ -521,4 +724,31 @@ fn hovers_skip_faint_pixels_and_obey_the_pack_limits() {
     let wide = json!({ "art": "texture", "texture": "icon.png", "width": 300, "height": 20 });
     let error = render(wide).unwrap_err().to_string();
     assert!(error.starts_with("window `shop`: ") && error.contains("hover art of region `a` is 300x20 px"), "{error}");
+}
+
+#[test]
+fn a_hover_draws_over_the_items() {
+    let client = client_files(
+        &[
+            ("minecraft/items/gem", json!({ "model": model("gem") })),
+            ("minecraft/models/gem", json!({ "parent": "builtin/generated", "textures": { "layer0": "blue" } })),
+        ],
+        &[("minecraft/textures/blue", square(1, |_, _| BLUE))],
+    );
+    let project = json!({ "options": { "core_shaders": { "hover": true } }, "windows": [
+        { "name": "shop", "container": "generic_9x1", "children": [
+            { "type": "item", "handle": { "kind": "items", "id": "icon" },
+              "slots": [{ "area": "container", "first": 0, "last": 0 }] },
+            { "type": "flex", "x": 26, "y": 18, "children": [
+                { "type": "region", "width": 16, "height": 16, "on_click": { "kind": "action", "id": "buy" },
+                  "hover": { "fit": "center", "tint": "#ff0000", "art": { "art": "shape", "kind": "panel",
+                      "fill": "#ffffff", "border_width": 0, "radius": 0, "inset_depth": 0, "width": 40, "height": 4 } } }
+            ] }
+        ] }
+    ] });
+    let request = json!({ "name": "shot", "target": { "kind": "window", "name": "shop" }, "hovers": true,
+                          "state": [{ "handle": "icon", "value": { "item": "gem" } }] });
+    let shot = render_with(project, request, Vec::new(), client).unwrap();
+    assert_eq!(shot.get(20, 18), BLUE);
+    assert_eq!(shot.get(20, 26), RED);
 }
