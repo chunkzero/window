@@ -46,7 +46,7 @@ jobs:
       - run: just ci-rust
 
   jvm:
-    name: JVM and inspector
+    name: JVM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,6 +57,18 @@ jobs:
         with:
           cache-provider: basic
       - run: just ci-jvm
+
+  inspector:
+    name: Inspector
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - run: just ci-inspector
 
   plugin:
