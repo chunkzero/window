@@ -217,10 +217,11 @@ that bleeds outside it, on a transparent background. What it shows:
   the runtime applies, with the slot's width, alignment, color, shadow, and bold. Text state may carry legacy `§` codes,
   consumed as the runtime consumes them: `§l` draws bold, `§0`-`§f` draw that color (and end bold), `§r` restores the
   slot's color and bold, and any other code is consumed without effect. A trailing `§` is dropped.
-- **Approximately**: text in Minecraft's default font. Window cannot bundle Mojang's glyph bitmaps, so each character is
-  drawn as its `small_caps` glyph, centered in and clipped to the real glyph's width, or as a box when `small_caps` has
-  no glyph for it. Advances are the real ones, so the text occupies exactly the box it does in game, but the lettering
-  differs. An anvil input's typed text is drawn the same way.
+- **Approximately**: text in Minecraft's default font, including an anvil input's typed text. Window cannot bundle
+  Mojang's glyph bitmaps, so each character is drawn as its `small_caps` glyph, centered in and clipped to the real
+  glyph's width, or as a box when `small_caps` has no glyph for it. Advances are the real ones for the characters Window
+  knows the width of, so that text occupies exactly the box it does in game, but the lettering differs. With
+  [`previews.assets`](#the-real-minecraft-font) the glyphs are the real ones, at their real spacing.
 - **As a placeholder**: inventory items. The compiler has no item models, so each item slot, filled collection cell, and
   anvil input slot is a thin magenta outline.
 - **Not at all**: vanilla's own textures (an anvil's background, the inventory behind a window), italic, underline,
@@ -230,6 +231,25 @@ that bleeds outside it, on a transparent background. What it shows:
 Previews are not pack output: they are written outside the pack and do not count toward the
 [size report or budget](#what-things-cost). Without `previews.output`, declared previews are not rendered and the build
 warns that nothing is written. A build that declares none does no preview work.
+
+### The real Minecraft font
+
+Point `previews.assets` at your own copy of the Minecraft client to draw default-font text with its glyphs:
+
+```ts
+window({ previews: { output: "build/previews", assets: "minecraft/client.jar" } });
+```
+
+It takes a client jar, or a directory extracted from one that holds its `assets` directory, as a path relative to the
+project root (`..` is allowed). Window never downloads or writes these files. They belong to Mojang, so keep them out of
+version control.
+
+- Setting it trusts the plugin to read that directory, or the jar's directory, and nothing else. A plugin with such a
+  permission is not replayed from rpp's build cache, so Window recompiles on every build.
+- When the jar is missing or unreadable, the build warns and draws the stand-in glyphs. Its directory must exist, or rpp
+  cannot start the plugin; commit an otherwise empty one, or set `assets` only on machines that have the jar.
+- A copy that can be read but lacks one of its font files, or holds a broken one, fails the build naming the file.
+- Characters outside the client's bitmap fonts, which the game draws with its Unicode font, keep the stand-in glyphs.
 
 ## Text fonts
 

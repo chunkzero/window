@@ -3,7 +3,8 @@
 //! A preview draws the laid-out surface the way the client composes it: the static composite, the active case of
 //! every switch, art layers and runtime sprites in the color their tint is at, and text fitted as the runtime fits
 //! it. Inventory items have no art in the compiler, so item slots draw as outlined placeholders. Text in Minecraft's
-//! default font is drawn with the bundled small-caps glyphs at the default font's advances.
+//! default font is drawn at that font's advances, with the client's own glyphs when the project supplies them and the
+//! bundled small-caps glyphs otherwise.
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
@@ -31,11 +32,13 @@ use super::metrics::{GlyphMetrics, bitmap_metrics};
 use super::sprites::texture_source_path;
 use super::{CompileInput, OutputFile, anvil, decode_textures};
 
+mod client;
 mod text;
 
 #[cfg(test)]
 mod tests;
 
+use client::ClientFont;
 use text::{Shadow, TextPainter};
 
 const MAX_SCALE: u32 = 16;
@@ -133,9 +136,17 @@ pub fn requests_from_json(bytes: &[u8]) -> Result<Vec<PreviewRequest>> {
 
 /// Render each request to `<name>.png`. The files are not pack output.
 ///
+/// `client` holds files of the Minecraft client by their path in its jar: `assets/minecraft/font` and
+/// `assets/minecraft/textures/font`. When empty, text in the default font draws with stand-in glyphs.
+///
 /// Fails naming the preview when its target is unknown, or when a state entry names a handle the target does not
 /// use or gives it a value of the wrong kind.
-pub fn render(project: &ParsedProject, input: &CompileInput, requests: &[PreviewRequest]) -> Result<Vec<OutputFile>> {
+pub fn render(
+    project: &ParsedProject,
+    input: &CompileInput,
+    client: &BTreeMap<String, Vec<u8>>,
+    requests: &[PreviewRequest],
+) -> Result<Vec<OutputFile>> {
     if requests.is_empty() {
         return Ok(Vec::new());
     }
@@ -175,7 +186,8 @@ pub fn render(project: &ParsedProject, input: &CompileInput, requests: &[Preview
         Vec::new()
     };
 
-    let scene = Scene { project, textures: &textures, painter: TextPainter::new(&text_fonts) };
+    let painter = TextPainter::new(&text_fonts, ClientFont::from_files(client)?);
+    let scene = Scene { project, textures: &textures, painter };
     let mut files = Vec::with_capacity(requests.len());
     for request in requests {
         let preview = &request.name;
@@ -961,6 +973,11 @@ fn filled(comp: &Composite, fraction: f64) -> Composite {
     let width = bar_columns(fraction, comp.texture.width);
     let bounds = Rect::new(comp.bounds.x, comp.bounds.y, width, comp.bounds.height);
     Composite { texture: columns(&comp.texture, 0, width), bounds, has_content: width > 0 }
+}
+
+/// `pixel` with every channel, alpha included, multiplied by that of `tint`.
+fn multiply_rgba(pixel: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
+    std::array::from_fn(|i| (u16::from(pixel[i]) * u16::from(tint[i]) / 255) as u8)
 }
 
 fn find<'a, T>(items: &'a [T], name: &str, key: impl Fn(&T) -> &String) -> Result<&'a T> {

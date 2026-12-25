@@ -1,0 +1,22 @@
+[package]
+name = "window-client-assets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "WASM component that reads a Minecraft client's assets for the Window rpp plugin's previews."
+
+[lib]
+name = "window_client_assets"
+path = "src/lib.rs"
+# cdylib: the WASIp2 component built for rpp (wasm32-wasip2 target).
+# rlib: lets the host workspace test the pure reader.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flate2.workspace = true
+zip.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wit-bindgen.workspace = true

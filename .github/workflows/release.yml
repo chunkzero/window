@@ -81,7 +81,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/cache@v6
         with:
-          path: plugin/window.wasm
+          path: plugin/*.wasm
           key:
             window-wasm-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'justfile',
             '.github/workflows/ci.yml') }}

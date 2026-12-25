@@ -7,7 +7,10 @@ import type { WindowOptions } from "./project.ts";
 const plugin: Plugin<WindowOptions> = definePlugin<WindowOptions>({
     generate(ctx) {
         const { compile, renderPreviews } = components.load("compiler").exports;
-        generate(ctx, compile, renderPreviews);
+        // Loaded only on use: rpp refuses a component that opens files unless `previews.assets` grants a directory.
+        const readClientAssets = (source: string, directories: string[]) =>
+            components.load("client-assets").exports.readAssets(source, directories);
+        generate(ctx, compile, renderPreviews, readClientAssets);
     },
 });
 

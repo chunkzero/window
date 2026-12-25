@@ -1,0 +1,14 @@
+package window:client-assets;
+
+/// Reads files of a Minecraft client. It is separate from the compiler because rpp loads a component that can open
+/// files only for a plugin granted a directory to read.
+world client-assets {
+    record asset {
+        path: string,
+        contents: list<u8>,
+    }
+
+    /// The files under each of `directories`, such as `assets/minecraft/font/`, in a client jar or a directory laid
+    /// out like one. Fails when a directory holds no file.
+    export read-assets: func(source: string, directories: list<string>) -> result<list<asset>, string>;
+}

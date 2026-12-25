@@ -5,7 +5,14 @@ import { flag, selection, text } from "../src/bind/index.ts";
 import { defineWindows, preview, texture } from "../src/ui/index.ts";
 import * as raw from "../src/raw/index.ts";
 import type { WindowDocument } from "../src/ui/document.ts";
-import { buildProject, checkOptions, collectInputs, generate, resourceTexturePath } from "../src/project.ts";
+import {
+    buildProject,
+    checkOptions,
+    clientDirectory,
+    collectInputs,
+    generate,
+    resourceTexturePath,
+} from "../src/project.ts";
 import type { CompileOutput, KotlinOptions, SourceFile, WindowContext, WindowOptions } from "../src/project.ts";
 
 const encoder = new TextEncoder();
@@ -289,7 +296,7 @@ test("previews are rendered into the previews output only when it is configured"
         }),
     });
     const rendered: string[] = [];
-    const render = (_json: string, _files: SourceFile[], previews: string) => {
+    const render = (_json: string, _files: SourceFile[], _client: SourceFile[], previews: string) => {
         rendered.push(previews);
         return [{ path: "shop.png", contents: { tag: "binary" as const, val: new Uint8Array([1]) } }];
     };
@@ -331,12 +338,42 @@ test("previews are rendered into the previews output only when it is configured"
     assert.deepEqual(preview(raw.fullscreen({ name: "menu" })).target, { kind: "fullscreen", name: "menu" });
 });
 
+test("previews get the client's font files, or none and a warning when they cannot be read", (t) => {
+    const warn = t.mock.method(console, "warn", () => {});
+    const entry = { "window/index.ts": defineWindows({ previews: [preview(shop)] }) };
+    const font = { path: "assets/minecraft/font/default.json", contents: bytes("{}") };
+    const received: SourceFile[][] = [];
+    const build = (assets: string | undefined, read: (source: string) => SourceFile[]) => {
+        const previews = { output: "build/previews", ...(assets === undefined ? {} : { assets }) };
+        const render = (_json: string, _files: SourceFile[], client: SourceFile[]) => {
+            received.push(client);
+            return [];
+        };
+        generate(fake(entry, {}, { previews }).ctx, () => assert.fail("nothing is compiled"), render, read);
+    };
+
+    build(undefined, () => assert.fail("nothing is read without `previews.assets`"));
+    build("minecraft/client.jar", (source) => (assert.equal(source, "minecraft/client.jar"), [font]));
+    assert.equal(warn.mock.callCount(), 0);
+    build("minecraft/client.jar", () => {
+        throw new Error("no such file");
+    });
+    assert.deepEqual(received, [[], [font], []]);
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /`previews.assets` cannot be read: no such file/);
+});
+
+test("the plugin reads a client directory itself, but the directory around a jar", () => {
+    assert.equal(clientDirectory("./minecraft/client.jar"), "minecraft");
+    assert.equal(clientDirectory("../shared/26.2/"), "../shared/26.2");
+    assert.throws(() => clientDirectory("./client.jar"), /must name a jar inside a directory of the project/);
+});
+
 test("previews of a target no document lists are rendered against an empty project", (t) => {
     const warn = t.mock.method(console, "warn", () => {});
     const entry = { "window/index.ts": defineWindows({ previews: [preview(shop)] }) };
     const compile = () => assert.fail("nothing is compiled");
     const calls: { project: { windows?: unknown[]; huds?: unknown[] }; previews: unknown }[] = [];
-    const render = (project: string, _files: SourceFile[], previews: string) => {
+    const render = (project: string, _files: SourceFile[], _client: SourceFile[], previews: string) => {
         calls.push({ project: JSON.parse(project), previews: JSON.parse(previews) });
         return [];
     };

@@ -1,8 +1,9 @@
 //! Preview text: the runtime's measuring, wrapping and ellipsizing, and glyph drawing.
 //!
 //! Characters a text font's sheet maps draw from that sheet. Every other character belongs to Minecraft's default
-//! font, whose bitmaps Window does not ship: it draws as the bundled small-caps glyph centered in, and clipped to,
-//! the default glyph's width, or as a box when small caps has no glyph for it.
+//! font, whose bitmaps Window does not ship: it draws from the client's font when the project supplies it. Without a
+//! bitmap there, it draws as the bundled small-caps glyph centered in, and clipped to, the default glyph's width, or
+//! as a box when small caps has no glyph for it.
 //!
 //! Legacy `§` formatting codes are consumed as the runtime's `forEachRenderedCodePoint` does. Bold and the sixteen
 //! color codes take effect; italic, underline, strikethrough and obfuscation are consumed without being drawn.
@@ -14,7 +15,8 @@ use crate::ir::{Align, Rgb, SlotIr};
 use crate::text_font::{CELL_HEIGHT, TextFont, TextFonts};
 use crate::{Error, vanilla};
 
-use super::Canvas;
+use super::client::ClientFont;
+use super::{Canvas, multiply_rgba};
 
 const ELLIPSIS: char = '…';
 const ASCII_ELLIPSIS: &str = "...";
@@ -128,13 +130,15 @@ pub(super) fn origin(align: Align, x: i32, width: u32, visual: u32) -> i64 {
 
 pub(super) struct TextPainter<'a> {
     fonts: &'a TextFonts,
+    /// Minecraft's default font, when the project supplies it.
+    client: Option<ClientFont>,
     /// The bundled small-caps font standing in for Minecraft's default glyphs.
     stand_in: TextFont,
 }
 
 impl<'a> TextPainter<'a> {
-    pub(super) fn new(fonts: &'a TextFonts) -> Self {
-        Self { fonts, stand_in: crate::text_font::small_caps() }
+    pub(super) fn new(fonts: &'a TextFonts, client: Option<ClientFont>) -> Self {
+        Self { fonts, client, stand_in: crate::text_font::small_caps() }
     }
 
     /// Draws `content` in `slot`, in `color`, on the lines and at the positions the runtime gives it. `shadow` is the
@@ -244,9 +248,18 @@ impl<'a> TextPainter<'a> {
                         self.stamp(canvas, font, glyph, Point::new(x + copy, at.y + offset), rgba);
                     }
                 }
-                x += glyph.width.advance;
+                x += self.drawn_advance(font, glyph);
             }
         }
+    }
+
+    /// How far `glyph` moves the cursor. The client knows the widths of its own glyphs, while the runtime, whose
+    /// measuring [`Glyph::width`] follows, takes a fallback for the many it has no width for.
+    fn drawn_advance(&self, font: Option<&TextFont>, glyph: &Glyph) -> i32 {
+        let own = font.is_some_and(|font| cell(font, glyph.c).is_some());
+        let client = self.client.as_ref().filter(|_| !own).and_then(|client| client.advance(glyph.c));
+        let bold = i32::from(glyph.style.bold) * vanilla::BOLD_ADVANCE as i32;
+        client.map_or(glyph.width.advance, |advance| advance + bold)
     }
 
     fn stamp(&self, canvas: &mut Canvas, font: Option<&TextFont>, glyph: &Glyph, at: Point, color: [u8; 4]) {
@@ -256,6 +269,9 @@ impl<'a> TextPainter<'a> {
         }
         let ink = vanilla::glyph_width(glyph.c).unwrap_or(vanilla::FALLBACK_GLYPH_WIDTH) as i32;
         if ink == 0 {
+            return;
+        }
+        if self.client.as_ref().is_some_and(|client| client.stamp(canvas, glyph.c, at, color)) {
             return;
         }
         let clip = at.x..at.x + ink;
@@ -291,10 +307,7 @@ fn stamp_cell(
 ) {
     for dy in 0..source.height {
         for dx in (0..source.width).filter(|dx| clip.contains(&(at.x + *dx as i32))) {
-            let mut pixel = sheet.get(source.x as u32 + dx, source.y as u32 + dy);
-            for (channel, tint) in pixel.iter_mut().zip(tint) {
-                *channel = (u16::from(*channel) * u16::from(tint) / 255) as u8;
-            }
+            let pixel = multiply_rgba(sheet.get(source.x as u32 + dx, source.y as u32 + dy), tint);
             canvas.blend(at.x + dx as i32, at.y + dy as i32, pixel);
         }
     }
@@ -406,7 +419,7 @@ mod tests {
     #[test]
     fn wraps_at_spaces_and_ellipsizes_the_last_line() {
         let fonts = TextFonts::new();
-        let painter = TextPainter::new(&fonts);
+        let painter = TextPainter::new(&fonts, None);
         let glyphs = |text: &str| painter.glyphs(None, text, false);
         let lines = |text: &str, width, max_lines| -> Vec<String> {
             let lines = wrap(&glyphs(text), width, max_lines, &|_| glyphs(ASCII_ELLIPSIS));

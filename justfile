@@ -29,13 +29,14 @@ fmt-check-rust:
 lint-rust:
     cargo clippy --locked --workspace --all-targets -- -D warnings
 
-# Build the compiler component for the local rpp plugin package.
+# Build the WASM components for the local rpp plugin package.
 plugin:
-    cargo build --locked -p window-rpp-plugin --release --target wasm32-wasip2
+    cargo build --locked -p window-rpp-plugin -p window-client-assets --release --target wasm32-wasip2
     cp target/wasm32-wasip2/release/window_rpp_plugin.wasm plugin/window.wasm
+    cp target/wasm32-wasip2/release/window_client_assets.wasm plugin/client-assets.wasm
 
 check-wasm:
-    cargo check --locked -p window-rpp-plugin --target wasm32-wasip2
+    cargo check --locked -p window-rpp-plugin -p window-client-assets --target wasm32-wasip2
 
 # Build the example pack and regenerate its Kotlin bindings.
 example-pack: plugin

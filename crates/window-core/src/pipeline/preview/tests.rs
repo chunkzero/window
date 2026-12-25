@@ -19,18 +19,23 @@ fn preview(children: Value, state: Value) -> Result<Texture> {
 
 /// Renders one preview request of `project` and returns its pixels.
 fn render_one(project: Value, request: Value) -> Result<Texture> {
-    render_with(project, request, Vec::new())
+    render_with(project, request, Vec::new(), BTreeMap::new())
 }
 
-/// Like [`render_one`], with `extra` textures beside the solid 4x4 ones.
-fn render_with(project: Value, request: Value, extra: Vec<(&str, Texture)>) -> Result<Texture> {
+/// Like [`render_one`], with `extra` textures beside the solid 4x4 ones and the Minecraft `client` files.
+fn render_with(
+    project: Value,
+    request: Value,
+    extra: Vec<(&str, Texture)>,
+    client: BTreeMap<String, Vec<u8>>,
+) -> Result<Texture> {
     let project = crate::authoring::project_from_json(project.to_string().as_bytes())?;
     let files = [("red.png", RED), ("green.png", GREEN), ("blue.png", BLUE)];
     let mut files: Vec<(String, Vec<u8>)> =
         files.into_iter().map(|(path, rgba)| (path.to_string(), solid(rgba))).collect();
     files.extend(extra.into_iter().map(|(path, texture)| (path.to_string(), texture.encode_png().unwrap())));
     let input = CompileInput::new(files.into_iter().collect());
-    let files = render(&project, &input, &requests_from_json(json!([request]).to_string().as_bytes())?)?;
+    let files = render(&project, &input, &client, &requests_from_json(json!([request]).to_string().as_bytes())?)?;
     Texture::decode_png(files[0].contents.as_bytes())
 }
 
@@ -204,7 +209,7 @@ fn runtime_sprite(art: Value, texture: Texture, x: u32, slot: (u32, u32)) -> Res
     let request = json!({
         "name": "shot", "target": { "kind": "window", "name": "shop" }, "state": [{ "handle": "icon", "value": "icon" }],
     });
-    render_with(project, request, vec![("icon.png", texture)])
+    render_with(project, request, vec![("icon.png", texture)], BTreeMap::new())
 }
 
 #[test]
@@ -296,7 +301,7 @@ fn preview_white(children: Value, state: Value) -> Result<Texture> {
     let project = json!({ "windows": [{ "name": "shop", "container": "generic_9x1", "children": children }] });
     let request = json!({ "name": "shot", "target": { "kind": "window", "name": "shop" }, "state": state });
     let white = Texture { width: 8, height: 4, rgba: [255; 128].to_vec() };
-    render_with(project, request, vec![("white.png", white)])
+    render_with(project, request, vec![("white.png", white)], BTreeMap::new())
 }
 
 #[test]
@@ -408,6 +413,53 @@ fn a_bar_draws_the_previewed_fraction_of_its_fill_and_defaults_to_full() {
 }
 
 #[test]
+fn default_font_text_draws_the_clients_glyphs_and_falls_back_without_one() {
+    // `Ж` and `i` are 8x12 cells around a blank one for the space, solid in their left 7 and 1 columns, whose top is 3
+    // pixels above the line. The runtime has no width for `Ж` and measures it as 6 pixels, but the client moves on by
+    // 8, then by the 4 the space provider gives the space.
+    let row = (0..24).flat_map(|x| if x < 7 || x == 16 { [255; 4] } else { [0; 4] }).collect::<Vec<u8>>();
+    let sheet = Texture { width: 24, height: 12, rgba: row.repeat(12) };
+    let reference = json!({ "providers": [
+        { "type": "space", "advances": { " ": 4 } },
+        { "type": "bitmap", "file": "minecraft:font/missing.png", "ascent": 7, "chars": ["i"], "filter": { "uniform": true } },
+        { "type": "reference", "id": "minecraft:include/default", "filter": { "uniform": false } }
+    ] });
+    let bitmap = json!({ "providers": [
+        { "type": "bitmap", "file": "minecraft:font/sheet.png", "height": 12, "ascent": 10, "chars": ["Ж i"] }
+    ] });
+    let client = BTreeMap::from([
+        ("assets/minecraft/font/default.json".to_string(), reference.to_string().into_bytes()),
+        ("assets/minecraft/font/include/default.json".to_string(), bitmap.to_string().into_bytes()),
+        ("assets/minecraft/textures/font/sheet.png".to_string(), sheet.encode_png().unwrap()),
+    ]);
+    let shot = |text: &str, client: &BTreeMap<String, Vec<u8>>| {
+        let project = json!({ "windows": [{ "name": "shop", "container": "generic_9x1", "children": [
+            { "type": "slot", "handle": { "kind": "text", "id": "title" }, "x": 20, "y": 30, "width": 40,
+              "color": "#ff0000", "shadow": false }
+        ] }] });
+        let request = json!({ "name": "shot", "target": { "kind": "window", "name": "shop" },
+                              "state": [{ "handle": "title", "value": text }] });
+        render_with(project, request, Vec::new(), client.clone())
+    };
+
+    let drawn = shot("Ж i", &client).unwrap();
+    let red: Vec<(u32, u32)> = (0..drawn.height)
+        .flat_map(|y| (0..drawn.width).map(move |x| (x, y)))
+        .filter(|(x, y)| drawn.get(*x, *y) == RED)
+        .collect();
+    let expected: Vec<(u32, u32)> = (27..39).flat_map(|y| (20..27).chain([32]).map(move |x| (x, y))).collect();
+    assert_eq!(red, expected);
+
+    let none = BTreeMap::new();
+    assert_eq!(shot("x", &client).unwrap().rgba, shot("x", &none).unwrap().rgba, "an unmapped character");
+
+    let mut incomplete = client.clone();
+    incomplete.remove("assets/minecraft/textures/font/sheet.png");
+    let error = shot("Жi", &incomplete).unwrap_err().to_string();
+    assert!(error.contains("have no `assets/minecraft/textures/font/sheet.png`"), "{error}");
+}
+
+#[test]
 fn hovers_draw_what_each_region_draws_in_the_pack_where_it_draws_it() {
     let region = |x: u32, fields: Value| {
         let mut region = json!({ "type": "region", "width": 16, "height": 16 });
@@ -460,7 +512,7 @@ fn hovers_skip_faint_pixels_and_obey_the_pack_limits() {
         let project = json!({ "windows": [window], "options": { "core_shaders": { "hover": true } } });
         let target = json!({ "kind": "window", "name": "shop" });
         let request = json!({ "name": "shot", "target": target, "hovers": true });
-        render_with(project, request, vec![("icon.png", icon.clone())])
+        render_with(project, request, vec![("icon.png", icon.clone())], BTreeMap::new())
     };
 
     let shot = render(json!({ "art": "texture", "texture": "icon.png" })).unwrap();

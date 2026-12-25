@@ -1,7 +1,7 @@
 import { definePluginConfig } from "rpp:config";
 import type { Access, PluginEntry } from "rpp:config";
 
-import { checkOptions, kotlinTarget } from "./project.ts";
+import { checkOptions, clientDirectory, kotlinTarget } from "./project.ts";
 import type { KotlinTarget, WindowOptions } from "./project.ts";
 
 export type { KotlinTarget } from "./project.ts";
@@ -31,8 +31,18 @@ const window: (config?: WindowConfig, access?: Access) => PluginEntry = (config 
             ? {}
             : { kotlin: { packageName: kotlin.package, target: kotlinTarget(kotlin.target) } }),
     };
+    const assets = rest.previews?.assets;
     return configure(options, {
         ...access,
+        ...(assets === undefined
+            ? {}
+            : {
+                  security: "trusted",
+                  permissions: {
+                      ...access?.permissions,
+                      read: [...(access?.permissions?.read ?? []), clientDirectory(assets)],
+                  },
+              }),
         ...(Object.keys(outputs).length === 0 ? {} : { outputs: { ...access?.outputs, ...outputs } }),
     });
 };
