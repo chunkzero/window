@@ -15,5 +15,5 @@
     "oxfmt": "0.67.0",
     "typescript": "7.0.2"
   },
-  "packageManager": "pnpm@10.33.0"
+  "packageManager": "pnpm@12.30.1"
 }
