@@ -121,6 +121,8 @@ test("selection helpers carry the compared or assigned value", () => {
     );
     assert.throws(() => category.set("magic" as "all"), /not one of its values/);
     assert.throws(() => Switch({ on: mode, children: { buy: null, sell: null, rent: null } }), /`rent`/);
+    const sized = { on: mode, width: 52, children: { buy: null, sell: null } };
+    assert.throws(() => Switch(sized), /`mode` takes no width or height/);
 });
 
 test("a tint handle serializes its palette where a color goes", () => {

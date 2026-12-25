@@ -240,7 +240,10 @@ impl<T: LayoutTarget> Solver<'_, T> {
 
     fn emit_box_contents(&mut self, tree: &Tree, id: NodeId, node: &FlexBox, parent: Point) -> Result<Rect> {
         let rect = self.node_rect(tree, id, parent)?;
-        if let Some(frame) = &node.frame {
+        if let Some(frame) = &node.frame
+            && rect.width > 0
+            && rect.height > 0
+        {
             self.emit_frame(frame, rect, node.tint.as_ref(), &format!("flex frame `{frame}`"))?;
         }
         let ids = tree.children(id).map_err(|e| self.taffy_err(e))?;
