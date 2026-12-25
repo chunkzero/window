@@ -8,13 +8,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # CI never ships these builds, so trade optimization and debug info for compile time.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_RELEASE_LTO: off
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+
 jobs:
   formatting:
     name: Formatting
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: rust java just ktlint node pnpm github:google/google-java-format
       - run: pnpm install --frozen-lockfile
@@ -24,61 +34,59 @@ jobs:
     name: Rust
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: rust just
       - name: Install pinned Rust components and target
         run: rustup show
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: just ci-rust
 
   jvm:
-    name: JVM
+    name: JVM and inspector
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: java just
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - run: just ci-jvm
-
-  typescript:
-    name: TypeScript
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
-        with:
-          install_args: rust just node pnpm chunkzero:rpp-nightly
-      - name: Install pinned Rust components and target
-        run: rustup show
-      - uses: Swatinem/rust-cache@v2
-      - run: pnpm install --frozen-lockfile
-      - run: just ci-ts
-
-  golden:
-    name: Golden
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
-        with:
-          install_args: rust just node pnpm chunkzero:rpp-nightly
-      - name: Install pinned Rust components and target
-        run: rustup show
-      - uses: Swatinem/rust-cache@v2
-      - run: pnpm install --frozen-lockfile
-      - run: just golden
-
-  inspector:
-    name: Inspector
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v4
-        with:
-          install_args: java just
-      - uses: gradle/actions/setup-gradle@v4
       - run: just ci-inspector
+
+  plugin:
+    name: TypeScript and golden
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: rust just node pnpm chunkzero:rpp-nightly
+      - id: wasm
+        uses: actions/cache@v6
+        with:
+          path: plugin/window.wasm
+          key:
+            window-wasm-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'justfile',
+            '.github/workflows/ci.yml') }}
+      - name: Install pinned Rust components and target
+        if: steps.wasm.outputs.cache-hit != 'true'
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        if: steps.wasm.outputs.cache-hit != 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the compiler component
+        if: steps.wasm.outputs.cache-hit != 'true'
+        run: just plugin
+      - run: pnpm install --frozen-lockfile
+      # `--no-deps` keeps these from rebuilding the component.
+      - run: just --no-deps codegen
+      - run: pnpm check:ts
+      - run: just test-ts
+      - run: just --no-deps golden

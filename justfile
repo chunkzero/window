@@ -127,8 +127,8 @@ lint: lint-rust fmt-check
 # Run deterministic tests. Use ecosystem recipes to scope individual changes.
 test: test-rust test-jvm test-ts
 
-# These recipes are also the GitHub Actions jobs.
-ci-rust: lint-rust test-rust check-wasm
+# GitHub Actions runs these checks; `ci-ts` also compiles the crates for WASM.
+ci-rust: lint-rust test-rust
 
 ci-jvm:
     "{{ gradlew }}" -p jvm build
