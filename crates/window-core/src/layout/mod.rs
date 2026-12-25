@@ -295,6 +295,8 @@ struct Solver<'a, T> {
     names: HashSet<String>,
     /// How many switch cases enclose the element being emitted.
     case_depth: usize,
+    /// Whether the element being emitted is in a region's `hover`, which draws over the whole screen.
+    in_hover: bool,
 }
 
 impl<'a, T: LayoutTarget> Solver<'a, T> {
@@ -325,6 +327,7 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
             next_region: 0,
             names: HashSet::new(),
             case_depth: 0,
+            in_hover: false,
         }
     }
 
@@ -338,10 +341,21 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
 
     /// Visible ink width of `text` drawn with `style`.
     fn text_width(&self, text: &str, style: &TextStyle) -> Result<u32> {
-        Ok(match self.text_font(style)? {
-            Some(font) => vanilla::visible_width(text, style.bold, |c| font.advance(c), |c| font.glyph_width(c)),
-            None => vanilla::visible_width(text, style.bold, vanilla::advance, vanilla::glyph_width),
-        })
+        let font = self.text_font(style)?;
+        let ink = |c| match font {
+            Some(font) => font.glyph_width(c),
+            None => vanilla::glyph_width(c),
+        };
+        // The gap after a glyph is part of its advance.
+        let ink = |c| ink(c).or_else(|| self.advance(font, c).map(|advance| advance - 1));
+        Ok(vanilla::visible_width(text, style.bold, |c| self.advance(font, c), ink))
+    }
+
+    /// Cursor advance of `c` drawn with `font`, or `None` when it has no glyph here. Hover text is drawn with the
+    /// whole default font, and other text with the few of its characters the shifted fonts copy.
+    fn advance(&self, font: Option<&TextFont>, c: char) -> Option<u32> {
+        let known = font.map_or_else(|| vanilla::advance(c), |font| font.advance(c));
+        if self.in_hover { known.or_else(|| vanilla::default_advance(c)) } else { known }
     }
 
     fn finish(self) -> Solved {

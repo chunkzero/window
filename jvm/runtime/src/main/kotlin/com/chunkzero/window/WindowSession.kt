@@ -76,7 +76,8 @@ internal open class ContainerWindowSession<I : Any>(
             tints,
             definition.titleBars(reactivity),
         )
-    protected val renderer = WindowRenderer(definition, bindings, reactivity, host::item)
+    private var locale = host.locale
+    protected val renderer = WindowRenderer(definition, bindings, reactivity, { locale }, host::item)
 
     /** The open container; set when the window opens. */
     protected lateinit var container: OpenContainer<I>
@@ -121,6 +122,12 @@ internal open class ContainerWindowSession<I : Any>(
 
             override fun onPong(id: Int) {
                 if (!closed) this@ContainerWindowSession.onPong(id)
+            }
+
+            override fun onSettingsChange() {
+                if (closed || locale == host.locale) return
+                locale = host.locale
+                deliver(renderer.updateLocale())
             }
         }
 

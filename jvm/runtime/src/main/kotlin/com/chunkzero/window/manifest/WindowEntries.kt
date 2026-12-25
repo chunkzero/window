@@ -34,8 +34,8 @@ public data class WindowEntry(
     /** Tint palettes keyed by tint id: each palette entry's name and `#rrggbb` color. */
     val tints: Map<String, Map<String, String>> = emptyMap(),
     /**
-     * Every slot, sprite slot, switch, collection with a selected sprite, and art layer, once each, in
-     * authored tree order: the order runtime layers compose above [static].
+     * Every slot, sprite slot, switch, collection with a selected sprite, and art layer outside the hovers of
+     * [regions], once each, in authored tree order: the order runtime layers compose above [static].
      */
     val layers: List<LayerEntry> = emptyList(),
 )

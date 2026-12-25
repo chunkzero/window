@@ -10,6 +10,7 @@ import com.chunkzero.window.multistom.internal.itemStack
 import net.kyori.adventure.text.Component
 import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
+import java.util.Locale
 
 /**
  * The Multistom [WindowHost] for [player]. Hosts are equal when they share a player.
@@ -20,6 +21,9 @@ import net.minestom.server.item.ItemStack
 public class MultistomHost(
     public val player: Player,
 ) : WindowHost<ItemStack> {
+    override val locale: Locale
+        get() = player.locale
+
     override fun open(
         kind: ContainerKind,
         title: Component,

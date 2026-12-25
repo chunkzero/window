@@ -5,11 +5,14 @@ import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
 import com.chunkzero.window.manifest.WindowEntry
 
-/** Checks that this window's layers list every slot, sprite slot, switch, selectable collection, and art layer once. */
+/**
+ * Checks that the layers of this window and its regions' hovers together list every slot, sprite slot, switch, selectable
+ * collection, and art layer once.
+ */
 internal fun WindowEntry.requireLayers(name: String) =
     requireLayers(
         "window '$name'",
-        layers,
+        layers + regions.values.flatMap { it.hover?.layers.orEmpty() },
         mapOf(
             LayerKind.SLOT to slots.keys,
             LayerKind.SPRITE_SLOT to spriteSlots.keys,

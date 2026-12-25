@@ -50,13 +50,15 @@ internal class DynamicSlots(
 
     /**
      * Renders every slot in definition order, dynamic ones through [dynamic], skipping static labels that draw
-     * nothing.
+     * nothing and the slots [skip] names.
      */
     fun seed(
         dynamic: (name: String) -> RenderedSegment = ::render,
+        skip: Set<String> = emptySet(),
         put: (name: String, segment: RenderedSegment) -> Unit,
     ) {
         for ((name, slot) in slots) {
+            if (name in skip) continue
             put(name, if (slot.text == null) dynamic(name) else label(name) ?: continue)
         }
     }

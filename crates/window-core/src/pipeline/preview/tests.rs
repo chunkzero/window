@@ -468,5 +468,5 @@ fn hovers_skip_faint_pixels_and_obey_the_pack_limits() {
     assert_eq!(shot.get(14, 24), [0xff, 0, 0, 26]);
     let wide = json!({ "art": "texture", "texture": "icon.png", "width": 300, "height": 20 });
     let error = render(wide).unwrap_err().to_string();
-    assert!(error.starts_with("window `shop`: ") && error.contains("300x20 px hover art"), "{error}");
+    assert!(error.starts_with("window `shop`: ") && error.contains("hover art of region `a` is 300x20 px"), "{error}");
 }

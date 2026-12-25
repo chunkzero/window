@@ -4,27 +4,35 @@ use std::collections::BTreeMap;
 
 use crate::compose::Composite;
 use crate::geometry::{Point, Rect};
-use crate::ir::{Align, LaidOutWindow, Rgb, SlotIr, sprite_slot_only, tint_palettes};
+use crate::ir::{Align, LaidOutWindow, Layer, Rgb, SlotIr, sprite_slot_only, tint_palettes};
 use crate::manifest::{SlotEntry, SlotLinesEntry, SpriteSlotEntry, SurfaceEntry, TextOverflow, WindowEntry};
 use crate::size::{Pane, PaneKind, Part};
-use crate::surface::Surface;
-use crate::{Result, bake};
+use crate::{Error, Result, bake};
 
 use super::CompileContext;
 use super::glyphs::{Layers, static_key, window_key_prefix};
+use super::hover::HoverLayers;
 use super::inventory::compile_inventory;
+use super::switches::Surface;
 
 pub(super) fn compile_window(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, layers: &Layers) -> Result<WindowEntry> {
     ctx.warnings.extend(w.warnings.iter().cloned());
     let title_origin = w.surface.title_origin();
     let static_text = bake_static(ctx, w, &layers.base, title_origin)?;
     let prefix = window_key_prefix(&w.name);
-    let switches = ctx.switch_entries(pane(w), &prefix, &w.name, &w.switches, &layers.cases, title_origin)?;
-    let art = ctx.art_entries(pane(w), &prefix, &w.name, &w.art, &layers.art, title_origin)?;
+    let hovers = HoverLayers::of(w);
+    let surface =
+        Surface { pane: pane(w), key_prefix: &prefix, file_base: &w.name, origin: title_origin, hovers: Some(&hovers) };
+    let switches = ctx.switch_entries(&surface, &w.switches, &layers.cases)?;
+    let art = ctx.art_entries(&surface, &w.art, &layers.art)?;
 
     let mut slots = BTreeMap::new();
     for slot in &w.slots {
-        let entry = slot_entry(ctx, slot, slot.rect.y - title_origin.y, None)?;
+        let entry = if hovers.has(&Layer::Slot(slot.name.clone())) {
+            hover_slot_entry(ctx, slot)?
+        } else {
+            slot_entry(ctx, slot, slot.rect.y - title_origin.y, None)?
+        };
         slots.insert(slot.name.clone(), entry);
     }
     let sprite_slots = sprite_slots(ctx, w, title_origin.y);
@@ -100,19 +108,33 @@ pub(super) fn slot_entry(
     k: i32,
     shader_marker: Option<Rgb>,
 ) -> Result<SlotEntry> {
+    let fonts = slot_rows(slot, k).map(|row| ctx.text_font(slot, row)).collect::<Result<_>>()?;
+    Ok(entry_with_fonts(slot, fonts, shader_marker))
+}
+
+/// Build a [`SlotEntry`] for `slot`, drawn in a hover: every line uses one font, as the shader places its glyphs.
+fn hover_slot_entry(ctx: &mut CompileContext<'_>, slot: &SlotIr) -> Result<SlotEntry> {
+    if slot.obfuscated {
+        return Err(Error::Validation(format!(
+            "slot `{}` is obfuscated in a hover, which places each glyph by its own size; remove `obfuscated`",
+            slot.name
+        )));
+    }
+    let font = ctx.hover_text_font(slot)?;
+    Ok(entry_with_fonts(slot, slot_rows(slot, 0).map(|_| font.clone()).collect(), None))
+}
+
+/// `slot` drawn with `fonts`, one per [`slot_rows`] row.
+fn entry_with_fonts(slot: &SlotIr, fonts: Vec<String>, shader_marker: Option<Rgb>) -> SlotEntry {
     let fit = slot.fit;
-    let lines = if fit.lines > 1 {
-        let fonts = slot_rows(slot, k).map(|row| ctx.text_font(slot, row)).collect::<Result<_>>()?;
-        Some(SlotLinesEntry { count: fit.lines, line_height: fit.line_height, fonts })
-    } else {
-        None
-    };
-    Ok(SlotEntry {
+    let font = fonts[0].clone();
+    let lines = (fit.lines > 1).then_some(SlotLinesEntry { count: fit.lines, line_height: fit.line_height, fonts });
+    SlotEntry {
         x: slot.rect.x,
         y: slot.rect.y,
         width: slot.rect.width,
         align: slot.align,
-        font: ctx.text_font(slot, k)?,
+        font,
         color: slot.color.to_hex(),
         shader_marker: shader_marker.map(Rgb::to_hex),
         shader_color: None,
@@ -128,7 +150,7 @@ pub(super) fn slot_entry(
         overflow: fit.ellipsis.then_some(TextOverflow::Ellipsis),
         lines,
         source: slot.source.clone(),
-    })
+    }
 }
 
 /// Build a [`SpriteSlotEntry`] covering `rect` drawn with `font`.
@@ -147,8 +169,8 @@ pub(super) fn sprite_slot_entry(font: String, rect: &Rect, align: Align, sprite:
     }
 }
 
-fn surface_entry(surface: &Surface) -> SurfaceEntry {
-    let Surface::Container(kind) = surface;
+fn surface_entry(surface: &crate::surface::Surface) -> SurfaceEntry {
+    let crate::surface::Surface::Container(kind) = surface;
     let size = surface.gui_size();
     let origin = surface.title_origin();
     SurfaceEntry {

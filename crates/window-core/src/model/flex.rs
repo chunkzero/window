@@ -83,12 +83,14 @@ pub struct Region {
 }
 
 /// What a [`Region`] draws over itself while one of its slots is hovered.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum Hover {
     None,
     /// The generated 1px white outline of its rect.
     Outline,
     Art(HoverArt),
+    /// Elements laid out in its rect like the children of a window, which may bind handles.
+    Content(Vec<Element>),
 }
 
 /// Authored art a [`Region`] draws while hovered.

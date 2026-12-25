@@ -2,6 +2,7 @@ package com.chunkzero.window.multistom
 
 import com.chunkzero.window.host.testkit.ClientUpdate
 import com.chunkzero.window.host.testkit.HostFixture
+import net.kyori.adventure.translation.Translator
 import net.minestom.server.ServerProcess
 import net.minestom.server.entity.Player
 import net.minestom.server.event.EventFilter
@@ -17,8 +18,10 @@ import net.minestom.server.inventory.InventoryType
 import net.minestom.server.item.ItemStack
 import net.minestom.server.listener.AnvilListener
 import net.minestom.server.listener.WindowListener
+import net.minestom.server.listener.common.SettingsListener
 import net.minestom.server.network.ConnectionState
 import net.minestom.server.network.packet.client.common.ClientPongPacket
+import net.minestom.server.network.packet.client.common.ClientSettingsPacket
 import net.minestom.server.network.packet.client.play.ClientClickWindowPacket
 import net.minestom.server.network.packet.client.play.ClientCloseWindowPacket
 import net.minestom.server.network.packet.client.play.ClientNameItemPacket
@@ -29,6 +32,7 @@ import net.minestom.server.network.packet.server.play.CloseWindowPacket
 import net.minestom.server.network.packet.server.play.OpenWindowPacket
 import net.minestom.server.network.packet.server.play.SetSlotPacket
 import net.minestom.server.network.packet.server.play.WindowItemsPacket
+import net.minestom.server.network.player.ClientSettings
 import net.minestom.server.network.player.GameProfile
 import net.minestom.server.network.player.PlayerConnection
 import java.net.InetSocketAddress
@@ -94,6 +98,23 @@ internal class MultistomFixture : HostFixture<ItemStack> {
     override fun disconnect() = player.remove()
 
     override fun typeInAnvil(text: String) = AnvilListener.nameItemListener(ClientNameItemPacket(text), player)
+
+    override fun selectLanguage(locale: String) {
+        val settings = player.settings
+        val selected =
+            ClientSettings(
+                Translator.parseLocale(locale),
+                settings.viewDistance(),
+                settings.chatMessageType(),
+                settings.chatColors(),
+                settings.displayedSkinParts(),
+                settings.mainHand(),
+                settings.enableTextFiltering(),
+                settings.allowServerListings(),
+                settings.particleSetting(),
+            )
+        SettingsListener.listener(ClientSettingsPacket(selected), player)
+    }
 
     override fun pong(id: Int) = player.process().eventHandler().call(PlayerPacketEvent(player, ClientPongPacket(id)))
 

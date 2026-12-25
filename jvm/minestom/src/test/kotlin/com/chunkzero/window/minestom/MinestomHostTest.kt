@@ -98,4 +98,6 @@ private class Clicks(
     override fun onAnvilInput(text: String) = Unit
 
     override fun onPong(id: Int) = Unit
+
+    override fun onSettingsChange() = Unit
 }

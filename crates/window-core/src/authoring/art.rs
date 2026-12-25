@@ -5,6 +5,7 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use super::element::{ElementDto, intern_art};
 use super::style::{FrameDto, SpriteDto};
 use crate::ir::Rgb;
 use crate::model::{Art, HoverFit, SpriteDef};
@@ -89,10 +90,11 @@ pub(super) fn intern(table: &mut Art, art: &mut Option<ArtRefDto>, usage: ArtUse
     Ok(())
 }
 
-/// A region's `hover`: whether it gets the generated outline, or the art it draws instead.
-#[derive(Clone, Debug)]
+/// A region's `hover`: whether it gets the generated outline, or the art or elements it draws instead.
+#[derive(Debug)]
 pub(super) enum HoverDto {
     Outline(bool),
+    Content(Vec<ElementDto>),
     Art { art: Option<ArtRefDto>, fit: HoverFit, tint: Option<Rgb> },
 }
 
@@ -113,12 +115,18 @@ impl<'de> Deserialize<'de> for HoverDto {
         use serde::de::Error as _;
         let value = match serde_json::Value::deserialize(deserializer)? {
             serde_json::Value::Bool(outline) => return Ok(Self::Outline(outline)),
+            elements @ serde_json::Value::Array(_) => {
+                return serde_json::from_value(elements)
+                    .map(Self::Content)
+                    .map_err(|error| D::Error::custom(format!("`hover`: {error}")));
+            }
             value => value,
         };
         // An art value names its kind in `art`; the object form holds an art value there.
         if !value.get("art").is_some_and(serde_json::Value::is_object) {
-            let art = serde_json::from_value(value)
-                .map_err(|_| D::Error::custom("`hover` must be a boolean, an art value, or `{ art, fit, tint }`"))?;
+            let art = serde_json::from_value(value).map_err(|_| {
+                D::Error::custom("`hover` must be a boolean, an art value, `{ art, fit, tint }`, or a list of elements")
+            })?;
             return Ok(Self::Art { art: Some(art), fit: HoverFit::Stretch, tint: None });
         }
         let hover: HoverArtDto =
@@ -149,10 +157,12 @@ impl<'de> Deserialize<'de> for HoverDto {
 }
 
 impl HoverDto {
-    /// Interns hover art into `table`, as a frame when it stretches and as an image when it is centered.
+    /// Interns hover art into `table`, as a frame when it stretches and as an image when it is centered, and the art
+    /// of hover elements as anywhere else.
     pub(super) fn intern(&mut self, table: &mut Art) -> Result<()> {
         match self {
             Self::Outline(_) => Ok(()),
+            Self::Content(children) => intern_art(children, table),
             Self::Art { art, fit: HoverFit::Stretch, .. } => intern(table, art, ArtUse::Frame),
             Self::Art { art, fit: HoverFit::Center, .. } => {
                 if let Some(ArtRefDto::Inline(inline)) = art

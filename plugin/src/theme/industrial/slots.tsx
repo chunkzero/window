@@ -4,7 +4,7 @@ import type { Action, Indexed, Items as ItemsHandle } from "../../bind/handles.t
 import type { Element } from "../../ui/document.ts";
 import type { Child, CollectionProps as CollectionPrimitiveProps, DebugProps } from "../../ui/components.ts";
 import type { BoxStyle, ItemStyle, StyleValue, TextProps } from "../../ui/styles.ts";
-import type { ArtRef, Hover, Tooltip } from "../../ui/types.ts";
+import type { ArtRef, HoverGraphic, Tooltip } from "../../ui/types.ts";
 import { placement } from "./face.ts";
 import type { Layer, VariantStyle } from "./face.ts";
 import { styles } from "./styles.ts";
@@ -58,8 +58,8 @@ export interface RepeaterProps extends ItemStyle, DebugProps {
     /** An action indexed by cell; a click calls it with the clicked cell's index. */
     onClick?: Indexed<Action, readonly [number]>;
     tooltip?: string | Tooltip | ((i: number) => string | Tooltip);
-    /** What hovering draws over a cell; see `<Region hover>`. */
-    hover?: Hover;
+    /** What hovering draws over a cell; see `<Region hover>`. A function gets the cell's index. */
+    hover?: HoverGraphic | ((i: number) => Child);
     /** Items indexed by cell, shown in each cell's `itemSlot`; clicks on it still call `onClick`. */
     item?: Indexed<ItemsHandle, readonly [number]>;
     /** One-based slot of the cell `item` fills; defaults to 1. */
@@ -137,7 +137,7 @@ export function Repeater(props: RepeaterProps): Element {
                     <Region
                         onClick={onClick?.at(i)}
                         tooltip={typeof tooltip === "function" ? tooltip(i) : tooltip}
-                        hover={hover}
+                        hover={typeof hover === "function" ? () => hover(i) : hover}
                     />
                 </Box>
             </Box>

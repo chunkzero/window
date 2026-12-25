@@ -237,7 +237,7 @@ fn render(ledger: &SizeLedger, manifest: &Manifest, total: u64, budget: Option<u
             Part::Shader => "shaders",
             Part::Vanilla => "vanilla overrides",
             Part::Hitbox => "hitbox item",
-            Part::Hover => "hover outlines",
+            Part::Hover => "hovers",
             Part::Fullscreen => "full-screen contract",
             Part::Debug => "debug descriptor",
             Part::Kotlin => "kotlin",

@@ -23,6 +23,7 @@ use super::fonts::to_json;
 use super::glyphs::{FULLSCREEN_BACKDROP_KEY, FULLSCREEN_CURSOR_KEY, Layers, fullscreen_key_prefix};
 use super::hover::Shown;
 use super::metrics::bitmap_metrics;
+use super::switches::Surface;
 use super::window::slot_entry;
 use super::{CompileContext, OutputFile};
 
@@ -93,8 +94,9 @@ pub(super) fn compile_fullscreen(
     } else {
         bake::bake_empty()
     };
-    let switches = ctx.switch_entries(pane, &prefix, &file_base, &f.switches, &layers.cases, origin)?;
-    let mut art = ctx.art_entries(pane, &prefix, &file_base, &f.art, &layers.art, origin)?;
+    let surface = Surface { pane, key_prefix: &prefix, file_base: &file_base, origin, hovers: None };
+    let switches = ctx.switch_entries(&surface, &f.switches, &layers.cases)?;
+    let mut art = ctx.art_entries(&surface, &f.art, &layers.art)?;
     let mut slots = BTreeMap::new();
     for slot in &f.slots {
         if slot.shadow {

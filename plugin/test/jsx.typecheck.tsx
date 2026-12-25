@@ -133,7 +133,17 @@ const artButton = <Button onClick={action("buy")} hover={shape({ kind: "panel", 
 const fitButton = (
     <Button onClick={action("buy")} hover={{ art: texture("ui/hover.png"), fit: "center", tint: "#ffcc00" }} />
 );
-// @ts-expect-error `hover` is a boolean or art, not a color.
+const liveRegion = (
+    <Region
+        onClick={category.set("all")}
+        hover={() => (
+            <Box>
+                <Text bind={price} />
+            </Box>
+        )}
+    />
+);
+// @ts-expect-error `hover` is a boolean, art, or a function, not a color.
 const styledHover = <Region onClick={category.set("all")} hover="#ffffff" />;
 const hoverTone = tint("hover_tone", { ok: "#3ddc84" });
 // @ts-expect-error A hover's tint is baked in, so it is a color and not a `tint` handle.

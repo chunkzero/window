@@ -62,6 +62,8 @@ internal class FontRegistry(
         return width
     }
 
+    fun hasMetrics(font: Key): Boolean = font.asString() in metricsByFont
+
     /** The metrics of [font], or the default metrics when it is `null` or has none. */
     fun metricsFor(font: Key?): FontMetrics {
         val id = font?.asString() ?: return defaultMetrics
@@ -89,9 +91,17 @@ internal class FontRegistry(
                 return FontRegistry(legacy, mapOf("minecraft:default" to legacy))
             }
             val metrics =
-                manifest.fontMetrics.mapValues { (name, entry) ->
+                manifest.fontMetrics.mapValuesTo(LinkedHashMap()) { (name, entry) ->
                     FontMetrics.fromEntry(name, entry)
                 }
+            manifest.hoverFonts?.let { entry ->
+                val hover = HoverFonts(manifest)
+                for (id in entry.fonts.keys) {
+                    val font = Key.key(id)
+                    metrics[id] = FontMetrics(id, emptyMap()) { hover.advance(font, it) }
+                }
+                metrics["minecraft:default"] = metrics.getValue(hover.default.asString())
+            }
             val defaultMetrics =
                 metrics["minecraft:default"] ?: metrics.values.firstOrNull() ?: legacy
             return FontRegistry(defaultMetrics, metrics)

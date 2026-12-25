@@ -45,6 +45,7 @@ import {
     upgradeName,
     upgradeProgress,
     upgradeStage,
+    upgradeStep,
 } from "./handles.ts";
 
 /** Industrial's colors, recolored for everything in this window. */
@@ -83,9 +84,20 @@ function Cost(props: { index: number }) {
     );
 }
 
+/** What hovering upgrade `index`'s card draws: the gold ring and, on its top edge, the levels a click buys. */
+function NextStep(props: { index: number }) {
+    return (
+        <Box frame={hovers.ring.art} tint={hovers.ring.tint} grow>
+            <Center frame={art.recess} absolute top={-7} left={2} right={2} height={14}>
+                <Text bind={upgradeStep.at(props.index)} align="center" color={ink.name} width={46} />
+            </Center>
+        </Box>
+    );
+}
+
 /**
  * One face of upgrade `index`'s card: its name and level above `children`. `buy` makes the face take clicks and
- * draw a gold ring on hover; a face without it only shows its tooltip.
+ * show the next step on hover; a face without it only shows its tooltip.
  */
 function Face(props: { index: number; tooltip: string; buy?: boolean; children: Child }) {
     const i = props.index;
@@ -96,7 +108,7 @@ function Face(props: { index: number; tooltip: string; buy?: boolean; children: 
             {props.children}
         </Column>,
         props.buy === true ? (
-            <Region onClick={upgrade.at(i)} tooltip={props.tooltip} hover={hovers.ring} />
+            <Region onClick={upgrade.at(i)} tooltip={props.tooltip} hover={() => <NextStep index={i} />} />
         ) : (
             <Region tooltip={props.tooltip} />
         ),
