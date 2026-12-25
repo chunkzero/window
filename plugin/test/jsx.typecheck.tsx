@@ -259,7 +259,11 @@ void unconfirmed;
 
 const lamps = flag("lamps", { shape: [2, 3] });
 const badge = sprite("badge", { only: ["lamp_on", "lamp_off"] });
+const rows = { shape: [2] } as const;
+const badges = sprite("badges", { only: ["lamp_on", "lamp_off"], ...rows });
+void (<Image bind={badges.at(1)} size={8} />);
 const previewed = preview(handles, [
+    [badges, ["lamp_on", "lamp_off"]],
     [category, "magic"],
     [price, "1,250"],
     [lamp.at(1, 2), true],
@@ -277,8 +281,10 @@ const numericText = preview(handles, [[price, 1250]]);
 const unindexed = preview(handles, [[lamps, true]]);
 // @ts-expect-error A narrowed sprite takes one of its `only` names.
 const unknownSprite = preview(handles, [[badge, "coin"]]);
+// @ts-expect-error So does each member of a narrowed indexed sprite.
+const unknownMember = preview(handles, [[badges, ["coin", "lamp_on"]]]);
 // @ts-expect-error An action has no state.
 const actionState = preview(handles, [[action("buy"), true]]);
 // @ts-expect-error A tint takes one of its palette entry names.
 const unknownEntry = preview(handles, [[tone, "danger"]]);
-void [previewed, unknownCase, numericText, unindexed, unknownSprite, actionState, unknownEntry];
+void [previewed, unknownCase, numericText, unindexed, unknownSprite, unknownMember, actionState, unknownEntry];

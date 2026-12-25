@@ -11,20 +11,20 @@ repository = "https://github.com/chunkzero/window"
 
 [workspace.dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png"] }
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.150"
-sha2 = "0.10.9"
-taffy = { version = "0.14.0", default-features = false, features = [
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+taffy = { version = "0.17.0", default-features = false, features = [
   "std",
   "flexbox",
   "grid",
   "taffy_tree",
   "content_size",
 ] }
-thiserror = "2.0.18"
+thiserror = "2.0.24"
 tiny-skia = { version = "0.12.0", default-features = false, features = ["std"] }
-wit-bindgen = "0.58.0"
-xxhash-rust = { version = "0.8.15", features = ["xxh3"] }
+wit-bindgen = "0.64.1"
+xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 
 [profile.release]
 lto = true

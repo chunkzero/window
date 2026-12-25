@@ -2,11 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::ir::{Hitbox, Layer, Tooltip};
+use crate::ir::{FullscreenMode, Hitbox, Layer, Tooltip};
 use crate::manifest::{
-    AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, FontMetricsEntry, HoverEntry, HudShaderEntry,
-    HudSurfaceEntry, ItemEntry, RegionEntry, SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry,
-    SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, TextOverflow,
+    AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, ControlEntry, ControlTooltipEntry, FontMetricsEntry,
+    FullscreenCanvasEntry, FullscreenSurfaceEntry, HoverEntry, HudShaderEntry, HudSurfaceEntry, ItemEntry, RegionEntry,
+    SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry,
+    SwitchCaseEntry, SwitchEntry, TextOverflow,
 };
 
 use super::literals::{
@@ -30,6 +31,71 @@ pub(super) fn hud_surface_entry_expr(surface: &HudSurfaceEntry, level: usize) ->
         .arg("width", surface.width)
         .arg("height", surface.height)
         .finish()
+}
+
+pub(super) fn fullscreen_surface_entry_expr(surface: &FullscreenSurfaceEntry, level: usize) -> String {
+    let mode = match surface.mode {
+        FullscreenMode::Unlocked => "FullscreenMode.UNLOCKED",
+        FullscreenMode::Horse => "FullscreenMode.HORSE",
+    };
+    Call::new("FullscreenSurfaceEntry", level).arg("kind", kt_string(&surface.kind)).arg("mode", mode).finish()
+}
+
+pub(super) fn control_entry_expr(control: &ControlEntry, level: usize) -> String {
+    let call = Call::new("ControlEntry", level)
+        .arg("x", control.x)
+        .arg("y", control.y)
+        .arg("width", control.width)
+        .arg("height", control.height)
+        .arg("action", optional_string_expr(control.action.as_ref()))
+        .arg("defaultAction", optional_string_expr(control.default_action.as_ref()))
+        .arg("outline", optional_string_expr(control.outline.as_ref()));
+    let call = match &control.tooltip {
+        Some(tooltip) => call.arg("tooltip", control_tooltip_entry_expr(tooltip, level + 1)),
+        None => call,
+    };
+    call.arg("source", optional_string_expr(control.source.as_ref())).finish()
+}
+
+fn control_tooltip_entry_expr(tooltip: &ControlTooltipEntry, level: usize) -> String {
+    let lines = tooltip.lines.iter().map(|line| slot_entry_expr(line, level + 2));
+    Call::new("ControlTooltipEntry", level)
+        .arg("panel", kt_string(&tooltip.panel))
+        .arg("marker", kt_string(&tooltip.marker))
+        .arg("lines", list_of(lines, level + 1))
+        .finish()
+}
+
+pub(super) fn fullscreen_canvas_entry_expr(canvas: &FullscreenCanvasEntry, level: usize) -> String {
+    let cursor = Call::new("CursorEntry", level + 1)
+        .arg("text", kt_string(&canvas.cursor.text))
+        .arg("marker", kt_string(&canvas.cursor.marker))
+        .finish();
+    let call = Call::new("FullscreenCanvasEntry", level)
+        .arg("width", canvas.width)
+        .arg("height", canvas.height)
+        .arg("degreesPerPixel", format!("{:?}", canvas.degrees_per_pixel))
+        .arg("edgeYaw", format!("{:?}", canvas.edge_yaw))
+        .arg("edgePitch", format!("{:?}", canvas.edge_pitch))
+        .arg("snapEpsilon", format!("{:?}", canvas.snap_epsilon))
+        .arg("hitMargin", canvas.hit_margin)
+        .arg("displayScale", format!("{:?}", canvas.display_scale))
+        .arg("markerAlpha", canvas.marker_alpha)
+        .arg("cursor", cursor)
+        .arg("backdrop", kt_string(&canvas.backdrop))
+        .arg("overlayMarker", kt_string(&canvas.overlay_marker))
+        .arg("hudHiddenWorldAge", format!("{}L", canvas.hud_hidden_world_age))
+        .arg("promptWorldAge", format!("{}L", canvas.prompt_world_age))
+        .arg("hudMaxHealth", canvas.hud_max_health);
+    let Some(horse) = &canvas.horse else {
+        return call.finish();
+    };
+    let offset = horse.offset.iter().map(|value| format!("{value:?}")).collect::<Vec<_>>().join(", ");
+    let horse = Call::new("HorseEntry", level + 1)
+        .arg("offset", format!("listOf({offset})"))
+        .arg("armor", kt_string(&horse.armor))
+        .finish();
+    call.arg("horse", horse).finish()
 }
 
 pub(super) fn optional_hud_shader_entry_expr(shader: Option<&HudShaderEntry>, level: usize) -> String {
@@ -197,7 +263,7 @@ pub(super) fn region_entry_expr(region: &RegionEntry, level: usize) -> String {
 }
 
 fn hover_entry_expr(hover: &HoverEntry, level: usize) -> String {
-    Call::new("HoverEntry", level).arg("text", kt_string(&hover.text)).arg("x", hover.x).arg("y", hover.y).finish()
+    Call::new("HoverEntry", level).arg("text", kt_string(&hover.text)).finish()
 }
 
 fn optional_hitbox_expr(hitbox: Option<&Hitbox>, level: usize) -> String {

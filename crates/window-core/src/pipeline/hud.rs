@@ -8,7 +8,7 @@ use crate::geometry::Point;
 use crate::hud::{SegmentMarkers, TintedSegment, tinted_segments};
 use crate::ir::{HudShader, LaidOutHud, Rgb, tint_palettes};
 use crate::manifest::{HudEntry, HudShaderEntry, HudSurfaceEntry};
-use crate::size::{Pane, Part};
+use crate::size::{Pane, PaneKind, Part};
 use crate::{Result, bake};
 
 use super::glyphs::{Layers, MAX_GLYPH_SIZE, hud_key_prefix, hud_static_key};
@@ -70,7 +70,7 @@ pub(super) fn compile_hud(
 }
 
 fn pane(h: &LaidOutHud) -> Pane<'_> {
-    Pane { hud: true, name: &h.name }
+    Pane { kind: PaneKind::Hud, name: &h.name }
 }
 
 /// The rows a shader-placed HUD is baked below its source origin, which its shader rule subtracts again, so the
@@ -147,15 +147,16 @@ fn shader_entry(shader: HudShader, static_marker: Rgb, row_offset: i32) -> HudSh
 }
 
 /// Emits the shaders that relocate `huds`, where `row_offsets` holds each HUD's baked row offset in the same order,
-/// and that with `hover` draw hover outlines.
+/// that with `hover` draw hover outlines, and that with `fullscreen` draw full-screen windows.
 pub(super) fn emit_shader_files(
     ctx: &mut CompileContext<'_>,
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
     row_offsets: &[i32],
     hover: bool,
+    fullscreen: bool,
 ) -> Result<()> {
-    let output = crate::hud::emit(pack_format, huds, row_offsets, hover)?;
+    let output = crate::hud::emit(pack_format, huds, row_offsets, hover, fullscreen)?;
     for file in output.files {
         ctx.push(Part::Shader, OutputFile::text(file.path, file.contents));
     }

@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use crate::ir::{Align, CLOSE_ACTION, Handle, HandleKind, HandleRole, HandleUse};
+use crate::ir::{Align, CLOSE_ACTION, FullscreenMode, Handle, HandleKind, HandleRole, HandleUse};
 use crate::manifest::{
-    AnvilInputEntry, CollectionEntry, FontMetricsEntry, HudEntry, HudSurfaceEntry, ItemEntry, Manifest, RegionEntry,
-    SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry,
-    VERSION, WindowEntry,
+    AnvilInputEntry, CollectionEntry, FontMetricsEntry, FullscreenEntry, FullscreenSurfaceEntry, HudEntry,
+    HudSurfaceEntry, ItemEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteEntry,
+    SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, VERSION, WindowEntry,
 };
 use crate::pipeline::OutputFile;
 
@@ -22,6 +22,8 @@ fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<String, HudEn
         sprites: BTreeMap::new(),
         windows,
         huds,
+        fullscreens: BTreeMap::new(),
+        fullscreen_canvas: None,
     }
 }
 
@@ -441,10 +443,78 @@ fn fonts_with_identical_metrics_share_one_table() {
 }
 
 #[test]
+fn each_entry_is_built_by_its_own_function() {
+    let windows = BTreeMap::from([("shop".into(), shop_window()), ("to_string".into(), shop_window())]);
+    let huds = BTreeMap::from([("status".into(), status_hud())]);
+    let files = generate_kotlin(&manifest(windows, huds), "golden", KotlinTarget::Agnostic).unwrap();
+    let entries = file_contents(&files, "WindowEntries.kt");
+    let all = "    val all: Map<String, WindowEntry> =\n        mapOf(\n            \"shop\" to shopEntry(),\n            \
+               \"to_string\" to toStringEntry(),\n        )\n\n    private fun shopEntry(): WindowEntry =\n        \
+               WindowEntry(\n";
+    assert!(entries.contains(all), "{entries}");
+    assert!(entries.contains("    private fun toStringEntry(): WindowEntry =\n"), "{entries}");
+    let huds = file_contents(&files, "WindowHudEntries.kt");
+    assert!(huds.contains("    private fun statusEntry(): HudEntry =\n        HudEntry(\n"), "{huds}");
+}
+
+#[test]
 fn runtime_actions_keep_their_entry_action() {
     let manifest = manifest(BTreeMap::from([("shop".into(), shop_window())]), BTreeMap::new());
     let files = generate_kotlin(&manifest, "com.chunkzero.window.generated", KotlinTarget::Minestom).unwrap();
     let entries = file_contents(&files, "WindowEntries.kt");
     assert!(entries.contains("action = \"window:close\",\n"), "{entries}");
     assert!(entries.contains("defaultAction = \"window:close\",\n"), "{entries}");
+}
+
+#[test]
+fn fullscreen_views_take_a_fullscreen_host_and_receive_fullscreen_clicks() {
+    let mut buy = handle(HandleKind::Action, &[]);
+    buy.shape = vec![2];
+    buy.uses = (0..2)
+        .map(|i| HandleUse { role: HandleRole::Click, entry: format!("buy[{i}]"), at: vec![i], value: None })
+        .collect();
+    let menu = FullscreenEntry {
+        surface: FullscreenSurfaceEntry { kind: "fullscreen".into(), mode: FullscreenMode::Unlocked },
+        static_text: String::new(),
+        static_marker: "#a00400".into(),
+        slots: BTreeMap::new(),
+        controls: BTreeMap::new(),
+        switches: BTreeMap::new(),
+        art: BTreeMap::new(),
+        tints: BTreeMap::new(),
+        layers: Vec::new(),
+        markers: BTreeMap::new(),
+        backdrop_marker: None,
+        handles: BTreeMap::from([
+            ("buy".into(), buy),
+            ("play".into(), handle(HandleKind::Action, &[(HandleRole::Click, "play")])),
+        ]),
+    };
+    let mut manifest = manifest(BTreeMap::new(), BTreeMap::new());
+    manifest.fullscreens = BTreeMap::from([("menu".into(), menu)]);
+
+    let files = generate_kotlin(&manifest, "com.chunkzero.window.generated", KotlinTarget::Agnostic).unwrap();
+    let content = file_contents(&files, "MenuFullscreen.kt");
+    assert!(
+        content.contains(
+            "@ExperimentalFullscreenApi\npublic abstract class MenuFullscreen(host: FullscreenHost) : \
+             FullscreenView(WindowFullscreenDefinitions.menu, host) {"
+        ),
+        "{content}"
+    );
+    assert!(content.contains("import com.chunkzero.window.host.FullscreenHost\n"), "{content}");
+    assert!(!content.contains("IndexedClick") && !content.contains("import com.chunkzero.window.Click\n"), "{content}");
+    assert!(content.contains("protected abstract fun onPlay(click: FullscreenClick)"), "{content}");
+    assert!(content.contains("protected abstract fun onBuy(index: Int, click: FullscreenClick)"), "{content}");
+    assert!(content.contains("button(\"buy[$index]\") { click ->\n"), "{content}");
+    assert!(content.contains("onBuy(index, click)\n"), "{content}");
+    assert!(content.contains("button(\"play\", ::onPlay)"), "{content}");
+    assert!(content.contains("protected open fun onScroll(steps: Int) {}"), "{content}");
+    assert!(content.contains("protected open fun onRightClick(click: FullscreenClick) {}"), "{content}");
+    assert!(content.contains("scroll(::onScroll)\n"), "{content}");
+    assert!(content.contains("rightClick(::onRightClick)\n"), "{content}");
+    let definitions = super::definitions::generate_fullscreen_definitions(&manifest, "golden").unwrap();
+    let definitions = std::str::from_utf8(definitions.contents.as_bytes()).unwrap();
+    assert!(definitions.contains("import com.chunkzero.window.ExperimentalFullscreenApi\n"), "{definitions}");
+    assert!(definitions.contains("@ExperimentalFullscreenApi\npublic object WindowFullscreenDefinitions {"));
 }

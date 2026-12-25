@@ -47,16 +47,14 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     window_core::validation::validate_compile_output(&output).assert_valid();
     let regions = &output.manifest.windows["shop"].regions;
 
-    // generic_9x3 is 176x168, so the region at (8, 18) starts 80 px left of and 66 px above the GUI center.
     let buy = regions["buy"].hover.as_ref().expect("a clickable region is outlined");
-    assert_eq!((buy.x, buy.y), (-80, -66));
     let glyph = buy.text.chars().next().unwrap();
     assert_eq!(buy.text, format!("{glyph}{}", spacers_for(-17)));
     assert!(regions["buy"].hitbox.as_ref().unwrap().tooltip.is_some());
 
     // Without a tooltip or item model the region has no hitbox entry; its hover entry alone makes the runtime fill it.
     let sell = regions["sell"].hover.as_ref().expect("a tooltip-less clickable region is outlined");
-    assert_eq!((sell.x, sell.text.as_str()), (-62, buy.text.as_str()));
+    assert_ne!(sell.text, buy.text, "a glyph holds its place, so the same outline elsewhere is another glyph");
     assert_eq!(regions["sell"].hitbox, None);
 
     assert_eq!(regions["quiet"].hover, None);
@@ -73,8 +71,11 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     assert_eq!(
         hover_files,
         [
-            "assets/window/textures/font/hover/16x16.png",
-            "assets/window/textures/font/hover/34x16.png",
+            // generic_9x3 is 176x168, so the region at (8, 18) starts 80 px left of and 66 px above the GUI center.
+            "assets/window/textures/font/hover/16x16/-62_-66.png",
+            "assets/window/textures/font/hover/16x16/-80_-66.png",
+            "assets/window/textures/font/hover/16x16/-8_-66.png",
+            "assets/window/textures/font/hover/34x16/-80_-48.png",
             "assets/window/textures/gui/sprites/tooltip/hover_background.png",
             "assets/window/textures/gui/sprites/tooltip/hover_frame.png",
         ]
@@ -83,7 +84,7 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     assert_eq!(shaders, ["assets/minecraft/shaders/core/text.fsh", "assets/minecraft/shaders/core/text.vsh"]);
     let font = output.files.iter().find(|file| file.path == "assets/window/font/ui.json").unwrap();
     let font = String::from_utf8(font.contents.as_bytes().to_vec()).unwrap();
-    assert!(font.contains(r#""file":"window:font/hover/16x16.png","height":18,"type":"bitmap""#), "{font}");
+    assert!(font.contains(r#""file":"window:font/hover/16x16/-80_-66.png","height":18,"type":"bitmap""#), "{font}");
 
     let kotlin = generate_kotlin(&output.manifest, "demo", KotlinTarget::Agnostic).unwrap();
     let entries = kotlin.iter().find(|file| file.path == "WindowEntries.kt").unwrap();
@@ -115,7 +116,7 @@ fn hover_needs_its_core_shader_option_and_a_supported_pack_format() {
         { "type": "region", "on_click": click("thin"), "width": 3, "height": 16 }
     ] }]);
     let err = compile(narrow, json!({ "core_shaders": { "hover": true } }), 88).unwrap_err().to_string();
-    assert!(err.contains("region `thin` has a 3x16 px hover outline, which must be 4 to 256 px wide"), "{err}");
+    assert!(err.contains("region `thin` has a 3x16 px hover outline, which must be 6 to 256 px wide"), "{err}");
 }
 
 /// A flat `fill` shape, `size` px square when it has a size of its own.
@@ -138,10 +139,6 @@ fn hover_art_stretches_over_its_region_unless_it_is_centered() {
             3,
             json!({ "on_click": click("center"), "hover": { "art": shape("#00ff00", Some(19)), "fit": "center" } })
         ),
-        region(
-            4,
-            json!({ "on_click": click("same"), "hover": { "art": shape("#00ff00", Some(19)), "fit": "center" } })
-        ),
         region(5, json!({ "on_click": click("plain") })),
     ]);
     let output = compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
@@ -149,31 +146,23 @@ fn hover_art_stretches_over_its_region_unless_it_is_centered() {
     let regions = &output.manifest.windows["shop"].regions;
     let hover = |name: &str| regions[name].hover.as_ref().unwrap();
 
-    // Stretched art starts where its region does, whatever size of its own it has.
-    assert_eq!((hover("frame").x, hover("frame").y), (-80, -66));
-    assert_ne!(hover("frame").text, hover("plain").text, "art of the outline's size is another glyph");
-    assert_eq!(hover("sized").text, hover("frame").text, "a stretched shape's own size does not apply");
-    assert_eq!((hover("texture").x, hover("texture").text.len()), (-44, hover("frame").text.len()));
-    // The 19x19 art is centered on its 16x16 region, the odd pixel toward the top-left.
-    assert_eq!((hover("center").x, hover("center").y), (-28, -68));
     let glyph = hover("center").text.chars().next().unwrap();
     assert_eq!(hover("center").text, format!("{glyph}{}", spacers_for(-20)));
-    assert_eq!(hover("same").text, hover("center").text, "regions with the same art share its glyph");
-    assert_eq!(hover("same").x, -10);
 
     let glyphs: Vec<&str> = paths(&output).into_iter().filter(|path| path.contains("/font/hover/")).collect();
-    let [outline, frame, texture, image] = glyphs[..] else { panic!("expected four hover glyphs: {glyphs:?}") };
-    assert_eq!(outline, "assets/window/textures/font/hover/16x16.png");
-    assert!(
-        image.starts_with("assets/window/textures/font/hover/image/art/") && image.ends_with("/19x19.png"),
-        "{image}"
-    );
-    for stretched in [frame, texture] {
-        assert!(
-            stretched.starts_with("assets/window/textures/font/hover/frame/art/") && stretched.ends_with("/16x16.png"),
-            "{stretched}"
-        );
-    }
+    let glyph = |kind: &str, end: &str| {
+        let start = format!("assets/window/textures/font/hover/{kind}");
+        let found = glyphs.iter().find(|path| path.starts_with(&start) && path.ends_with(end));
+        *found.unwrap_or_else(|| panic!("no {kind} glyph at {end}: {glyphs:?}"))
+    };
+    assert_eq!(glyphs.len(), 5);
+    glyph("16x16", "/10_-66.png");
+    // Stretched art covers its region, whatever size of its own it has.
+    let frame = glyph("frame/art/", "/16x16/-80_-66.png");
+    glyph("frame/art/", "/16x16/-62_-66.png");
+    glyph("frame/art/", "/16x16/-44_-66.png");
+    // The 19x19 art is centered on its 16x16 region, the odd pixel toward the top-left.
+    glyph("image/art/", "/19x19/-28_-68.png");
 
     let file = output.files.iter().find(|file| file.path == frame).unwrap();
     let texture = Texture::decode_png(file.contents.as_bytes()).unwrap();
@@ -194,17 +183,15 @@ fn hover_tint_is_baked_into_the_glyph_and_told_apart_by_color() {
     let children = json!([
         region(0, json!({ "on_click": click("white"), "hover": white })),
         tinted("gold", 1, "#ffcc00"),
-        tinted("gold_too", 2, "#ffcc00"),
         tinted("red", 3, "#ff0000"),
     ]);
     let output = compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
     let regions = &output.manifest.windows["shop"].regions;
     let glyph = |name: &str| regions[name].hover.as_ref().unwrap().text.clone();
-    assert_eq!(glyph("gold"), glyph("gold_too"), "the same art in the same tint is one glyph");
     assert_ne!(glyph("gold"), glyph("red"));
     assert_ne!(glyph("gold"), glyph("white"));
 
-    let gold = output.files.iter().find(|file| file.path.ends_with("/ffcc00/16x16.png")).expect("a gold glyph");
+    let gold = output.files.iter().find(|file| file.path.contains("/ffcc00/16x16/")).expect("a gold glyph");
     let texture = Texture::decode_png(gold.contents.as_bytes()).unwrap();
     assert_eq!(texture.rgba[16 * 4..][..4], [0xff, 0xcc, 0, 0xff], "the art's white is multiplied by the tint");
 }
@@ -218,7 +205,7 @@ fn invalid_hovers_fail_naming_what_is_wrong() {
     };
 
     let thin = err(json!({ "art": shape("#ff0000", Some(3)), "fit": "center" }));
-    assert!(thin.contains("region `bad` has a 3x3 px hover art, which must be 4 to 256 px wide"), "{thin}");
+    assert!(thin.contains("region `bad` has a 3x3 px hover art, which must be 6 to 256 px wide"), "{thin}");
     let unsized_art = err(json!({ "art": shape("#ff0000", None), "fit": "center" }));
     assert!(
         unsized_art.contains("region `bad` `hover`: `fit: \"center\"` draws the art at its own size"),

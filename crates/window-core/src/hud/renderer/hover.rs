@@ -2,10 +2,10 @@
 //!
 //! A hover glyph rides in a tooltip title, so the client draws it exactly while its region is hovered. The glyph is
 //! the hover's art, in its own colors, between a top and a bottom row of data pixels that tell the shader the glyph
-//! is a hover and how large its art is. It is drawn twice: the text copy, which the shader hides, and the shadow
-//! copy, which the shader moves so its art is where the shadow color says:
+//! is a hover, how large its art is, and where it goes relative to the GUI center. It is drawn twice: the text copy,
+//! which the shader hides, and the shadow copy, which the shader moves into place. The shadow color describes the
+//! tooltip:
 //!
-//! - red and green: the art's left and top edge relative to the GUI center, plus 128;
 //! - blue and the top 3 bits of alpha: the width of the tooltip's text;
 //! - the low 5 bits of alpha: the tooltip's line count plus 1, at most 30, so alpha is never 0 or 255.
 //!
@@ -62,7 +62,8 @@ void window_hover_apply() {{
     vec2 artSize = vec2(sizePixel.rg) + 1.0;
     vec2 size = artSize + vec2(0.0, 2.0);
     vec2 guiSize = ceil(window_hud_gui_size() - 0.001);
-    vec2 art = floor(guiSize * 0.5) + vec2(color.rg) - 128.0;
+    ivec3 at = window_hover_pixel(pixel, direction, 2);
+    vec2 art = floor(guiSize * 0.5) + vec2((at.r << 4) | (at.g >> 4), ((at.g & 15) << 8) | at.b) - 2048.0;
     vec2 pos = art + corner * size - vec2(0.0, 1.0);
     gl_Position = ProjMat * ModelViewMat * vec4(pos, Position.z, 1.0);
     vertexColor = vec4(1.0);

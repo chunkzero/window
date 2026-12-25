@@ -222,9 +222,7 @@ private class RecordingConnection(
                 updates += ClientUpdate.Ping(sent.id())
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 

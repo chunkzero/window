@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::authoring::Replacement;
 use crate::compose::{Texture, compose_draws};
 use crate::font::{bitmap_provider, spacers_for};
-use crate::geometry::{Rect, Size};
+use crate::geometry::{Point, Rect, Size};
 use crate::hud::{HOVER_GLYPH_ID, HOVER_SIZE_MARK};
 use crate::ir::{Draw, HoverIr, LaidOutWindow, RegionIr, Rgb};
 use crate::manifest::HoverEntry;
@@ -30,11 +30,14 @@ const SLOT_HIGHLIGHT_SIZE: Size = Size { width: 24, height: 24 };
 const SLOT_HIGHLIGHT_BACK: &str = "assets/minecraft/textures/gui/sprites/container/slot_highlight_back.png";
 const SLOT_HIGHLIGHT_FRONT: &str = "assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png";
 
-/// The narrowest hover glyph whose data rows hold an id and a size pixel at each end.
-const MIN_WIDTH: u32 = 4;
+/// The narrowest hover glyph whose data rows hold an id, a size, and a position pixel at each end.
+const MIN_WIDTH: u32 = 6;
 
 /// The tallest hover art: its glyph adds a data row above and below it.
 const MAX_HEIGHT: u32 = MAX_GLYPH_SIZE - 2;
+
+/// How far from the GUI center a hover may start: a position pixel holds 12 bits per axis.
+const MAX_REACH: i32 = 2048;
 
 /// Files for `vanilla.slotHighlight`: a sprite replaces the front highlight and the back one is blanked.
 pub(super) fn slot_highlight_files(
@@ -98,22 +101,29 @@ impl Shown<'_> {
         }
     }
 
-    /// The codepoint allocation key of its glyph, which regions drawing the same pixels share.
-    fn glyph_key(&self) -> String {
+    /// The codepoint allocation key of its glyph, which regions drawing the same pixels in the same place share.
+    fn glyph_key(&self, gui: Size) -> String {
         let Size { width, height } = self.rect.size();
-        match self.art {
+        let art = match self.art {
             Some((name, Draw::Tinted { color: Rgb { r, g, b }, .. })) => {
                 format!("hover/{name}/{r:02x}{g:02x}{b:02x}/{width}x{height}")
             }
             Some((name, _)) => format!("hover/{name}/{width}x{height}"),
             None => format!("hover/{width}x{height}"),
-        }
+        };
+        let Point { x, y } = self.origin(gui);
+        format!("{art}/{x}_{y}")
     }
 
-    /// Checks that its glyph fits the size limits and its origin the offset range, and returns the origin relative to
-    /// the center of a `gui`-sized GUI. `window` names the window in errors.
-    pub(super) fn check_limits(&self, window: &str, region: &RegionIr, gui: Size) -> Result<(i32, i32)> {
-        let (rect, size) = (self.rect, self.rect.size());
+    /// Its top-left relative to the center of a `gui`-sized GUI.
+    fn origin(&self, gui: Size) -> Point {
+        Point::new(self.rect.x - (gui.width / 2) as i32, self.rect.y - (gui.height / 2) as i32)
+    }
+
+    /// Checks that its glyph fits the size limits and its origin the reach from the center of a `gui`-sized GUI.
+    /// `window` names the window in errors.
+    pub(super) fn check_limits(&self, window: &str, region: &RegionIr, gui: Size) -> Result<()> {
+        let size = self.rect.size();
         let (what, fix) = match self.art {
             Some(_) => ("hover art", "resize the art or set `hover` to false on it"),
             None => ("hover outline", "set `hover` to false on it"),
@@ -126,12 +136,11 @@ impl Shown<'_> {
                 size.width, size.height
             )));
         }
-        // The runtime sends each offset plus 128 as one color channel.
-        let (x, y) = (rect.x - (gui.width / 2) as i32, rect.y - (gui.height / 2) as i32);
-        if !(-128..=127).contains(&x) || !(-128..=127).contains(&y) {
-            return Err(err(format!("has a {what} that starts more than 128 px from the GUI center")));
+        let Point { x, y } = self.origin(gui);
+        if [x, y].iter().any(|offset| !(-MAX_REACH..MAX_REACH).contains(offset)) {
+            return Err(err(format!("has a {what} that starts more than {MAX_REACH} px from the GUI center")));
         }
-        Ok((x, y))
+        Ok(())
     }
 
     /// Its pixels, which cover `rect`. `window` names the window in errors.
@@ -147,9 +156,7 @@ impl Shown<'_> {
 pub(super) fn glyph_keys(windows: &[&LaidOutWindow]) -> impl Iterator<Item = String> {
     windows
         .iter()
-        .flat_map(|w| &w.regions)
-        .filter_map(Shown::of)
-        .map(|shown| shown.glyph_key())
+        .flat_map(|w| w.regions.iter().filter_map(Shown::of).map(|shown| shown.glyph_key(w.surface.gui_size())))
         .collect::<BTreeSet<_>>()
         .into_iter()
 }
@@ -161,12 +168,13 @@ impl CompileContext<'_> {
         let Some(shown) = Shown::of(region).filter(|_| self.hover) else {
             return Ok(None);
         };
-        let (x, y) = shown.check_limits(&w.name, region, w.surface.gui_size())?;
+        let gui = w.surface.gui_size();
+        shown.check_limits(&w.name, region, gui)?;
 
-        let key = shown.glyph_key();
+        let key = shown.glyph_key(gui);
         let glyph = char::from_u32(self.codepoints[&key]).expect("hover codepoint is a valid char");
         if self.hover_glyphs.insert(glyph) {
-            let texture = glyph_texture(&shown.texture(&w.name, self.textures)?);
+            let texture = glyph_texture(&shown.texture(&w.name, self.textures)?, shown.origin(gui));
             // The text shader assumes ascent 0 when it finds the tooltip from the glyph's position.
             self.bitmap_providers.push(bitmap_provider(self.namespace, &key, texture.height, 0, glyph)?);
             let path = format!("assets/{}/textures/font/{key}.png", self.namespace);
@@ -174,7 +182,7 @@ impl CompileContext<'_> {
         }
         // A bitmap glyph advances by its width plus 1; the data rows are opaque at both ends.
         let text = format!("{glyph}{}", spacers_for(-(shown.rect.width as i32 + 1)));
-        Ok(Some(HoverEntry { text, x, y }))
+        Ok(Some(HoverEntry { text }))
     }
 
     /// Emits the transparent sprites of the tooltip style `<namespace>:hover`, which hides the tooltip box of a
@@ -203,18 +211,22 @@ fn outline_texture(size: Size) -> Texture {
 }
 
 /// The hover glyph of `art`: the art between two data rows, which the text shader reads and does not draw. Each end
-/// of a data row is [`HOVER_GLYPH_ID`], and the pixel beside it holds the art's size minus one in red and green and
-/// [`HOVER_SIZE_MARK`] in blue. Every vertex of the glyph's quad reads both from its own corner.
-fn glyph_texture(art: &Texture) -> Texture {
+/// of a data row is [`HOVER_GLYPH_ID`]. The pixel beside it holds the art's size minus one in red and green and
+/// [`HOVER_SIZE_MARK`] in blue, and the next one `origin`, from the GUI center, as two 12-bit numbers offset by
+/// [`MAX_REACH`]. Every vertex of the glyph's quad reads all three from its own corner.
+fn glyph_texture(art: &Texture, origin: Point) -> Texture {
     let (width, height) = (art.width, art.height);
     let mut texture = Texture::transparent(width, height + 2);
     let row = width as usize * 4;
     texture.rgba[row..row + art.rgba.len()].copy_from_slice(&art.rgba);
     let id = [HOVER_GLYPH_ID.r, HOVER_GLYPH_ID.g, HOVER_GLYPH_ID.b, 0xff];
     let size_pixel = [(width - 1) as u8, (height - 1) as u8, HOVER_SIZE_MARK, 0xff];
+    let position = ((origin.x + MAX_REACH) as u32) << 12 | (origin.y + MAX_REACH) as u32;
+    let position_pixel = [(position >> 16) as u8, (position >> 8) as u8, position as u8, 0xff];
     for y in [0, height + 1] {
-        for (x, pixel) in [(0, id), (1, size_pixel), (width - 2, size_pixel), (width - 1, id)] {
-            texture.blend(x, y, pixel);
+        for (x, pixel) in [id, size_pixel, position_pixel].into_iter().enumerate() {
+            texture.blend(x as u32, y, pixel);
+            texture.blend(width - 1 - x as u32, y, pixel);
         }
     }
     texture
@@ -225,22 +237,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn glyph_texture_holds_the_id_and_size_in_rows_outside_the_art() {
-        let mut art = Texture::transparent(6, 3);
+    fn glyph_texture_holds_the_id_size_and_position_in_rows_outside_the_art() {
+        let mut art = Texture::transparent(8, 3);
         art.blend(0, 0, [1, 2, 3, 4]);
-        art.blend(5, 2, [5, 6, 7, 8]);
-        let texture = glyph_texture(&art);
-        assert_eq!((texture.width, texture.height), (6, 5));
+        art.blend(7, 2, [5, 6, 7, 8]);
+        let texture = glyph_texture(&art, Point::new(-80, 300));
+        assert_eq!((texture.width, texture.height), (8, 5));
         let id = [HOVER_GLYPH_ID.r, HOVER_GLYPH_ID.g, HOVER_GLYPH_ID.b, 0xff];
         for y in [0, 4] {
             assert_eq!(texture.get(0, y), id);
-            assert_eq!(texture.get(5, y), id);
-            assert_eq!(texture.get(1, y), [5, 2, HOVER_SIZE_MARK, 0xff]);
-            assert_eq!(texture.get(4, y), [5, 2, HOVER_SIZE_MARK, 0xff]);
-            assert_eq!(texture.get(2, y)[3], 0, "the rest of a data row is transparent");
+            assert_eq!(texture.get(7, y), id);
+            assert_eq!(texture.get(1, y), [7, 2, HOVER_SIZE_MARK, 0xff]);
+            assert_eq!(texture.get(6, y), [7, 2, HOVER_SIZE_MARK, 0xff]);
+            // 2048 - 80 is 0x7b0 and 2048 + 300 is 0x92c.
+            assert_eq!(texture.get(2, y), [0x7b, 0x09, 0x2c, 0xff]);
+            assert_eq!(texture.get(5, y), [0x7b, 0x09, 0x2c, 0xff]);
+            assert_eq!(texture.get(3, y)[3], 0, "the rest of a data row is transparent");
         }
         assert_eq!(texture.get(0, 1), [1, 2, 3, 4], "the art keeps its colors and alpha");
-        assert_eq!(texture.get(5, 3), [5, 6, 7, 8]);
+        assert_eq!(texture.get(7, 3), [5, 6, 7, 8]);
         assert_eq!(texture.get(1, 1)[3], 0);
     }
 

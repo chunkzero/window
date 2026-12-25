@@ -44,7 +44,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       published: ${{ steps.version.outputs.published }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: base
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -66,18 +66,34 @@ jobs:
     timeout-minutes: 45
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
+      # Pull requests only check packaging; published builds keep the optimized profile.
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.event_name == 'pull_request' && 'off' || 'fat' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: rust java just chunkzero:rpp-nightly
       - name: Check rpp matches RPP_VERSION
         run: test "$(rpp --version)" = "rpp $RPP_VERSION"
+      # Shares CI's unoptimized component; published builds always compile their own.
+      - id: wasm
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v6
+        with:
+          path: plugin/window.wasm
+          key:
+            window-wasm-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'justfile',
+            '.github/workflows/ci.yml') }}
       - uses: Swatinem/rust-cache@v2
-      - uses: gradle/actions/setup-gradle@v4
-      - run: just plugin
+        if: steps.wasm.outputs.cache-hit != 'true'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - if: steps.wasm.outputs.cache-hit != 'true'
+        run: just plugin
       - run: scripts/package-release.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: window-release
           path: dist/
@@ -91,12 +107,14 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v4
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
         with:
           install_args: java just chunkzero:rpp-nightly
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/download-artifact@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - uses: actions/download-artifact@v8
         with:
           name: window-release
           path: dist
@@ -116,8 +134,8 @@ jobs:
       REPOSITORY: ${{ inputs.channel == 'release' && 'releases' || 'nightlies' }}
       MAVEN_URL: https://maven.chunkzero.com${{ inputs.channel != 'release' && '/nightlies' || '' }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: window-release
           path: dist

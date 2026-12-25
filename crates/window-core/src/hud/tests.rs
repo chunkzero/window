@@ -63,14 +63,14 @@ fn maps_pack_formats_to_profiles() {
 fn rejects_shader_huds_without_a_shader_profile() {
     let hud = shader_hud("status", "coins");
 
-    assert!(emit(None, &[&hud], &[0], false).is_err());
-    assert!(emit(Some(89), &[&hud], &[0], false).is_err());
+    assert!(emit(None, &[&hud], &[0], false, false).is_err());
+    assert!(emit(Some(89), &[&hud], &[0], false, false).is_err());
 }
 
 #[test]
 fn define_variant_profile_overrides_core_text_programs() {
     let hud = shader_hud("status", "coins");
-    let output = emit(Some(88), &[&hud], &[0], false).unwrap();
+    let output = emit(Some(88), &[&hud], &[0], false, false).unwrap();
     let paths = output.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
 
     assert_eq!(
@@ -95,7 +95,7 @@ fn hover_outlines_join_the_define_variant_shaders_with_or_without_huds() {
         output.files.iter().map(|file| file.path.rsplit('/').next().unwrap().to_string()).collect::<Vec<_>>()
     };
 
-    let both = emit(Some(88), &[&hud], &[0], true).unwrap();
+    let both = emit(Some(88), &[&hud], &[0], true, false).unwrap();
     assert_eq!(names(&both), ["text.vsh", "text.fsh", "text_background.vsh"]);
     assert!(both.files[0].contents.contains("const int WINDOW_HUD_RULES = 1;"));
     assert!(both.files[0].contents.contains("#endif\n#ifdef IS_GUI\n    window_hover_apply();\n#endif\n}"));
@@ -104,15 +104,129 @@ fn hover_outlines_join_the_define_variant_shaders_with_or_without_huds() {
     assert!(!both.files[1].contents.contains("texColor.rgb ="), "a hover glyph keeps its texture's colors");
 
     // Without a shader-placed HUD there are no rule tables and no text background to relocate.
-    let alone = emit(Some(88), &[], &[], true).unwrap();
+    let alone = emit(Some(88), &[], &[], true, false).unwrap();
     assert_eq!(names(&alone), ["text.vsh", "text.fsh"]);
     assert!(!alone.files[0].contents.contains("WINDOW_HUD_RULES"));
     assert!(alone.files[0].contents.contains("window_hover_apply();"));
     assert_eq!(alone.files[1].contents, both.files[1].contents);
 
-    assert!(emit(Some(88), &[], &[], false).unwrap().files.is_empty());
-    let err = emit(Some(84), &[&hud], &[0], true).unwrap_err().to_string();
+    assert!(emit(Some(88), &[], &[], false, false).unwrap().files.is_empty());
+    let err = emit(Some(84), &[&hud], &[0], true, false).unwrap_err().to_string();
     assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88"), "{err}");
+}
+
+#[test]
+fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
+    let hud = shader_hud("status", "coins");
+    let names = |output: &super::ShaderOutput| {
+        output.files.iter().map(|file| file.path.rsplit('/').next().unwrap().to_string()).collect::<Vec<_>>()
+    };
+
+    let all = emit(Some(88), &[&hud], &[0], true, true).unwrap();
+    assert_eq!(
+        names(&all),
+        [
+            "text.vsh",
+            "text.fsh",
+            "text_background.vsh",
+            "position_tex_color.vsh",
+            "position_tex_color.fsh",
+            "gui.vsh",
+            "gui.fsh"
+        ]
+    );
+    let vertex = &all.files[0].contents;
+    assert!(vertex.contains("#moj_import <minecraft:projection.glsl>\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n#moj_import <minecraft:window_fullscreen.glsl>\n#endif"));
+    // Marked glyphs leave before the HUD and hover branches, which still follow.
+    let main = &vertex[vertex.find("void main()").unwrap()..];
+    assert!(main.starts_with("void main() {\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n    if (window_fs_is_marker(Color)) {\n        window_fs_apply();\n        return;\n    }\n#endif\n    vec3 pos = Position;\n    window_hud_apply(pos, Color);"), "{main}");
+    assert!(main.contains("window_hover_apply();"));
+    let without = emit(Some(88), &[&hud], &[0], true, false).unwrap();
+    assert_eq!(all.files[2], without.files[2]);
+
+    let alone = emit(Some(88), &[], &[], false, true).unwrap();
+    assert_eq!(
+        names(&alone),
+        ["text.vsh", "text.fsh", "position_tex_color.vsh", "position_tex_color.fsh", "gui.vsh", "gui.fsh"]
+    );
+    assert!(alone.files[0].contents.contains("void window_fs_apply()"));
+    assert!(!alone.files[2].contents.contains("gl_VertexID"));
+    assert!(alone.files[2].contents.contains("ceil(vec2(2.0 / ProjMat[0][0]"));
+    let fragment = &alone.files[3].contents;
+    assert!(fragment.contains("const vec2 WINDOW_FS_HUD_STRIP = vec2(96.0, 56.0);"), "{fragment}");
+    let indicator = &alone.files[2].contents;
+    assert!(indicator.contains("window_fs_indicator(windowHudGui, gui, windowHudHidden == 1);"), "{indicator}");
+    assert!(
+        fragment.contains("windowHudIndicator[i] > 0.99999 && all(greaterThanEqual(windowHudGui, rects[i].xy))"),
+        "{fragment}"
+    );
+    assert!(indicator.contains("- 0.01);"), "{indicator}");
+    assert!(alone.files[2].contents.contains("float GameTime;\n    int MenuBlurRadius;\n    int UseRgss;\n};"));
+
+    // While the prompt's anvil is open, GUI text is hidden only in its field and label bands, and fills only in the
+    // field band or when they are the dimming gradient or a slot highlight.
+    let text = &alone.files[1].contents;
+    assert!(text.contains("const vec4 WINDOW_PROMPT_FIELD = vec4(61.0, 22.0, 115.0, 14.0);"), "{text}");
+    assert!(text.contains("void main() {\n#ifdef IS_GUI\n    if (window_prompt_in(WINDOW_PROMPT_FIELD)"), "{text}");
+    assert!(alone.files[0].contents.contains("const float WINDOW_PROMPT_TIME_SPLIT = -0.4;"));
+    let gui = &alone.files[4].contents;
+    assert!(gui.contains("rgba == ivec4(16, 16, 16, 192) || rgba == ivec4(16, 16, 16, 208)"), "{gui}");
+    assert!(gui.contains("rgba == ivec4(255, 255, 255, 128) && window_prompt_slot_corner(windowPromptPos)"), "{gui}");
+
+    for pack_format in [None, Some(84), Some(89)] {
+        let err = emit(pack_format, &[], &[], false, true).unwrap_err().to_string();
+        assert!(err.contains("full-screen windows"), "{err}");
+    }
+}
+
+#[test]
+fn overlays_covering_the_gui_skip_the_hud_strip_and_prompt_clips() {
+    let output = emit(Some(88), &[], &[], false, true).unwrap();
+    let vertex = &output.files[2].contents;
+    assert!(vertex.contains("window_fs_on_corner(windowHudGui, vec4(vec2(0.0), gui), false, false)"), "{vertex}");
+    let fragment = &output.files[3].contents;
+    assert!(fragment.contains("if (!overlay && window_prompt_in("), "{fragment}");
+    assert!(fragment.contains("if (windowHudHidden == 1 && !overlay && abs(windowHudPos.x)"), "{fragment}");
+}
+
+#[test]
+fn varyings_take_one_location_each() {
+    // Vulkan gives each varying a single location by its index, so an array or matrix would overlap the next ones.
+    let hud = shader_hud("status", "coins");
+    let mut files = emit(Some(88), &[&hud], &[0], true, true).unwrap().files;
+    files.push(super::horse_entity_shader());
+    for file in &files {
+        for line in file.contents.lines().map(str::trim) {
+            let line = line.strip_prefix("flat ").unwrap_or(line);
+            if line.starts_with("out ") || line.starts_with("in ") {
+                assert!(!line.contains('[') && !line.contains(" mat"), "{}: {line}", file.path);
+            }
+        }
+    }
+}
+
+#[test]
+fn fullscreen_depth_ignores_the_camera_projection() {
+    let alone = emit(Some(88), &[], &[], false, true).unwrap();
+    let vertex = &alone.files[0].contents;
+    let depth = &vertex[vertex.find("float window_fs_depth(int layer)").unwrap()..];
+    let depth = &depth[..depth.find("\n}").unwrap()];
+    assert!(!depth.contains("ProjMat"), "{depth}");
+    let step = format!("const float WINDOW_FS_LAYER_DEPTH_STEP = {:?};", crate::fullscreen::LAYER_DEPTH_STEP);
+    assert!(vertex.contains(&step), "{vertex}");
+
+    // Reversed-Z depth is about near / distance, so the layers cover only geometry within a sliver of the near plane:
+    // a particle a millimetre past it must be covered by the backdrop. Every layer survives the 32-bit float
+    // depth buffer as a distinct value below the near plane.
+    let near = 0.05_f64;
+    let depths: Vec<f64> = (0..=255).map(crate::fullscreen::layer_depth).collect();
+    let backdrop_distance = near / depths[0];
+    assert!(backdrop_distance - near < 2e-5, "{backdrop_distance}");
+    assert!(near / 0.051 < depths[0], "a nearby particle is covered by the backdrop");
+    assert!(depths[255] < 1.0, "{depths:?}");
+    let stored: Vec<f32> = depths.iter().map(|&depth| depth as f32).collect();
+    assert!(stored.windows(2).all(|pair| pair[0] < pair[1]), "layers are strictly ordered, nearer when higher");
+    assert!(stored.iter().zip(&depths).all(|(&stored, &depth)| f64::from(stored) == depth), "exact in f32");
 }
 
 #[test]
@@ -183,7 +297,7 @@ fn generated_shader_matches_only_known_green_zero_ids() {
     let markers = segment_markers(&[&hud]).unwrap();
     let static_id = renderer::marker_id(markers.static_marker("status"));
     let slot_id = renderer::marker_id(markers.slot_marker("status", "coins"));
-    let output = emit(Some(84), &[&hud], &[0], false).unwrap();
+    let output = emit(Some(84), &[&hud], &[0], false, false).unwrap();
     let shader =
         output.files.iter().find(|file| file.path.ends_with("rendertype_text.vsh")).expect("text shader is emitted");
 
@@ -200,7 +314,7 @@ fn generated_shader_matches_only_known_green_zero_ids() {
 #[test]
 fn generated_shader_uses_height_independent_actionbar_source_top() {
     let hud = shader_hud("status", "coins");
-    let output = emit(Some(84), &[&hud], &[0], false).unwrap();
+    let output = emit(Some(84), &[&hud], &[0], false, false).unwrap();
     let shader =
         output.files.iter().find(|file| file.path.ends_with("rendertype_text.vsh")).expect("text shader is emitted");
 

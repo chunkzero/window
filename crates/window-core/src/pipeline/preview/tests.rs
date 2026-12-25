@@ -259,6 +259,19 @@ fn a_preview_of_an_unknown_target_names_the_preview_and_target() {
 }
 
 #[test]
+fn a_full_screen_preview_draws_the_canvas_over_its_backdrop() {
+    let red = json!({ "type": "sprite", "art": { "art": "texture", "texture": "red.png" }, "x": 100, "y": 50 });
+    let project = json!({ "fullscreens": [{ "name": "menu", "backdrop": "#102030", "children": [red] }] });
+    let request = json!({ "name": "shot", "target": { "kind": "fullscreen", "name": "menu" } });
+    let texture = render_one(project, request).unwrap();
+
+    assert_eq!((texture.width, texture.height), (480, 270));
+    assert_eq!(texture.get(0, 0), [0x10, 0x20, 0x30, 0xff]);
+    assert_eq!(texture.get(100, 50), RED);
+    assert_eq!(texture.get(104, 50), [0x10, 0x20, 0x30, 0xff]);
+}
+
+#[test]
 fn long_text_ellipsizes_to_the_longest_fitting_prefix() {
     let slot = json!([{ "type": "slot", "handle": { "kind": "text", "id": "title" }, "x": 20, "y": 30, "width": 40,
                         "color": "#ff0000", "shadow": false, "overflow": "ellipsis" }]);
@@ -436,8 +449,8 @@ fn hovers_draw_what_each_region_draws_in_the_pack_where_it_draws_it() {
 #[test]
 fn hovers_skip_faint_pixels_and_obey_the_pack_limits() {
     // Columns alternate between alpha 25 and 26.
-    let rgba = (0..16u8).flat_map(|i| [0xff, 0xff, 0xff, 25 + i % 2]).collect();
-    let icon = Texture { width: 4, height: 4, rgba };
+    let rgba = (0..24u8).flat_map(|i| [0xff, 0xff, 0xff, 25 + i % 2]).collect();
+    let icon = Texture { width: 6, height: 4, rgba };
     let render = |art: Value| {
         let hover = json!({ "art": art, "fit": "center", "tint": "#ff0000" });
         let region = json!({ "type": "region", "width": 16, "height": 16, "on_click": { "kind": "action", "id": "a" },
@@ -451,8 +464,8 @@ fn hovers_skip_faint_pixels_and_obey_the_pack_limits() {
     };
 
     let shot = render(json!({ "art": "texture", "texture": "icon.png" })).unwrap();
-    assert_eq!(shot.get(14, 24)[3], 0, "the text shader discards alpha below 0.1");
-    assert_eq!(shot.get(15, 24), [0xff, 0, 0, 26]);
+    assert_eq!(shot.get(13, 24)[3], 0, "the text shader discards alpha below 0.1");
+    assert_eq!(shot.get(14, 24), [0xff, 0, 0, 26]);
     let wide = json!({ "art": "texture", "texture": "icon.png", "width": 300, "height": 20 });
     let error = render(wide).unwrap_err().to_string();
     assert!(error.starts_with("window `shop`: ") && error.contains("300x20 px hover art"), "{error}");

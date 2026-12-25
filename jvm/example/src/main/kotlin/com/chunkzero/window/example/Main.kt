@@ -1,5 +1,6 @@
 package com.chunkzero.window.example
 
+import com.chunkzero.window.ExperimentalFullscreenApi
 import com.chunkzero.window.HudChannel
 import com.chunkzero.window.HudStack
 import com.chunkzero.window.HudView
@@ -33,8 +34,9 @@ import java.nio.file.Path
  * jvm/gradlew -p jvm :example:run
  * ```
  *
- * Then connect a Minecraft 26.2 client and the shop opens on spawn. Reopen it with `/shop` or the hotbar emerald, and
- * open the workshop with `/upgrades` or the shop's Workshop button.
+ * Then connect a Minecraft 26.2 client and the shop opens on spawn. Reopen it with `/shop` or the hotbar emerald, open
+ * the workshop with `/upgrades` or the shop's Workshop button, and the full-screen windows with `/lobby`, `/lookout`, and
+ * `/store`.
  */
 fun main() {
     val server = MinecraftServer.init()
@@ -50,6 +52,7 @@ fun main() {
     registerShopAccess(market)
     registerToneCommand()
     registerBarCommand()
+    registerFullscreens(market)
 
     server.start("0.0.0.0", serverPort)
     println("Window example server listening on $serverPort — pack served at $packUrl.")
@@ -126,6 +129,20 @@ private fun registerShopAccess(market: Market) {
     MinecraftServer.getGlobalEventHandler().addListener(PlayerUseItemEvent::class.java) { event ->
         if (event.itemStack.getTag(SHOP_ITEM_TAG) == true) openShop(event.player, market)
     }
+}
+
+/** `/lobby` opens the full-screen lobby, `/lookout` the locked-mode lookout, and `/store` the locked-mode storefront; sneak to leave. */
+@OptIn(ExperimentalFullscreenApi::class)
+private fun registerFullscreens(market: Market) {
+    val lobby = Command("lobby")
+    lobby.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyLobby(it).open() } }
+    MinecraftServer.getCommandManager().register(lobby)
+    val lookout = Command("lookout")
+    lookout.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyLookout(it).open() } }
+    MinecraftServer.getCommandManager().register(lookout)
+    val store = Command("store")
+    store.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyStorefront(it, market).open() } }
+    MinecraftServer.getCommandManager().register(store)
 }
 
 // A fresh view per open: each carries its own reactive state.

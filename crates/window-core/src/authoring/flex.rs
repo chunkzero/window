@@ -9,7 +9,7 @@ use taffy::{
     LengthPercentage, LengthPercentageAuto, Line, MinTrackSizingFunction, Rect, Size, TrackSizingFunction,
 };
 
-use crate::model::ItemLayout;
+use crate::model::{ItemLayout, box_style};
 use crate::{Error, Result};
 
 /// A length: pixels, `"N%"`, or a keyword.
@@ -240,7 +240,7 @@ impl FlexStyleDto {
             Some("grid") => taffy::Display::Grid,
             Some(other) => return Err(invalid("style.display", &format!("has unknown display `{other}`"))),
         };
-        let mut style = taffy::Style { display, ..Default::default() };
+        let mut style = taffy::Style { display, ..box_style() };
         if let Some(direction) = &self.direction {
             style.flex_direction = match direction.as_str() {
                 "row" => FlexDirection::Row,
@@ -253,10 +253,16 @@ impl FlexStyleDto {
         if self.wrap == Some(true) {
             style.flex_wrap = FlexWrap::Wrap;
         }
-        style.justify_content = self.justify.as_deref().map(|v| content_align(v, "style.justify")).transpose()?;
-        style.align_items = self.align.as_deref().map(|v| item_align(v, "style.align")).transpose()?;
-        style.align_content =
-            self.align_content.as_deref().map(|v| content_align(v, "style.align_content")).transpose()?;
+        style.justify_content =
+            self.justify.as_deref().map(|v| content_align(v, "style.justify")).transpose()?.unwrap_or_default();
+        style.align_items =
+            self.align.as_deref().map(|v| item_align(v, "style.align")).transpose()?.unwrap_or_default();
+        style.align_content = self
+            .align_content
+            .as_deref()
+            .map(|v| content_align(v, "style.align_content"))
+            .transpose()?
+            .unwrap_or_default();
         if let Some(gap) = &self.gap {
             style.gap = match gap {
                 GapDto::Uniform(v) => {

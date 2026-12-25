@@ -7,7 +7,8 @@ through the inventory title and HUD, and generates a typed Kotlin view for each 
 server. If you rename a button in the UI, the server code stops compiling instead of breaking at runtime.
 
 Inventory UIs support real items, scrolling collections, paging, toggles, choices, tooltips, and native anvil text
-input. HUDs are positioned with core shaders and rendered by the server whenever it wants to update them.
+input. HUDs are positioned with core shaders and rendered by the server whenever it wants to update them. Full-screen
+windows are drawn over the whole screen with no screen open, and the player aims a cursor by turning.
 
 > [!WARNING]
 >
@@ -190,6 +191,93 @@ You own the rest:
 - Creating the boss bar or sidebar, showing it to players, and hiding it again.
 - Per-player state and cleanup, such as stopping the resend task when the player leaves.
 - Threading: a `HudView` or `HudStack` is not thread-safe, so render it from one thread at a time.
+
+## Full-screen windows
+
+A full-screen window is authored with [`<Fullscreen>`](docs/AUTHORING.md#full-screen-windows) and generates a typed
+view, such as `LobbyFullscreen`, that extends `FullscreenView`. With the `minestom` target it takes a `Player`; with
+other targets it takes a `FullscreenHost`, which only `window-minestom` implements (`MinestomFullscreenHost`). The
+player aims by turning, clicks with the attack key, and leaves by sneaking. An excerpt of the example's
+[`MyLobby`](jvm/example/src/main/kotlin/com/chunkzero/window/example/MyLobby.kt):
+
+```kotlin
+@OptIn(ExperimentalFullscreenApi::class)
+class MyLobby(player: Player) : LobbyFullscreen(player) {
+    private var name by state("${player.username}'s Foundry")
+    private var draft: String? by state(null)
+    private val worlds = list(cells = 3, key = { it: String -> it }, step = 1) { WORLDS }
+
+    override fun foundryName(): Component = Component.text(draft?.let { "${it}_" } ?: name)
+
+    override fun worldName(index: Int): Component = Component.text(worlds.at(index).orEmpty())
+
+    // A click lets the player type the name in place, until they press Escape.
+    override fun onRename(click: FullscreenClick) {
+        draft = name
+        promptText(name, onEdit = { draft = it }) { text ->
+            draft = null
+            text?.let { name = it }
+        }
+    }
+
+    override fun onScroll(steps: Int) = repeat(abs(steps)) { if (steps > 0) worlds.next() else worlds.previous() }
+
+    // The other generated bindings and handlers are omitted.
+}
+
+MyLobby(player).open()
+```
+
+- The full-screen API, generated views included, is experimental and may change between releases, so using it needs
+  `@OptIn(ExperimentalFullscreenApi::class)`.
+- Handlers receive a `FullscreenClick` with the cursor's canvas position. `onScroll(steps)` gets the scroll wheel as
+  signed steps, and `onRightClick(click)` gets right clicks anywhere on the canvas.
+- `list(...)` pages a list through a `<Repeater fixed>`'s cells, like `WindowView.list(...)`.
+- Two text prompts share one slot: opening either replaces an open prompt, whose callback gets `null`, as it does when a
+  server container opens over the prompt or the window closes. Check `isOpen` before prompting again on `null`, since a
+  closed window refuses every prompt. While one is open, canvas input is ignored and the hovered control's tooltip is
+  hidden.
+  - `promptText(initial, onEdit) { text -> }` lets the player type while the canvas stays in view. Nothing of it is
+    drawn: draw the text from `onEdit`, which re-renders at once. Escape finishes with the text, and a click on a slot
+    or outside the anvil may finish it too; there is no cancel. The text holds at most 50 characters, and `initial` is
+    cut to fit.
+  - `promptTextDialog(title, initial) { text -> }` shows a native dialog over the canvas with a text field and Confirm
+    and Cancel buttons, and gets `null` on Cancel. It holds up to 256 characters, and Escape does not dismiss it. The
+    server showing or clearing a dialog, or closing a container, also ends it with `null`. Use it when the player must
+    be able to back out, or to move the caret.
+- Views are single-use, as with windows, and a player has at most one full-screen window open.
+
+While the window is open, the Minestom host:
+
+- keeps the player in spectator mode on the server and tells only their client it is in survival, so clicks, the scroll
+  wheel, and number keys reach the server. Game mode, ability, hotbar, time, and max health updates the server sends
+  meanwhile still reach the client, followed by packets that hide them again. Closing restores the player's game mode
+  (or the one the server set meanwhile), abilities, position, and held slot.
+- hides the HUD by holding the client's world age negative, which the pack's shaders read. The shaders also drop the
+  crosshair, and the attack indicator quads they match by exact position. The hidden strip at the bottom of the screen
+  can clip the player's own inventory (E) at small GUI heights, and the footer buttons of other client-only screens,
+  since the server is not told they opened. While the keyboard prompt is open, the age sits in a second negative band in
+  which the shaders also hide the untitled anvil that captures the typing.
+- closes the window when the player dies, spawns into another instance, or is reconfigured, and when the server
+  teleports them, which leaves them where the server put them. Opening one while the player is dead or respawning
+  throws, so a respawn listener should open it on the next tick.
+
+Because the player is a spectator on the server while a window is open, a server that saves players when they quit
+should close the window before saving. The window also restores the server-side game mode, abilities, position, and held
+slot when the player disconnects, but listeners added directly to Minestom's global event handler run before that, so
+save from a child node.
+
+Limitations:
+
+- First person only: third person (F5) mirrors the camera, so the drawn cursor and the server's hit-test disagree.
+- Shader packs that replace world rendering, such as Iris, are not supported.
+- The client sends at most one held-slot change per tick, so `onScroll` gets one update per tick of at most 4 steps
+  either way, more than 4 notches in one tick read as a scroll the other way, and number keys look like scrolling.
+- Chat and other GUI overlays draw over the canvas, and there are no real items.
+- The keyboard prompt is experimental. The server never sees the caret, so draw it at the end of the text. The anvil
+  holds at most 50 characters. While it is open, GUI text and fills in the anvil's rename field and label bands, such as
+  chat lines crossing them, are hidden, and the system mouse pointer shows. Each edit takes a round trip to reach
+  `onEdit`. Without the pack's shaders, the player sees a plain vanilla anvil.
 
 ## Supported versions
 

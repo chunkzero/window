@@ -53,6 +53,29 @@ impl HudChannel {
     }
 }
 
+/// How a full-screen window's cursor follows the player's mouse.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FullscreenMode {
+    /// The camera stays on the player, and the text shader reads the cursor from the camera rotation every frame.
+    #[default]
+    Unlocked,
+    /// The view is locked by spectating a fixed entity while the player rides a client-steered horse, whose
+    /// armour the entity shader reads the cursor from.
+    #[serde(rename = "locked")]
+    Horse,
+}
+
+impl FullscreenMode {
+    /// Stable id used in authoring and the manifest.
+    pub const fn id(self) -> &'static str {
+        match self {
+            FullscreenMode::Unlocked => "unlocked",
+            FullscreenMode::Horse => "locked",
+        }
+    }
+}
+
 /// Optional core-shader relocation settings for a HUD.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HudShader {
@@ -107,6 +130,15 @@ impl Rgb {
     pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
+}
+
+/// What fills the whole screen behind a full-screen canvas, letterbox included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Backdrop {
+    /// The fill color.
+    pub color: Rgb,
+    /// The fill's opacity: 255 hides the world, and anything lower dims it.
+    pub alpha: u8,
 }
 
 /// The runtime action closing the window. Action ids in the `window:` namespace are resolved by the runtime.
@@ -615,6 +647,46 @@ pub struct LaidOutHud {
     pub handles: BTreeMap<String, Handle>,
     /// Non-fatal findings to surface to the user.
     pub warnings: Vec<String>,
+}
+
+/// A fully laid-out full-screen window, ready for the backend. Its rects are canvas pixels.
+#[derive(Clone, Debug)]
+pub struct LaidOutFullscreen {
+    /// Full-screen window name (manifest key).
+    pub name: String,
+    /// How the cursor follows the mouse.
+    pub mode: FullscreenMode,
+    /// What fills the whole screen behind the canvas, if anything.
+    pub backdrop: Option<Backdrop>,
+    /// Static draws in paint order (back to front).
+    pub draws: Vec<Draw>,
+    /// Text regions (dynamic slots and static labels), document order.
+    pub slots: Vec<SlotIr>,
+    /// Clickable and hoverable regions, document order. They claim no inventory slots.
+    pub regions: Vec<RegionIr>,
+    /// Runtime-selected cases, document order.
+    pub switches: Vec<SwitchIr>,
+    /// Art layers, document order.
+    pub art: Vec<ArtIr>,
+    /// Runtime layers in authored tree order.
+    pub layers: Vec<Layer>,
+    /// The tooltips of [`Self::regions`], each drawn while its region is hovered.
+    pub tooltips: Vec<TooltipIr>,
+    /// Typed handles by id.
+    pub handles: BTreeMap<String, Handle>,
+    /// Non-fatal findings to surface to the user.
+    pub warnings: Vec<String>,
+}
+
+/// A full-screen region's tooltip, laid out on the canvas beside the region.
+#[derive(Clone, Debug)]
+pub struct TooltipIr {
+    /// The region's index in [`LaidOutFullscreen::regions`].
+    pub region: usize,
+    /// The panel drawn behind the text.
+    pub panel: Rect,
+    /// The title, then each line, as static labels over the panel.
+    pub lines: Vec<SlotIr>,
 }
 
 #[cfg(test)]

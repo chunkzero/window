@@ -80,10 +80,6 @@ public data class HitboxEntry(
 public data class HoverEntry(
     /** The hover glyph and the spacers returning the cursor to its start, in the manifest's main font. */
     val text: String,
-    /** The left edge of what is drawn relative to the GUI center, in GUI pixels, within `-128..127`. */
-    val x: Int,
-    /** The top edge of what is drawn relative to the GUI center, in GUI pixels, within `-128..127`. */
-    val y: Int,
 )
 
 /** A dynamic inventory item region. */

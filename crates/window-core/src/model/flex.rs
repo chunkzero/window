@@ -6,6 +6,12 @@ use crate::ir::{Rgb, Tooltip};
 
 use super::{Element, Tint};
 
+/// The starting style of every box. Relative, not taffy's static default, so insets apply and absolute children
+/// resolve against their direct parent.
+pub(crate) fn box_style() -> taffy::Style {
+    taffy::Style { position: taffy::Position::Relative, ..Default::default() }
+}
+
 /// A flexbox or grid box. Its children are sized and positioned by taffy.
 ///
 /// An auto-sized box placed directly in a known content box (the window, a HUD, or a section cell) fills that box;

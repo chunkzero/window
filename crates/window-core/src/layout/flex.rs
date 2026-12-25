@@ -17,7 +17,7 @@ use super::{Solver, debug_name_of, pos_of};
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::{SlotGridPattern, SlotPattern, SlotRectClaim, SlotRectPattern};
 use crate::ir::{Layer, SwitchCaseIr, SwitchIr};
-use crate::model::{Element, FlexBox, ItemLayout, SlotSection, Switch};
+use crate::model::{Element, FlexBox, ItemLayout, SlotSection, Switch, box_style};
 use crate::{Error, Result};
 
 /// A leaf's context is its content width: the text width of a static label without a `width`.
@@ -137,7 +137,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
 
     fn add_switch_node(&self, tree: &mut Tree, switch: &Switch, item: Option<&ItemLayout>) -> Result<NodeId> {
         self.check_switch(switch)?;
-        let mut style = taffy::Style { display: taffy::Display::Grid, ..Default::default() };
+        let mut style = taffy::Style { display: taffy::Display::Grid, ..box_style() };
         if let Some(item) = item {
             if let Some(pos) = switch.pos {
                 absolute_at(&mut style, pos);
@@ -169,7 +169,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     /// and grows along a horizontal parent, and static text keeps its text width in a horizontal parent and
     /// otherwise stretches with that width as its content. Other leaves keep their measured size.
     fn add_leaf(&self, tree: &mut Tree, el: &Element, item: &ItemLayout, horizontal: bool) -> Result<NodeId> {
-        let mut style = taffy::Style { flex_shrink: 0.0, ..Default::default() };
+        let mut style = taffy::Style { flex_shrink: 0.0, ..box_style() };
         let mut content_width = None;
         match el {
             _ if fills_box(el) => {
@@ -240,7 +240,10 @@ impl<T: LayoutTarget> Solver<'_, T> {
 
     fn emit_box_contents(&mut self, tree: &Tree, id: NodeId, node: &FlexBox, parent: Point) -> Result<Rect> {
         let rect = self.node_rect(tree, id, parent)?;
-        if let Some(frame) = &node.frame {
+        if let Some(frame) = &node.frame
+            && rect.width > 0
+            && rect.height > 0
+        {
             self.emit_frame(frame, rect, node.tint.as_ref(), &format!("flex frame `{frame}`"))?;
         }
         let ids = tree.children(id).map_err(|e| self.taffy_err(e))?;
@@ -351,16 +354,22 @@ impl<T: LayoutTarget> Solver<'_, T> {
                 self.place_slot(name, Some(rect.width), style, *fit, Point::new(rect.x, centered_y(fit.height())))?;
             }
             Element::Region(region) => {
-                let slots = self.slots_under("region", rect)?;
-                self.place_region(region, rect, Some(slots))?;
+                let slots = match self.target.container_kind() {
+                    Some(_) => Some(self.slots_under("region", rect)?),
+                    None => {
+                        self.require_interaction("region")?;
+                        None
+                    }
+                };
+                self.place_region(region, rect, slots)?;
             }
             Element::Item { name, .. } if fills_box(el) => {
-                self.require_interaction(name)?;
+                self.require_inventory(name)?;
                 let slots = self.slots_under(name, rect)?;
                 self.place_item(name, slots)?;
             }
             Element::Collection { name, frame, selected_sprite, action, .. } if fills_box(el) => {
-                self.require_interaction(name)?;
+                self.require_inventory(name)?;
                 let slots = self.slots_under(name, rect)?;
                 self.place_collection(name, slots, frame.as_deref(), selected_sprite.clone(), *action)?;
             }
@@ -389,10 +398,9 @@ impl<T: LayoutTarget> Solver<'_, T> {
     /// Lays a section's children out on a grid with one track per slot, then places each child on its area.
     pub(super) fn place_section(&mut self, section: &SlotSection) -> Result<Size> {
         let label = section_name(section);
-        let kind = self
-            .target
-            .container_kind()
-            .ok_or_else(|| self.target.layout_err(format!("{label} sections are only available in windows")))?;
+        let kind = self.target.container_kind().ok_or_else(|| {
+            self.target.layout_err(format!("{label} sections are only available in container windows"))
+        })?;
         let dims = kind.section_size(section.section);
         let bounds = kind.section_bounds(section.section);
         if let Some(frame) = &section.frame {

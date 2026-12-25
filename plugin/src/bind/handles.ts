@@ -265,12 +265,14 @@ export function text(id: string, options?: { shape?: Shape }): unknown {
  * those `defineWindows` catalog sprites instead.
  */
 export function sprite(id: string): Sprite;
-export function sprite<const O extends string>(id: string, options: { only: readonly [O, ...O[]] }): Sprite<O>;
-export function sprite<const S extends Shape>(id: string, options: { shape: S }): Indexed<Sprite, S>;
+// The overload with both options comes first: spread options skip the excess property check, so they would match one of
+// the narrower overloads.
 export function sprite<const O extends string, const S extends Shape>(
     id: string,
     options: { only: readonly [O, ...O[]]; shape: S },
 ): Indexed<Sprite<O>, S>;
+export function sprite<const O extends string>(id: string, options: { only: readonly [O, ...O[]] }): Sprite<O>;
+export function sprite<const S extends Shape>(id: string, options: { shape: S }): Indexed<Sprite, S>;
 export function sprite(id: string, options?: { only?: readonly string[]; shape?: Shape }): unknown {
     requireId(id, "sprite");
     const only = options?.only === undefined ? {} : { only: enumerated("sprite", id, options.only) };
