@@ -16,9 +16,9 @@ example/
 │   │       ├── shop.tsx        # paged catalog, selections, toggles, and buttons
 │   │       ├── search.tsx      # linked native-anvil catalog search
 │   │       ├── upgrades.tsx    # themed workshop: styles, vars, cards with a face per stage, choices, and a hotspot
-│   │       ├── lobby.tsx       # full-screen main menu: paged worlds, a rename prompt, tooltips, and a ready switch
-│   │       ├── lookout.tsx     # horse-mode full-screen window with a signal bar
-│   │       ├── storefront.tsx  # horse-mode web-style store: tabs, live search, a scrolling grid and cart
+│   │       ├── lobby.tsx       # full-screen main menu: paged worlds, in-place renaming, tooltips, and a ready switch
+│   │       ├── lookout.tsx     # locked-mode full-screen window with a signal bar
+│   │       ├── storefront.tsx  # locked-mode web-style store: tabs, live search, a scrolling grid and cart
 │   │       ├── status_hud.tsx  # the shader-relocated actionbar HUDs
 │   │       └── clock_hud.ts    # the clock HUD, written with the function-style raw API
 │   ├── build/previews/         # preview PNGs of the windows and HUDs, rewritten by every build
@@ -56,12 +56,12 @@ the shared tone. A maxed card takes no clicks, so hovering it shows "Fully upgra
 until the server stops.
 
 `/lobby` opens a full-screen main menu over the world; aim by turning and sneak to leave. Click the foundry name to
-rename it in a native dialog, which returns to the lobby on Confirm or Cancel. The arrows or the scroll wheel move the
-world list, a click selects a world, and right clicking anywhere toggles ready, which switches the line under the list
-and retints the status. Play leaves once you are ready. `/lookout` opens a horse-mode window, which locks the view while
-the cursor follows the mouse; Charge fills its signal bar. `/store` opens a horse-mode storefront over the world: click
-the search box and type to filter the grid as you go (Escape finishes), and the scroll wheel moves whichever of the grid
-and the cart was clicked last. Right click flips the side pane between the details and the cart.
+rename it in place with `promptText`: the plate shows the text as you type, and Escape finishes. The arrows or the
+scroll wheel move the world list, a click selects a world, and right clicking anywhere toggles ready, which switches the
+line under the list and retints the status. Play leaves once you are ready. `/lookout` opens a locked-mode window, which
+locks the view while the cursor follows the mouse; Charge fills its signal bar. `/store` opens a locked-mode storefront
+over the world: click the search box and type to filter the grid as you go (Escape finishes), and the scroll wheel moves
+whichever of the grid and the cart was clicked last. Right click flips the side pane between the details and the cart.
 
 The actionbar-backed HUD demo is disabled by default so the inventory examples stay visually focused. Enable it with
 `-Dwindow.hud.enabled=true`; use `-Dwindow.hud.spriteDebug=true` to print each HUD's static art to chat. The pack blanks
@@ -72,8 +72,8 @@ vanilla's experience bar, and one of the HUDs draws its wave bar there.
 | `/shop`                          | opens the catalog, like the hotbar emerald                             |
 | `/upgrades`                      | opens the workshop, like the catalog's Workshop button                 |
 | `/lobby`                         | opens the full-screen lobby                                            |
-| `/lookout`                       | opens the horse-mode lookout                                           |
-| `/store`                         | opens the horse-mode storefront                                        |
+| `/lookout`                       | opens the locked-mode lookout                                          |
+| `/store`                         | opens the locked-mode storefront                                       |
 | `/tone <ok\|warn\|danger\|auto>` | pins the tone the HUDs and newly opened windows draw in; `auto` unpins |
 | `/bar <fraction\|auto>`          | pins how full the wave bar and a newly opened shop's bar are           |
 
