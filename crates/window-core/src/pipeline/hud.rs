@@ -12,6 +12,7 @@ use crate::size::{Pane, PaneKind, Part};
 use crate::{Result, bake};
 
 use super::glyphs::{Layers, MAX_GLYPH_SIZE, hud_key_prefix, hud_static_key};
+use super::switches::Surface;
 use super::window::{slot_entry, slot_rows};
 use super::{CompileContext, OutputFile};
 
@@ -28,8 +29,9 @@ pub(super) fn compile_hud(
     let static_text = bake_static(ctx, h, &layers.base, origin)?;
     let file_base = format!("hud_{}", h.name);
     let prefix = hud_key_prefix(&h.name);
-    let switches = ctx.switch_entries(pane(h), &prefix, &file_base, &h.switches, &layers.cases, origin)?;
-    let mut art = ctx.art_entries(pane(h), &prefix, &file_base, &h.art, &layers.art, origin)?;
+    let surface = Surface { pane: pane(h), key_prefix: &prefix, file_base: &file_base, origin, hovers: None };
+    let switches = ctx.switch_entries(&surface, &h.switches, &layers.cases)?;
+    let mut art = ctx.art_entries(&surface, &h.art, &layers.art)?;
 
     let mut slots = BTreeMap::new();
     for slot in &h.slots {
@@ -147,13 +149,13 @@ fn shader_entry(shader: HudShader, static_marker: Rgb, row_offset: i32) -> HudSh
 }
 
 /// Emits the shaders that relocate `huds`, where `row_offsets` holds each HUD's baked row offset in the same order,
-/// that with `hover` draw hover outlines, and that with `fullscreen` draw full-screen windows.
+/// that with `hover`, the glyph cell sizes of hover text, draw hovers, and that with `fullscreen` draw full-screen windows.
 pub(super) fn emit_shader_files(
     ctx: &mut CompileContext<'_>,
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
     row_offsets: &[i32],
-    hover: bool,
+    hover: Option<&[(f32, f32)]>,
     fullscreen: bool,
 ) -> Result<()> {
     let output = crate::hud::emit(pack_format, huds, row_offsets, hover, fullscreen)?;

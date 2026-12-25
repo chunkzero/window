@@ -718,6 +718,28 @@ fn fills_box(el: &Element) -> bool {
     }
 }
 
+/// Why `el`, inside a region's `hover`, is not allowed there: a hover draws, and holds no slots.
+pub(super) fn hover_conflict(el: &Element) -> Option<String> {
+    match el {
+        Element::Region(_)
+        | Element::Item { .. }
+        | Element::Collection { .. }
+        | Element::AnvilInput { .. }
+        | Element::Section(_) => {
+            Some(format!("{} cannot be inside a hover, which only draws text and art", describe(el)))
+        }
+        Element::SpriteSlot { .. } => Some(format!(
+            "{} cannot be inside a hover, whose art is baked; show one of several images with a switch",
+            describe(el)
+        )),
+        Element::Switch(switch) => {
+            switch.cases.iter().flat_map(|case| &case.body.children).find_map(|child| hover_conflict(&child.element))
+        }
+        Element::Flex(node) => node.children.iter().find_map(|child| hover_conflict(&child.element)),
+        Element::Sprite { .. } | Element::Bar(_) | Element::Label { .. } | Element::Slot { .. } => None,
+    }
+}
+
 /// Why `el`, inside a case of switch `switch`, is not allowed there.
 fn case_conflict(el: &Element, switch: &str) -> Option<String> {
     match el {

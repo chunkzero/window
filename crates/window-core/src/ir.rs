@@ -5,7 +5,7 @@
 //! Everything here is fully resolved: absolute GUI-space rects and concrete
 //! texture paths.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -456,6 +456,14 @@ pub enum HoverIr {
         /// The art at its place in GUI space, which may extend past the region; [`Draw::Tinted`] when it is tinted.
         draw: Draw,
     },
+    /// Laid-out elements. The text, switches, and art layers they emit are among the window's own, and those of a
+    /// switch case that holds the region are listed in that case.
+    Content {
+        /// Static draws in paint order, below [`Self::Content::layers`].
+        draws: Vec<Draw>,
+        /// Runtime layers in authored tree order, kept out of the window's [`LaidOutWindow::layers`].
+        layers: Vec<Layer>,
+    },
 }
 
 /// An inventory region: slots it claims and fills with its hitbox item, and the action its clicks name.
@@ -610,12 +618,21 @@ pub struct LaidOutWindow {
     pub switches: Vec<SwitchIr>,
     /// Art layers, document order.
     pub art: Vec<ArtIr>,
-    /// Runtime layers in authored tree order.
+    /// Runtime layers in authored tree order, without those of hovers.
     pub layers: Vec<Layer>,
     /// Typed handles by id.
     pub handles: BTreeMap<String, Handle>,
     /// Non-fatal findings to surface to the user (e.g. overlay overflow).
     pub warnings: Vec<String>,
+}
+
+/// The layers `regions` draw while hovered, instead of the window drawing them.
+pub fn hover_layers(regions: &[RegionIr]) -> BTreeSet<&Layer> {
+    let contents = regions.iter().filter_map(|region| match &region.hover {
+        Some(HoverIr::Content { layers, .. }) => Some(layers),
+        _ => None,
+    });
+    contents.flatten().collect()
 }
 
 /// A fully laid-out HUD, ready for the backend.

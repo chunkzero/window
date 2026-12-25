@@ -23,6 +23,7 @@ internal class WindowTitle(
     private val switches = bindings.switches
     private val tints = bindings.tints
     private val bars = bindings.bars
+    private val hoverSlots = entry.hoverLayers.names(LayerKind.SLOT)
     private val segments = HashMap<String, RenderedSegment>()
     private var composed: ComposedRender? = null
 
@@ -50,7 +51,7 @@ internal class WindowTitle(
             val sprite = slot.sprite
             if (sprite == null) updateSprite(name) else put(spriteId(name), spriteSegment(spriteId(name), slot, sprite))
         }
-        bindings.slots.seed { name, segment -> put(bindings.slots.semanticId(name), segment) }
+        bindings.slots.seed(skip = hoverSlots) { name, segment -> put(bindings.slots.semanticId(name), segment) }
     }
 
     fun updateSlot(name: String) {
@@ -60,7 +61,7 @@ internal class WindowTitle(
 
     /** Re-renders the slots and sprite slots [tint] colors, and recomposes the art it colors. */
     fun updateTint(tint: String) {
-        for (name in bindings.slots.tinted(tint)) {
+        for (name in bindings.slots.tinted(tint) - hoverSlots) {
             if (bindings.slots.isBound(name)) {
                 updateSlot(name)
             } else {
@@ -183,17 +184,33 @@ internal fun WindowDefinition.titleBars(reactivity: Reactivity): Bars = Bars("wi
 
 /**
  * Whether the title never changes after open: no text slots, bound sprites, selections, tints, or bars, and no
- * switch case with art, slots, or sprite slots. Switches that only swap regions keep the title.
+ * switch case with art, slots, or sprite slots. Switches that only swap regions keep the title, as do hovers, which
+ * inventory items draw.
  */
 internal val WindowEntry.hasStaticTitle: Boolean
     get() =
-        slots.values.all { it.text != null } &&
-            spriteSlots.values.all { it.sprite != null } &&
-            collections.values.all { it.selection.isEmpty() } &&
-            tints.isEmpty() &&
-            art.values.all { it.bar == null } &&
-            switches.values.all { switch ->
-                switch.cases.all {
-                    it.static.isEmpty() && it.slots.isEmpty() && it.spriteSlots.isEmpty() && it.art.isEmpty()
+        layers.all { (kind, name) ->
+            when (kind) {
+                LayerKind.SLOT -> {
+                    slots.getValue(name).let { it.text != null && it.tint == null }
+                }
+
+                LayerKind.SPRITE_SLOT -> {
+                    spriteSlots.getValue(name).let { it.sprite != null && it.tint == null }
+                }
+
+                LayerKind.COLLECTION -> {
+                    false
+                }
+
+                LayerKind.ART -> {
+                    art.getValue(name).let { it.bar == null && it.tint == null }
+                }
+
+                LayerKind.SWITCH -> {
+                    switches.getValue(name).cases.all {
+                        it.static.isEmpty() && it.slots.isEmpty() && it.spriteSlots.isEmpty() && it.art.isEmpty()
+                    }
                 }
             }
+        }

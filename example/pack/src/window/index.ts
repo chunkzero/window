@@ -21,6 +21,7 @@ const upgradesPreview = (options: PreviewOptions) =>
             [handles.upgradeName, ["Drill", "Furnace", "Conveyor"]],
             [handles.upgradeLevel, ["Lv 0/5", "Lv 3/5", "Lv 5/5"]],
             [handles.upgradeCost, ["900", "810", ""]],
+            [handles.upgradeStep, ["Lv 0 > 5", "Lv 3 > 5", ""]],
             [handles.upgradeProgress, [0, 0.6, 1]],
             [handles.upgradeStage, ["new", "open", "maxed"]],
             [handles.amount, "five"],

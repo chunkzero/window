@@ -60,6 +60,9 @@ public interface ContainerListener {
 
     /** The client answered ping [id]. */
     public fun onPong(id: Int)
+
+    /** The player's client settings changed, which may have changed [WindowHost.locale]. */
+    public fun onSettingsChange()
 }
 
 /** The kinds of container Window opens, with their container slot counts. */

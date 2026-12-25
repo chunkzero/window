@@ -1,4 +1,4 @@
-use super::{ElementDto, convert_layout_children};
+use super::{ElementDto, convert_children, convert_layout_children};
 use crate::authoring::art::{ArtRefDto, HoverDto};
 use crate::authoring::flex::parse_auto_flow;
 use crate::authoring::parse::validate_name;
@@ -199,14 +199,15 @@ impl ElementDto {
         Ok(Element::Switch(Box::new(Switch { name, pos, cases, debug_name: self.debug_name })))
     }
 
-    fn build_region(self) -> Result<Element> {
-        let hover = match &self.hover {
+    fn build_region(mut self) -> Result<Element> {
+        let hover = match self.hover.take() {
             None => None,
             Some(HoverDto::Outline(false)) => Some(Hover::None),
             Some(HoverDto::Outline(true)) => Some(Hover::Outline),
             Some(HoverDto::Art { art, fit, tint }) => {
-                art_name(art)?.map(|name| Hover::Art(HoverArt { name, fit: *fit, tint: *tint }))
+                art_name(&art)?.map(|name| Hover::Art(HoverArt { name, fit, tint }))
             }
+            Some(HoverDto::Content(children)) => Some(Hover::Content(convert_children(children)?)),
         };
         Ok(Element::Region(Box::new(Region {
             size: self.optional_size()?,

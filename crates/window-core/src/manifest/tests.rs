@@ -14,6 +14,7 @@ fn sample() -> Manifest {
         huds: BTreeMap::new(),
         fullscreens: BTreeMap::new(),
         fullscreen_canvas: None,
+        hover_fonts: None,
     }
 }
 

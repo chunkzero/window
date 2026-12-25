@@ -12,12 +12,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::authoring::{ParsedProject, Replacement, sprite_key};
-use crate::compose::{Composite, Texture, blit_sprite, multiply};
+use crate::compose::{Composite, Texture, blit_sprite, compose_draws, multiply};
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::InventorySlotRef;
 use crate::ir::{
-    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, Draw, Handle, HandleKind, HandleRole, HandleUse, ItemIr,
-    LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr, SpriteSlotIr, SwitchIr, bar_columns,
+    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, Draw, Handle, HandleKind, HandleRole, HandleUse, HoverIr,
+    ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr, SpriteSlotIr, SwitchIr,
+    bar_columns,
 };
 use crate::model::{GeneratedStyle, SpriteDef};
 use crate::surface::{ContainerKind, Surface};
@@ -25,7 +26,7 @@ use crate::{Error, Result, fullscreen, text_font};
 
 use super::bars::columns;
 use super::glyphs::{Layers, compose_layers};
-use super::hover::Shown;
+use super::hover::{Shown, check_limits};
 use super::metrics::{GlyphMetrics, bitmap_metrics};
 use super::sprites::texture_source_path;
 use super::{CompileInput, OutputFile, anvil, decode_textures};
@@ -650,6 +651,24 @@ struct Scene<'a> {
     painter: TextPainter<'a>,
 }
 
+/// The surface and state one preview draws.
+#[derive(Clone, Copy)]
+struct Scope<'a> {
+    pane: &'a Pane<'a>,
+    layers: &'a Layers,
+    state: &'a State<'a>,
+    hidden: &'a Hidden<'a>,
+    /// The case index each switch shows.
+    active: &'a [Option<usize>],
+}
+
+/// What a hovered region draws: its outline, art, or static content, then the runtime layers of its content.
+struct PreviewHover<'a> {
+    origin: Point,
+    texture: Texture,
+    layers: &'a [Layer],
+}
+
 impl Scene<'_> {
     fn draw(&self, request: &PreviewRequest, pane: &Pane<'_>, layers: &Layers) -> Result<Canvas> {
         let state = State::new(request, pane, self.project)?;
@@ -669,28 +688,38 @@ impl Scene<'_> {
             .iter()
             .map(|layer| self.placement(&rasters, layer, pane, &state, &hidden))
             .collect::<Result<Vec<_>>>()?;
+        let fullscreen = matches!(request.target, PreviewTarget::Fullscreen(_));
+        let mut hovers: Vec<PreviewHover<'_>> = Vec::new();
+        if request.hovers && (fullscreen || self.project.options.core_shaders.hover) {
+            for region in pane.regions.iter().filter(|region| hidden.shows(Member::Region, &region.name)) {
+                hovers.extend(self.hover(pane, region, fullscreen)?);
+            }
+        }
         let mut bounds = Bounds::new(&pane.rect);
-        for comp in layers.composites() {
+        let drawn: Vec<&Layer> = pane.layers.iter().chain(hovers.iter().flat_map(|hover| hover.layers)).collect();
+        let cases = pane.switches.iter().zip(&layers.cases).flat_map(|(switch, comps)| {
+            let shown = drawn.contains(&&Layer::Switch(switch.name.clone()));
+            comps.iter().filter(move |_| shown)
+        });
+        let art = pane.art.iter().zip(&layers.art);
+        let art = art.filter(|(art, _)| drawn.contains(&&Layer::Art(art.name.clone()))).map(|(_, comp)| comp);
+        for comp in std::iter::once(&layers.base).chain(cases).chain(art).filter(|comp| comp.has_content) {
             let b = &comp.bounds;
             bounds.include(i64::from(b.x), i64::from(b.y), b.width, b.height);
         }
         for placement in placements.iter().flatten() {
             placement.include_in(&mut bounds);
         }
-        let mut hovers: Vec<Shown<'_>> = Vec::new();
-        let fullscreen = matches!(request.target, PreviewTarget::Fullscreen(_));
-        if request.hovers && (fullscreen || self.project.options.core_shaders.hover) {
-            for region in pane.regions.iter().filter(|region| hidden.shows(Member::Region, &region.name)) {
-                if let Some(shown) = Shown::of(region) {
-                    if !fullscreen {
-                        shown.check_limits(pane.name, region, pane.rect.size())?;
-                    }
-                    hovers.push(shown);
+        for PreviewHover { origin, texture, layers } in &hovers {
+            if texture.width > 0 {
+                bounds.include(i64::from(origin.x), i64::from(origin.y), texture.width, texture.height);
+            }
+            for layer in *layers {
+                if let Layer::Slot(name) = layer {
+                    let rect = find(pane.slots, name, |slot| &slot.name)?.rect;
+                    bounds.include(i64::from(rect.x), i64::from(rect.y), rect.width, rect.height);
                 }
             }
-        }
-        for Shown { rect, .. } in &hovers {
-            bounds.include(i64::from(rect.x), i64::from(rect.y), rect.width, rect.height);
         }
         let mut canvas = Canvas::new(bounds.into_rect(&request.name, request.scale.unwrap_or(1))?);
         if let Some(Backdrop { color: Rgb { r, g, b }, alpha }) = pane.backdrop {
@@ -704,38 +733,11 @@ impl Scene<'_> {
         }
         canvas.blit_composite(&layers.base, None);
 
+        let scope = Scope { pane, layers, state: &state, hidden: &hidden, active: &active };
         for (layer, placement) in pane.layers.iter().zip(&placements) {
-            match layer {
-                Layer::Slot(name) if hidden.shows(Member::Slot, name) => {
-                    let slot = find(pane.slots, name, |slot| &slot.name)?;
-                    let content = slot.text.as_deref().or_else(|| state.text(HandleRole::Slot, name));
-                    let color = slot.tint.as_deref().and_then(|tint| state.tint(tint)).unwrap_or(slot.color);
-                    self.painter.draw_slot(&mut canvas, slot, content.unwrap_or_default(), color, pane.shadow)?;
-                }
-                Layer::SpriteSlot(_) | Layer::Collection(_) => {
-                    if let Some(placement) = placement {
-                        placement.draw(&mut canvas);
-                    }
-                }
-                Layer::Switch(name) if hidden.shows(Member::Switch, name) => {
-                    let index = pane.switches.iter().position(|switch| &switch.name == name);
-                    if let Some(index) = index
-                        && let Some(case) = active[index]
-                    {
-                        canvas.blit_composite(&layers.cases[index][case], None);
-                    }
-                }
-                Layer::Art(name) if hidden.shows(Member::Art, name) => {
-                    if let Some(index) = pane.art.iter().position(|art| &art.name == name) {
-                        let (art, comp) = (&pane.art[index], &layers.art[index]);
-                        let tint = art.tint.as_deref().and_then(|tint| state.tint(tint));
-                        match &art.bar {
-                            Some(bar) => canvas.blit_composite(&filled(comp, state.fraction(bar)), tint),
-                            None => canvas.blit_composite(comp, tint),
-                        }
-                    }
-                }
-                _ => {}
+            match placement {
+                Some(placement) => placement.draw(&mut canvas),
+                None => self.draw_layer(&mut canvas, layer, &scope)?,
             }
         }
 
@@ -756,15 +758,17 @@ impl Scene<'_> {
             let at = Point::new(field.x + ANVIL_TEXT_INSET.x, field.y + ANVIL_TEXT_INSET.y);
             self.painter.draw_line(&mut canvas, None, content, at, Rgb::new(0xff, 0xff, 0xff), Shadow::Vanilla, false);
         }
-        for shown in &hovers {
-            let texture = shown.texture(pane.name, self.textures)?;
+        for PreviewHover { origin, texture, layers } in &hovers {
             for y in 0..texture.height {
                 for x in 0..texture.width {
                     let rgba = texture.get(x, y);
                     if rgba[3] >= HOVER_MIN_ALPHA {
-                        canvas.blend(shown.rect.x + x as i32, shown.rect.y + y as i32, rgba);
+                        canvas.blend(origin.x + x as i32, origin.y + y as i32, rgba);
                     }
                 }
+            }
+            for layer in *layers {
+                self.draw_layer(&mut canvas, layer, &scope)?;
             }
         }
         if request.outlines {
@@ -773,6 +777,53 @@ impl Scene<'_> {
             }
         }
         Ok(canvas)
+    }
+
+    /// What `region` draws while hovered, checked against the limits of the pack.
+    fn hover<'r>(&self, pane: &Pane<'_>, region: &'r RegionIr, fullscreen: bool) -> Result<Option<PreviewHover<'r>>> {
+        if let Some(HoverIr::Content { draws, layers }) = &region.hover {
+            let art = compose_draws(draws, pane.name, self.textures)?;
+            return Ok(Some(PreviewHover { origin: art.bounds.origin(), texture: art.texture, layers }));
+        }
+        let Some(shown) = Shown::of(region) else { return Ok(None) };
+        let origin = shown.rect.origin();
+        if !fullscreen {
+            check_limits(shown.rect.size(), origin, pane.rect.size(), &shown.owner(pane.name, region))?;
+        }
+        Ok(Some(PreviewHover { origin, texture: shown.texture(pane.name, self.textures)?, layers: &[] }))
+    }
+
+    /// Draws text, the active case of a switch, or an art layer, unless it is hidden.
+    fn draw_layer(&self, canvas: &mut Canvas, layer: &Layer, scope: &Scope<'_>) -> Result<()> {
+        let Scope { pane, layers, state, hidden, active } = *scope;
+        match layer {
+            Layer::Slot(name) if hidden.shows(Member::Slot, name) => {
+                let slot = find(pane.slots, name, |slot| &slot.name)?;
+                let content = slot.text.as_deref().or_else(|| state.text(HandleRole::Slot, name));
+                let color = slot.tint.as_deref().and_then(|tint| state.tint(tint)).unwrap_or(slot.color);
+                self.painter.draw_slot(canvas, slot, content.unwrap_or_default(), color, pane.shadow)?;
+            }
+            Layer::Switch(name) if hidden.shows(Member::Switch, name) => {
+                let index = pane.switches.iter().position(|switch| &switch.name == name);
+                if let Some(index) = index
+                    && let Some(case) = active[index]
+                {
+                    canvas.blit_composite(&layers.cases[index][case], None);
+                }
+            }
+            Layer::Art(name) if hidden.shows(Member::Art, name) => {
+                if let Some(index) = pane.art.iter().position(|art| &art.name == name) {
+                    let (art, comp) = (&pane.art[index], &layers.art[index]);
+                    let tint = art.tint.as_deref().and_then(|tint| state.tint(tint));
+                    match &art.bar {
+                        Some(bar) => canvas.blit_composite(&filled(comp, state.fraction(bar)), tint),
+                        None => canvas.blit_composite(comp, tint),
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     fn placeholders(&self, canvas: &mut Canvas, pane: &Pane<'_>, slots: &[InventorySlotRef]) {

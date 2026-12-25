@@ -34,6 +34,7 @@ import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import java.util.Locale
 
 /** A renderer over [manifest]'s window `w` whose items are [WindowItem]s; dirty keys re-render on [scheduler] ticks. */
 private class RendererFixture(
@@ -52,7 +53,7 @@ private class RendererFixture(
             tints,
             definition.titleBars(reactivity),
         )
-    val renderer = WindowRenderer(definition, bindings, reactivity) { it }
+    val renderer = WindowRenderer(definition, bindings, reactivity, { Locale.US }) { it }
 
     fun open(bind: WindowScope<Any>.() -> Unit): ComposedRender {
         bindings.bind()

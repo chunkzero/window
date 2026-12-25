@@ -1,3 +1,5 @@
+import type { Child } from "rpp:jsx";
+
 import type { Color, Token, Var } from "./tokens.ts";
 
 export type TextAlign = "left" | "center" | "right";
@@ -228,10 +230,16 @@ export interface HoverArt {
 }
 
 /**
- * What a region draws while one of its slots is hovered: `true` for a 1px white outline, `false` for nothing, art
- * stretched over the region, or a `HoverArt` that also sets its `fit` and `tint`.
+ * The outline or art a region draws while one of its slots is hovered: `true` for a 1px white outline, `false` for
+ * nothing, art stretched over the region, or a `HoverArt` that also sets its `fit` and `tint`.
  */
-export type Hover = boolean | ArtRef | HoverArt;
+export type HoverGraphic = boolean | ArtRef | HoverArt;
+
+/**
+ * What a region draws while one of its slots is hovered: an outline or art, or a function returning elements laid out
+ * like the children of a `<Box>` covering the region, whose bound text, bars, tints, and switches stay live.
+ */
+export type Hover = HoverGraphic | (() => Child);
 
 /**
  * A bitmap text font: a glyph sheet of 8px-tall cells that each `chars` row maps, left to right. Cells sit on the text

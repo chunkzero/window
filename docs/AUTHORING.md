@@ -177,9 +177,9 @@ document, not a bare definition), a list of `[handle, value]` entries, and:
   pixel per GUI pixel.
 - `outlines`: outline the active [regions](#primitives), which otherwise draw nothing.
 - `hovers`: draw the [hover](#hover) of every active region at once, each where and as the pack draws it in game,
-  without the tooltip cut-out. A region that draws no hover in game draws none, a hover outside the pack's size and
-  reach limits fails the preview, and nothing is drawn unless the pack sets `coreShaders.hover`. A full-screen window's
-  hovers need no option and have no limits.
+  without tooltips. A region that draws no hover in game draws none, a hover outside the pack's size and reach limits
+  fails the preview, and nothing is drawn unless the pack sets `coreShaders.hover`. A full-screen window's hovers need
+  no option and have no limits.
 
 A full-screen window's preview is its canvas, one image pixel per canvas pixel, filled with its `backdrop` if it has
 one; it draws no cursor.
@@ -419,9 +419,9 @@ const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
 
 - A region draws the white outline of its rectangle by default when it has an `onClick`. `hover` overrides that on
   `<Region>` and on the industrial controls built on one (`Button`, `Toggle`, `Choice`, `Tabs`, `Repeater`, `Hotspot`):
-  `true` for the outline, `false` for nothing, [inline art](#inline-art), or `{ art, fit, tint }`. Its type is exported
-  as `Hover`. A control passes it only to the states that take clicks. Setting `hover` while `coreShaders.hover` is off
-  is a build error.
+  `true` for the outline, `false` for nothing, [inline art](#inline-art), `{ art, fit, tint }`, or
+  [elements](#live-hovers). Its type is exported as `Hover`. A control passes it only to the states that take clicks.
+  Setting `hover` while `coreShaders.hover` is off is a build error.
 - Hover art is drawn in its own colors and alpha, over everything else in the window. Pixels under 10% alpha are not
   drawn, and a texture id from another pack cannot be hover art.
 - `fit` places the art. `"stretch"`, the default and what `hover={art}` means, stretches it over the region's rectangle
@@ -437,15 +437,61 @@ const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
 - The hover is drawn with the region's hitbox item, so a region with a hover and no tooltip still fills its slots; its
   tooltip box is hidden. Slots where an `<Items>` or `<Collection>` shows a stack show that stack's tooltip and no
   hover.
-- An outline or hover art is 6 to 256 px wide, at most 254 px tall, and starts within 2048 px of the GUI's center; a
+- An outline or hover art is at most 256 px wide and 254 px tall, and starts within 2048 px of the GUI's center; a
   region outside those limits fails the build until its art is resized or its `hover` is `false`.
 - The outline's color and thickness are fixed; use art for anything else. A [preview](#previews) draws hovers with
   `hovers: true`.
 - It needs pack format 85 through 88 (Minecraft 26.2 is 88), shares `core/text` with `coreShaders.hud`, and like it
-  depends on the client version. Where the hover crosses the region's own tooltip it is cut out, using the tooltip size
-  the server measures; advanced tooltips (F3+H) add lines the server cannot see, so the hover may show through them. A
-  tooltip the server cannot measure exactly (such as a translatable component) or that is wider than 2047 px or longer
-  than 29 lines gets no cut-out, so the whole hover is drawn and may show through the tooltip.
+  depends on the client version.
+- The region's tooltip is drawn over its hover, on a copy of vanilla's tooltip box. Advanced tooltips (F3+H) add lines
+  the server cannot see, so the hover shows through those. A tooltip with text the server cannot measure gets no copy of
+  the box, so the hover shows through all of it. A resource pack that restyles vanilla's tooltip box does not restyle
+  the copy.
+- An item in the player's selected hotbar slot shows its name over the hotbar for a moment, so a region over that slot
+  shows its tooltip title there, in its box, behind the window.
+
+#### Live hovers
+
+A function as `hover` returns elements, laid out like the children of a `<Box>` covering the region. They may overhang
+the region and the window, and what they bind stays live while the player hovers:
+
+```tsx
+<Region
+  onClick={buy}
+  tooltip="Buy"
+  hover={() => (
+    <Column frame={card} absolute bottom={20} width={90} padding={4} gap={2}>
+      <Text bind={stock} color={tone} />
+      <Bar bind={progress} width={80} height={4} fill={fill} />
+    </Column>
+  )}
+/>
+```
+
+- Text, images, bars, boxes, tints, and switches work as in a window, and text inherits the `text` styles around the
+  region. A `<Repeater>` passes the cell's index: `hover={(i) => <Card index={i} />}`. Regions, items, collections,
+  inputs, and `<Image bind>` cannot be in a hover; show one of several images with a switch.
+- Text keeps its color, font, and bold; italic, underlined, and strikethrough text is drawn plain, and obfuscated text
+  is a build error. Colors have 6 bits per channel. Characters outside vanilla's bitmap fonts, CJK, and Hangul are left
+  out.
+- Text starts within 512 px of the GUI's center across and 256 px down.
+- Text is translated on the server, which has to know how wide it is. Window renders translatable text in hovers and
+  their tooltips with Adventure's `GlobalTranslator` in the player's language, and again when they change it. Add
+  translations once at startup:
+
+  ```kotlin
+  GlobalTranslator.translator().addSource(LanguageFiles.read(Path.of("pack.zip")))
+  ```
+
+  `LanguageFiles` reads the `assets/<namespace>/lang/*.json` of folders and zip files. Window does not include
+  Minecraft's own translations: a client jar has `en_us`, and the other languages are in the client's downloaded assets.
+  Hover text that stays untranslated is left out, and if the tooltip does, so is all text of the hover. Both log a
+  warning.
+
+- A change sends the region's item again, once per slot the region covers, whether or not the player hovers it. The
+  example's upgrade card, with a ring and a line of text, is about 1.5 KB per slot, or 0.5 KB compressed. Hovers whose
+  content did not change are not sent.
+- [Full-screen windows](#full-screen-windows) take only an outline or art.
 
 ### Inline art
 

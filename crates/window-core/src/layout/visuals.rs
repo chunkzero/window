@@ -74,8 +74,11 @@ impl<T: LayoutTarget> Solver<'_, T> {
     /// What `hover` draws over a region at `rect`. Art need not stay inside the pane: the client draws it over the
     /// whole screen.
     pub(super) fn hover_ir(&mut self, hover: &Hover, rect: Rect, referenced_by: &str) -> Result<HoverIr> {
-        let Hover::Art(HoverArt { name, fit, tint }) = hover else {
-            return Ok(if *hover == Hover::None { HoverIr::None } else { HoverIr::Outline });
+        let HoverArt { name, fit, tint } = match hover {
+            Hover::None => return Ok(HoverIr::None),
+            Hover::Outline => return Ok(HoverIr::Outline),
+            Hover::Art(art) => art,
+            Hover::Content(_) => unreachable!("placed by place_hover"),
         };
         let (name, draw) = match fit {
             HoverFit::Stretch => {

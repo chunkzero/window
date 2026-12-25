@@ -33,8 +33,13 @@ impl ShaderProfile {
     }
 
     /// Returns `(file name, source)` pairs for `assets/minecraft/shaders/core`. Only the pack_format 85-88 sources
-    /// draw hover outlines and full-screen windows; the other profiles ignore `hover` and `fullscreen`.
-    pub(super) fn sources(self, rules: &[HudShaderRule], hover: bool, fullscreen: bool) -> Vec<(&'static str, String)> {
+    /// draw hovers and full-screen windows; the other profiles ignore `hover` and `fullscreen`.
+    pub(super) fn sources(
+        self,
+        rules: &[HudShaderRule],
+        hover: Option<&[(f32, f32)]>,
+        fullscreen: bool,
+    ) -> Vec<(&'static str, String)> {
         match self {
             Self::Pack9To13LegacyFog => rendertype_sources(
                 |mode, see| render_v150_text_shader(rules, false, true, mode, see),
@@ -64,7 +69,7 @@ impl ShaderProfile {
             Self::Pack85To88DefineVariants => {
                 let mut sources = vec![
                     ("text.vsh", render_v330_define_variant_text_shader(rules, hover, fullscreen)),
-                    ("text.fsh", render_v330_define_variant_text_fragment(hover, fullscreen)),
+                    ("text.fsh", render_v330_define_variant_text_fragment(fullscreen)),
                 ];
                 if !rules.is_empty() {
                     sources.push(("text_background.vsh", render_v330_define_variant_text_background_shader(rules)));

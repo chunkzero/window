@@ -53,7 +53,7 @@ public data class RegionEntry(
     @SerialName("default_action") val defaultAction: String? = null,
     /** The item filling [filledSlots]; `null` leaves them empty unless [hover] is set. */
     val hitbox: HitboxEntry? = null,
-    /** The outline or art drawn over the region while one of its [filledSlots] is hovered. */
+    /** What is drawn over the window while one of its [filledSlots] is hovered. */
     val hover: HoverEntry? = null,
     /** The authored element this region comes from, such as ``region `buy` ``, for diagnostics. */
     val source: String? = null,
@@ -73,13 +73,23 @@ public data class HitboxEntry(
 )
 
 /**
- * A region's hover, an outline or art: what leads its hitbox item's tooltip title, which the pack's core text
- * shader moves onto the region.
+ * What a region draws while hovered. It leads the title of the region's hitbox item's tooltip, and the pack's core text
+ * shader moves it into place.
  */
 @Serializable
 public data class HoverEntry(
-    /** The hover glyph and the spacers returning the cursor to its start, in the manifest's main font. */
+    /**
+     * The outline, art, or static part of the hover: a glyph that holds its own place and the spacers returning the
+     * cursor to its start, in the manifest's main font. Empty when nothing of the hover is static.
+     */
     val text: String,
+    /**
+     * The slots, switches, and art layers of the window drawn in the hover above [text], in authored tree order. They
+     * are not in [WindowEntry.layers]. Their slots use fonts of [HoverFontsEntry.fonts], and their switch cases and art
+     * layers are glyphs like [text]; a bar among them has no [BarEntry.levels], since the shader draws as many columns
+     * of the one glyph as its color says.
+     */
+    val layers: List<LayerEntry> = emptyList(),
 )
 
 /** A dynamic inventory item region. */

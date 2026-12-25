@@ -15,6 +15,7 @@ export type {
     FullscreenMode,
     Hover,
     HoverArt,
+    HoverGraphic,
     HudChannel,
     HudShader,
     HudShaderPoint,

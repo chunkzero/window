@@ -1,4 +1,4 @@
-# Compiled Window Pack Definition — schema v9
+# Compiled Window Pack Definition — schema v10
 
 The compiled definition is the typed contract between the rpp plugin and the server runtime/codegen. The rpp plugin now
 emits Kotlin sources that instantiate this schema directly (`WindowPackData`, `WindowFonts`, and friends are `internal`;
@@ -22,7 +22,7 @@ switch on its handle with one region per state.
 
 ```jsonc
 {
-  "version": 9,
+  "version": 10,
   "namespace": "window",
   "font": "window:ui", // font id of the main (static + spacer) font
 
@@ -161,10 +161,13 @@ switch on its handle with one region per state.
             "item_model": "example:gui/buy", // absent ⇒ the pack's invisible hitbox model
             "tooltip": { "title": "Buy", "lines": ["Spend coins"] },
           },
-          // Optional hover (`coreShaders.hover`): the glyph of the outline or art and its net-zero spacers in the
-          // main font. The runtime leads the hitbox tooltip's title with it, filling the slots even without "hitbox",
-          // and the text shader draws it where the glyph's texture says.
-          "hover": { "text": "\uE040\uDB80\uDC0A" },
+          // Optional hover (`coreShaders.hover`), see "Hovers" below.
+          "hover": {
+            // The outline, art, or static part: a glyph and its net-zero spacers in the main font; may be empty.
+            "text": "\uE040\uDB80\uDC0A",
+            // Optional live parts drawn above it: slots, switches, and art of this window that are not in "layers".
+            "layers": [{ "kind": "slot", "name": "stock" }],
+          },
           "source": "region `buy`", // the authored element, for diagnostics
         },
         // The disabled state of the same button: hover-only, so it has no action.
@@ -517,3 +520,46 @@ Notes:
   then restore the authored display color, so unrelated green-zero text does not relocate.
 - Generated Kotlin is deterministic: files use stable iteration order, fixed headers, and `\n` endings. Legacy JSON
   serializers should keep sorted keys so identical inputs stay byte-identical.
+
+## Hovers
+
+`regions.*.hover` leads the title of the region's hitbox item's tooltip, filling its slots even without `hitbox`, and
+the core text shader moves it into place. The client draws each glyph twice; the shader hides the text copy, whose alpha
+is 255, and moves the shadow copy. Everything a hover draws returns the cursor to its start, so the tooltip keeps its
+size.
+
+- **Art**: `text`, the switch cases, and the art layers of a hover are glyphs whose top and bottom pixel rows hold an
+  ID, their size, and their place relative to the GUI's center. The shadow color multiplies the art, and its alpha is
+  the number of columns drawn, 1 to 253, or 254 for all of them. A bar in a hover therefore has empty `levels`, and
+  `static` is its whole fill. The runtime draws art with the cursor at `2^23`, where a client without the shader does
+  not show it.
+- **Text**: slots in a hover use the fonts of `hover_fonts.fonts` for every line. With `x` and `y` relative to the GUI's
+  center, the runtime draws each character with the cursor at `4096 * (1536 + x)`, for `x` from -512 to 511, and with a
+  shadow color that packs, from the top bit of its alpha down through red, green, and blue: a set bit, 4 bits of cell
+  index, 9 bits of `y + 256`, and 6 bits each of the text's red, green, and blue.
+- **Tooltip**: a hover is drawn above its tooltip's box, so a copy of the box in `hover_fonts.box_font` follows it,
+  under the text of each line. A region without a tooltip uses the tooltip style `{namespace}:hover`, whose sprites are
+  empty.
+
+`hover_fonts` is present exactly with `coreShaders.hover`:
+
+```jsonc
+{
+  "box_font": "window:hover/box",
+  "box_advances": { "\uE000": 5 }, // the advance of each box glyph that draws anything
+  "fonts": {
+    // Characters by glyph cell size and advance. Fonts draw characters they do not list as `hover/default` does.
+    "window:hover/default": [
+      { "cell": 0, "advance": 6, "chars": "ABC" },
+      { "cell": 2, "advance": 8, "ranges": [[44032, 55203]] }, // inclusive codepoint ranges
+    ],
+  },
+}
+```
+
+- Cells of index 1 start 3 px above the text line; all others start at its top.
+- From U+E000, `box_font` holds 9 glyphs for each of the background and then the frame of the box around a tooltip's
+  only line, its first line, a line between, and its last line: the 4 px left edge, the 4 px right edge, and middles of
+  `2^n` px up to 64. The frame is white, to be colored from `#5000ff` at the first line to `#28007f` at the last.
+- Every hover font holds the spacers U+F800 + `i` of `2^i` px and U+F820 + `i` of `-2^i` px, for `i` up to 23, and
+  U+F840 + `w` of `4095 * w` px, for `w` from 1 to 32.

@@ -147,6 +147,11 @@ test("explicitly undefined props keep their defaults", () => {
     const [cell] = ofType(industrial.Collection({ bind: collection("shop"), selected: undefined }), "collection");
     assert.equal((cell?.selected_sprite as { name: string }).name, "industrial/slot-selected");
     const repeater = industrial.Repeater({ cell: [2, 1], columns: 3, rows: 1, span: undefined });
+    const cells = industrial.Repeater({ cell: [2, 1], columns: 2, rows: 1, hover: (i) => `Cell ${i}` });
+    assert.deepEqual(
+        ofType(cells, "region").map((node) => node.hover),
+        [0, 1].map((i) => [{ type: "flex", children: [{ type: "label", text: `Cell ${i}` }] }]),
+    );
     assert.deepEqual(ofType(repeater, "flex")[0]?.layout, { column: { span: 6 }, row: { span: 1 } });
 });
 

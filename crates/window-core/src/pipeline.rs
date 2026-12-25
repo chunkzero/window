@@ -27,6 +27,7 @@ mod fonts;
 mod fullscreen;
 mod glyphs;
 mod hover;
+mod hover_fonts;
 mod hud;
 mod inventory;
 mod metrics;
@@ -247,12 +248,16 @@ fn compile_layouts(
         Some(fullscreen::emit_contract(&mut ctx, contract)?)
     };
 
+    // The glyph sheets of text fonts drawn only in hovers are emitted with the other fonts.
     fonts::emit_fonts(&mut ctx)?;
+    let hover = if hover { Some(ctx.emit_hover_fonts()?) } else { None };
+    let cells = hover.as_ref().map(|(_, cells)| cells.as_slice());
     // Shader-placed HUDs were rejected above unless `coreShaders.hud` is on, so without it `huds` holds no rule.
-    hud::emit_shader_files(&mut ctx, target.pack_format, &huds, &row_offsets, hover, !fullscreens.is_empty())?;
+    hud::emit_shader_files(&mut ctx, target.pack_format, &huds, &row_offsets, cells, !fullscreens.is_empty())?;
     let mut manifest = ctx.manifest(sprites, window_entries, hud_entries);
     manifest.fullscreens = fullscreen_entries;
     manifest.fullscreen_canvas = fullscreen_canvas;
+    manifest.hover_fonts = hover.map(|(fonts, _)| fonts);
     ctx.finish(manifest)
 }
 
@@ -292,6 +297,8 @@ struct CompileContext<'a> {
     hover: bool,
     /// The hover glyphs emitted so far.
     hover_glyphs: BTreeSet<char>,
+    /// The text fonts hovers draw with.
+    hover_text_fonts: BTreeSet<&'a str>,
 }
 
 impl<'a> CompileContext<'a> {
@@ -317,6 +324,7 @@ impl<'a> CompileContext<'a> {
             sprite_fonts: BTreeMap::new(),
             hover: false,
             hover_glyphs: BTreeSet::new(),
+            hover_text_fonts: BTreeSet::new(),
         }
     }
 
@@ -332,12 +340,23 @@ impl<'a> CompileContext<'a> {
             self.shift_offsets.insert(k);
             return Ok(format!("{}:{}", self.namespace, shifted_suffix(k)));
         };
-        let (name, _) = self
-            .text_fonts
-            .get_key_value(name)
-            .ok_or_else(|| Error::Validation(format!("slot `{}` uses unknown font `{name}`", slot.name)))?;
+        let name = self.known_font(slot, name)?;
         self.text_font_offsets.insert((name, k));
         Ok(format!("{}:{}", self.namespace, text_font_suffix(name, k)))
+    }
+
+    /// Registers the hover font `slot` draws with and returns its id.
+    fn hover_text_font(&mut self, slot: &SlotIr) -> Result<String> {
+        let name = slot.font.as_deref().map(|name| self.known_font(slot, name)).transpose()?;
+        self.hover_text_fonts.extend(name);
+        Ok(hover_fonts::hover_font(self.namespace, name))
+    }
+
+    fn known_font(&self, slot: &SlotIr, name: &str) -> Result<&'a str> {
+        let found = self.text_fonts.get_key_value(name);
+        found
+            .map(|(name, _)| name.as_str())
+            .ok_or_else(|| Error::Validation(format!("slot `{}` uses unknown font `{name}`", slot.name)))
     }
 
     /// Registers the sprite font drawn at vertical offset `k` for a slot that can show the `only` sprites (any catalog
@@ -375,6 +394,7 @@ impl<'a> CompileContext<'a> {
             huds,
             fullscreens: BTreeMap::new(),
             fullscreen_canvas: None,
+            hover_fonts: None,
         }
     }
 

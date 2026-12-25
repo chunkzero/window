@@ -15,6 +15,7 @@ import net.minestom.server.event.inventory.InventoryCloseEvent
 import net.minestom.server.event.inventory.InventoryPreClickEvent
 import net.minestom.server.event.player.PlayerAnvilInputEvent
 import net.minestom.server.event.player.PlayerPacketEvent
+import net.minestom.server.event.player.PlayerSettingsChangeEvent
 import net.minestom.server.event.trait.PlayerEvent
 import net.minestom.server.inventory.Inventory
 import net.minestom.server.inventory.InventoryType
@@ -104,6 +105,7 @@ internal class MultistomContainer private constructor(
         node.addListener(PlayerAnvilInputEvent::class.java) { event ->
             if (event.inventory === inventory) listener.onAnvilInput(event.input)
         }
+        node.addListener(PlayerSettingsChangeEvent::class.java) { listener.onSettingsChange() }
         node.addListener(PlayerPacketEvent::class.java) { event ->
             when (val packet = event.packet) {
                 is ClientPongPacket -> listener.onPong(packet.id())

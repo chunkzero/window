@@ -62,6 +62,8 @@ export const upgrade = action("upgrade", cards);
 export const upgradeName = text("upgrade_name", cards);
 export const upgradeLevel = text("upgrade_level", cards);
 export const upgradeCost = text("upgrade_cost", cards);
+/** The levels the next purchase of each upgrade goes from and to. */
+export const upgradeStep = text("upgrade_step", cards);
 /** How far each upgrade is toward its last level. */
 export const upgradeProgress = fraction("upgrade_progress", cards);
 export const upgradeStage = value("upgrade_stage", ["new", "open", "maxed"], cards);

@@ -17,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
+import java.util.Locale
 
 /**
  * The behaviour every [com.chunkzero.window.host.WindowHost] must show, run against a fresh [fixture] per test.
@@ -486,6 +487,17 @@ public abstract class HostConformance<I : Any>(
             listener.pongs shouldBe listOf(1, 2, 99)
         }
 
+        "a language change reaches the listener, and the host reports the new language" {
+            val client = fixture()
+            val listener = RecordingListener()
+            client.host.open(ContainerKind.CHEST_1_ROW, TITLE, listener)
+
+            client.selectLanguage("de_de")
+
+            listener.settingsChanges shouldBe 1
+            client.host.locale shouldBe Locale.GERMANY
+        }
+
         "a scheduled task runs once, on the next tick" {
             val client = fixture()
             var runs = 0
@@ -575,6 +587,8 @@ private class RecordingListener(
         private set
     val inputs = mutableListOf<String>()
     val pongs = mutableListOf<Int>()
+    var settingsChanges = 0
+        private set
 
     override fun onClick(
         slot: SlotRef,
@@ -597,5 +611,9 @@ private class RecordingListener(
 
     override fun onPong(id: Int) {
         pongs += id
+    }
+
+    override fun onSettingsChange() {
+        settingsChanges++
     }
 }

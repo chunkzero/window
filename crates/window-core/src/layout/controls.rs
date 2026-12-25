@@ -1,10 +1,13 @@
+use std::mem::{replace, take};
+
 use super::Solver;
+use super::flex::hover_conflict;
 use super::target::LayoutTarget;
 use crate::Result;
 use crate::geometry::{Rect, Size};
 use crate::inventory::{InventorySlotRef, SlotPattern, SlotRectClaim};
-use crate::ir::{AnvilInputIr, CollectionIr, Hitbox, ItemIr, Layer, RegionIr};
-use crate::model::Region;
+use crate::ir::{AnvilInputIr, CollectionIr, Hitbox, HoverIr, ItemIr, Layer, RegionIr};
+use crate::model::{Element, Hover, Region};
 use crate::surface::ContainerKind;
 
 impl<T: LayoutTarget> Solver<'_, T> {
@@ -70,7 +73,11 @@ impl<T: LayoutTarget> Solver<'_, T> {
             None => format!("region `{name}`"),
         };
         self.check_inside_bounds(rect, &source)?;
-        let hover = region.hover.as_ref().map(|hover| self.hover_ir(hover, rect, &source)).transpose()?;
+        let hover = match &region.hover {
+            Some(Hover::Content(children)) => Some(self.place_hover(children, rect, &source)?),
+            Some(hover) => Some(self.hover_ir(hover, rect, &source)?),
+            None => None,
+        };
         if self.target.container_kind().is_none() && region.item_model.is_some() {
             return Err(self.target.layout_err(format!(
                 "{source} sets `item_model`, which draws the hitbox item of inventory slots, and a {} has none",
@@ -91,6 +98,29 @@ impl<T: LayoutTarget> Solver<'_, T> {
             source,
         });
         Ok(())
+    }
+
+    /// Lays out what the region at `rect` draws while hovered: its static draws and layers become the hover's own.
+    fn place_hover(&mut self, children: &[Element], rect: Rect, source: &str) -> Result<HoverIr> {
+        if self.target.container_kind().is_none() {
+            return Err(self.target.layout_err(format!(
+                "{source} has elements in its `hover`, which only container windows support; use hover art"
+            )));
+        }
+        for child in children {
+            if let Some(error) = hover_conflict(child) {
+                return Err(self.target.layout_err(format!("{source} `hover`: {error}")));
+            }
+        }
+        let outer = (take(&mut self.draws), take(&mut self.layers), take(&mut self.art_run));
+        self.in_hover = true;
+        let placed = self.place_children(children, rect);
+        self.in_hover = false;
+        let draws = replace(&mut self.draws, outer.0);
+        let layers = replace(&mut self.layers, outer.1);
+        self.art_run = outer.2;
+        placed?;
+        Ok(HoverIr::Content { draws, layers })
     }
 
     /// The inventory slots `rect` overlaps, for a slot-bound element laid out by a box.

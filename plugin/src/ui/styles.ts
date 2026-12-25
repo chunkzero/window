@@ -389,7 +389,8 @@ export function cascade<T>(node: T, style: TextProps | undefined): T {
                 }
             }
         }
-        for (const key of ["children", "windows", "huds", "fullscreens"]) {
+        // A region's `hover` is a list when it holds elements.
+        for (const key of ["children", "hover", "windows", "huds", "fullscreens"]) {
             if (Array.isArray(el[key])) {
                 result[key] = (el[key] as Fields[]).map(visit);
             }

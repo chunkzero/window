@@ -1,12 +1,12 @@
 //! Anvil input windows: a static title, a hole in the art so the client's rename box shows through,
 //! and the `vanilla.anvil` texture replacements.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::authoring::{Replacement, VanillaAnvil};
 use crate::compose::{Composite, Texture};
 use crate::geometry::{Rect, Size};
-use crate::ir::{HandleKind, LaidOutWindow};
+use crate::ir::{LaidOutWindow, Layer, hover_layers};
 use crate::surface::ContainerKind;
 use crate::{Error, Result};
 
@@ -102,11 +102,16 @@ pub(super) fn check_title(w: &LaidOutWindow, experimental: bool, warnings: &mut 
     if w.inputs.is_empty() {
         return Ok(());
     }
-    let slots = w.slots.iter().filter(|slot| slot.text.is_none()).map(|slot| &slot.name);
+    // Hovers are drawn by inventory items.
+    let hovers = hover_layers(&w.regions);
+    let in_title = |layer: Layer| !hovers.contains(&layer);
+    let title_slots = || w.slots.iter().filter(|slot| in_title(Layer::Slot(slot.name.clone())));
+    let title_art = || w.art.iter().filter(|art| in_title(Layer::Art(art.name.clone())));
+    let slots = title_slots().filter(|slot| slot.text.is_none()).map(|slot| &slot.name);
     let sprites = w.sprite_slots.iter().map(|slot| &slot.name);
     let collections = w.collections.iter().filter(|collection| collection.selected_sprite.is_some());
     // A switch whose cases only swap regions changes inventory items, not the title.
-    let drawing = w.switches.iter().filter(|switch| {
+    let drawing = w.switches.iter().filter(|switch| in_title(Layer::Switch(switch.name.clone()))).filter(|switch| {
         switch.cases.iter().any(|case| {
             !case.draws.is_empty()
                 || !case.slots.is_empty()
@@ -115,13 +120,17 @@ pub(super) fn check_title(w: &LaidOutWindow, experimental: bool, warnings: &mut 
                 || !case.art.is_empty()
         })
     });
-    let tints = w.handles.iter().filter(|(_, handle)| handle.kind == HandleKind::Tint).map(|(id, _)| id);
+    let tints: BTreeSet<&String> = title_slots()
+        .filter_map(|slot| slot.tint.as_ref())
+        .chain(w.sprite_slots.iter().filter_map(|slot| slot.tint.as_ref()))
+        .chain(title_art().filter_map(|art| art.tint.as_ref()))
+        .collect();
     let updates = slots
         .chain(sprites)
         .chain(collections.map(|collection| &collection.name))
         .chain(drawing.map(|switch| &switch.name))
         .chain(tints)
-        .chain(w.art.iter().filter_map(|art| art.bar.as_ref()));
+        .chain(title_art().filter_map(|art| art.bar.as_ref()));
     for name in updates {
         if !experimental {
             return Err(Error::Validation(format!(
@@ -145,7 +154,10 @@ pub(super) fn open_field(w: &LaidOutWindow, layers: &mut Layers, warnings: &mut 
     if w.inputs.is_empty() {
         return;
     }
-    let slots = w.slots.iter().map(|slot| (&slot.name, &slot.rect));
+    let hovers = hover_layers(&w.regions);
+    let in_title = |layer: Layer| !hovers.contains(&layer);
+    let slots = w.slots.iter().filter(|slot| in_title(Layer::Slot(slot.name.clone())));
+    let slots = slots.map(|slot| (&slot.name, &slot.rect));
     let sprite_slots = w.sprite_slots.iter().map(|slot| (&slot.name, &slot.rect));
     for (name, rect) in slots.chain(sprite_slots) {
         if rect.intersects(&TEXT_FIELD) {
@@ -153,7 +165,11 @@ pub(super) fn open_field(w: &LaidOutWindow, layers: &mut Layers, warnings: &mut 
         }
     }
     clear_field(&mut layers.base);
-    layers.cases.iter_mut().flatten().chain(&mut layers.art).for_each(clear_field);
+    let cases = w.switches.iter().zip(&mut layers.cases);
+    let cases = cases.filter(|(switch, _)| in_title(Layer::Switch(switch.name.clone())));
+    cases.flat_map(|(_, cases)| cases).for_each(clear_field);
+    let art = w.art.iter().zip(&mut layers.art);
+    art.filter(|(art, _)| in_title(Layer::Art(art.name.clone()))).for_each(|(_, art)| clear_field(art));
 }
 
 fn clear_field(comp: &mut Composite) {

@@ -1,7 +1,7 @@
 package com.chunkzero.window
 
 import com.chunkzero.window.internal.Containers
-import com.chunkzero.window.internal.HoverOutlines
+import com.chunkzero.window.internal.HoverRenderer
 import com.chunkzero.window.internal.TitleComposer
 import com.chunkzero.window.internal.requireLayers
 import com.chunkzero.window.manifest.SurfaceEntry
@@ -39,7 +39,7 @@ public class WindowDefinition(
 
     internal val composer: TitleComposer = TitleComposer(manifest, entry)
 
-    internal val hoverOutlines: HoverOutlines by lazy { HoverOutlines(manifest) }
+    internal val hovers: HoverRenderer by lazy { HoverRenderer(this) }
 
     /** The item model of this window's invisible hitbox items. */
     internal val hitboxModel: Key = Key.key("${manifest.namespace}:gui/hitbox")

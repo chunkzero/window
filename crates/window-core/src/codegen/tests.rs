@@ -24,6 +24,7 @@ fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<String, HudEn
         huds,
         fullscreens: BTreeMap::new(),
         fullscreen_canvas: None,
+        hover_fonts: None,
     }
 }
 
