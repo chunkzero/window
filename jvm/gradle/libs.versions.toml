@@ -1,15 +1,15 @@
 [versions]
-kotlin = "2.3.10"
-minestom = "2026.09.12-26.2"
-multistom = "0.1.0-nightly.20261005021334.g24a253a8ad29"
-adventure = "5.1.1"
-kotlinx-coroutines = "1.10.2"
-kotlinx-serialization = "1.10.0"
-kotest = "6.1.3"
-slf4j = "2.0.18"
+kotlin = "2.5.0"
+minestom = "2026.12.05a-26.2"
+multistom = "0.1.0-nightly.20261012231707.g23ce06dcaed3"
+adventure = "5.2.0"
+kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.13.0"
+kotest = "6.3.0"
+slf4j = "2.0.20"
 
-shadow = "9.3.1"
-dokka = "2.1.0"
+shadow = "9.6.1"
+dokka = "2.3.1"
 
 [libraries]
 minestom = { group = "net.minestom", name = "minestom", version.ref = "minestom" }

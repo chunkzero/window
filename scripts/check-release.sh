@@ -34,7 +34,7 @@ dependencyResolutionManagement {
 rootProject.name = "window-consumer"
 KTS
 cat > "$consumer/jvm/build.gradle.kts" <<KTS
-plugins { kotlin("jvm") version "2.3.10" }
+plugins { kotlin("jvm") version "2.5.0" }
 repositories { maven { url = uri("../window-$RELEASE_VERSION-maven") }; mavenCentral() }
 kotlin { jvmToolchain(25) }
 dependencies {

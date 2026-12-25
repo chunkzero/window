@@ -144,9 +144,7 @@ internal class MinestomAnvilKeyboard(
                 if (packet.windowId() == window) finish(current, closing = false)
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 

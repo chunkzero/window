@@ -217,9 +217,7 @@ private class RecordingConnection : PlayerConnection() {
                 updates += ClientUpdate.Ping(sent.id())
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 
