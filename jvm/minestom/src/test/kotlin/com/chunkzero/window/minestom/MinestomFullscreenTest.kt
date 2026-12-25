@@ -1355,13 +1355,11 @@ private fun manifest(mode: FullscreenMode): WindowManifest {
             hitMargin = 1,
             displayScale = 256.0,
             markerAlpha = 253,
-            cursor = CursorEntry(text = "C", marker = "#a7fc00", width = 8, height = 12),
+            cursor = CursorEntry(text = "C", marker = "#a7fc00"),
             backdrop = "B",
             overlayMarker = "#a3f800",
             hudHiddenWorldAge = -1_000_000_001,
             promptWorldAge = -999_795_201,
-            hudStripHeight = 56,
-            hudStripHalfWidth = 96,
             hudMaxHealth = 20,
             horse = HorseEntry(listOf(0.0, -1.75, 3.0), "window:fullscreen/horse_cursor"),
         )
@@ -1376,10 +1374,10 @@ private fun manifest(mode: FullscreenMode): WindowManifest {
             mapOf(
                 "menu" to
                     FullscreenEntry(
-                        surface = FullscreenSurfaceEntry("fullscreen", mode, listOf(480, 270)),
+                        surface = FullscreenSurfaceEntry("fullscreen", mode),
                         static = "S",
                         staticMarker = "#a00400",
-                        controls = mapOf("press" to ControlEntry(0, 5, 5, 20, 10, action = "press", hover = false)),
+                        controls = mapOf("press" to ControlEntry(5, 5, 20, 10, action = "press")),
                     ),
             ),
         fullscreenCanvas = canvas,

@@ -234,15 +234,17 @@ MyLobby(player).open()
   signed steps, and `onRightClick(click)` gets right clicks anywhere on the canvas.
 - `list(...)` pages a list through a `<Repeater fixed>`'s cells, like `WindowView.list(...)`.
 - Two text prompts share one slot: opening either replaces an open prompt, whose callback gets `null`, as it does when a
-  server container opens over the prompt or the window closes. While one is open, canvas input is ignored and the
-  hovered control's tooltip is hidden.
+  server container opens over the prompt or the window closes. Check `isOpen` before prompting again on `null`, since a
+  closed window refuses every prompt. While one is open, canvas input is ignored and the hovered control's tooltip is
+  hidden.
   - `promptText(initial, onEdit) { text -> }` lets the player type while the canvas stays in view. Nothing of it is
     drawn: draw the text from `onEdit`, which re-renders at once. Escape finishes with the text, and a click on a slot
     or outside the anvil may finish it too; there is no cancel. The text holds at most 50 characters, and `initial` is
     cut to fit.
   - `promptTextDialog(title, initial) { text -> }` shows a native dialog over the canvas with a text field and Confirm
-    and Cancel buttons, and gets `null` on Cancel. It holds up to 256 characters, and Escape does not dismiss it. Use it
-    when the player must be able to back out, or to move the caret.
+    and Cancel buttons, and gets `null` on Cancel. It holds up to 256 characters, and Escape does not dismiss it. The
+    server showing or clearing a dialog, or closing a container, also ends it with `null`. Use it when the player must
+    be able to back out, or to move the caret.
 - Views are single-use, as with windows, and a player has at most one full-screen window open.
 
 While the window is open, the Minestom host:
@@ -256,12 +258,14 @@ While the window is open, the Minestom host:
   can clip the player's own inventory (E) at small GUI heights, and the footer buttons of other client-only screens,
   since the server is not told they opened. While the keyboard prompt is open, the age sits in a second negative band in
   which the shaders also hide the untitled anvil that captures the typing.
-- closes the window when the player dies or spawns into another instance. Opening one while the player is dead or
-  respawning throws, so a respawn listener should open it on the next tick.
+- closes the window when the player dies, spawns into another instance, or is reconfigured, and when the server
+  teleports them, which leaves them where the server put them. Opening one while the player is dead or respawning
+  throws, so a respawn listener should open it on the next tick.
 
 Because the player is a spectator on the server while a window is open, a server that saves players when they quit
-should close the window before saving, or rely on the window restoring the server-side game mode, abilities, position,
-and held slot when the player disconnects.
+should close the window before saving. The window also restores the server-side game mode, abilities, position, and held
+slot when the player disconnects, but listeners added directly to Minestom's global event handler run before that, so
+save from a child node.
 
 Limitations:
 
