@@ -25,10 +25,12 @@ import net.minestom.server.event.EventNode
 import net.minestom.server.event.player.PlayerCustomClickEvent
 import net.minestom.server.event.player.PlayerDeathEvent
 import net.minestom.server.event.player.PlayerDisconnectEvent
+import net.minestom.server.event.player.PlayerGameModeChangeEvent
 import net.minestom.server.event.player.PlayerMoveEvent
 import net.minestom.server.event.player.PlayerPacketEvent
 import net.minestom.server.event.player.PlayerPacketOutEvent
 import net.minestom.server.event.player.PlayerSpawnEvent
+import net.minestom.server.event.player.PlayerTickEvent
 import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
 import net.minestom.server.item.component.TooltipDisplay
@@ -38,6 +40,7 @@ import net.minestom.server.network.packet.client.play.ClientCloseWindowPacket
 import net.minestom.server.network.packet.client.play.ClientHeldItemChangePacket
 import net.minestom.server.network.packet.client.play.ClientInputPacket
 import net.minestom.server.network.packet.client.play.ClientInteractEntityPacket
+import net.minestom.server.network.packet.client.play.ClientPlayerAbilitiesPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerActionPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerBlockPlacementPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerPositionAndRotationPacket
@@ -61,11 +64,13 @@ import net.minestom.server.network.packet.server.play.SetPlayerInventorySlotPack
 import net.minestom.server.network.packet.server.play.SetSlotPacket
 import net.minestom.server.network.packet.server.play.SetTimePacket
 import net.minestom.server.network.packet.server.play.SpawnEntityPacket
+import net.minestom.server.network.packet.server.play.StartConfigurationPacket
 import net.minestom.server.network.packet.server.play.UpdateHealthPacket
 import net.minestom.server.network.packet.server.play.WindowItemsPacket
 import net.minestom.server.registry.RegistryKey
 import net.minestom.server.tag.Tag
 import net.minestom.server.world.clock.WorldClock
+import org.slf4j.LoggerFactory
 
 /**
  * A full-screen window shown to [player] as a client-only text display at their eye, reporting their input through a
@@ -95,17 +100,22 @@ import net.minestom.server.world.clock.WorldClock
  * the clocks with it.
  *
  * The window ends, restoring the player where they died, when they die, so the respawn that follows finds a client
- * with nothing left to lose. It also ends when they spawn into a different instance than the one it opened in, since
- * the client then drops its client-only entities and camera; the player is already at the destination then, so they are
- * not teleported back. A window opened by a spawn listener is in the spawn's instance and stays open.
+ * with nothing left to lose. It also ends when they spawn into a different instance than the one it opened in, or into
+ * the same one after a configuration phase, since the client then drops its client-only entities and camera. A window
+ * opened by a spawn listener is in the spawn's instance and stays open.
+ *
+ * It ends as well once the server has moved them off the anchor, which a teleport does and their own movement cannot.
+ * A player anywhere but the anchor is where the server put them, so they are left there instead of being returned to
+ * the start. A riding player follows their vehicle, which does not end the window.
  *
  * In horse mode, [MinestomFullscreenHorse] also locks the view. The client then draws no hearts, since its camera is
  * not a player, so their max health and absorption are left alone.
  *
- * A prompt's callback runs on the player's thread after the state it reports has changed, never under [lock]: a server
- * container opening over the dialog or replacing the anvil cancels it on the next tick, and a window ending cancels it
- * once the player is restored, just before [FullscreenListener.onClose].
+ * A prompt's callback runs on the player's thread after the state it reports has changed, never under [lock]: the server
+ * taking the dialog or anvil off the client cancels it on the next tick, and a window ending cancels it once the player
+ * is restored, just before [FullscreenListener.onClose].
  */
+@OptIn(ExperimentalFullscreenApi::class)
 internal class MinestomFullscreen private constructor(
     private val player: Player,
     definition: FullscreenDefinition,
@@ -126,16 +136,27 @@ internal class MinestomFullscreen private constructor(
     private val instantBreak = player.isInstantBreak
     private val flyingSpeed = player.flyingSpeed
     private val position = player.position
-    private val heldSlot = player.heldSlot
     private val anchor = position.withView(0f, 0f)
     private val display = Entity(EntityType.TEXT_DISPLAY)
     private val clickTarget = Entity(EntityType.INTERACTION)
     private val node = EventNode.type("window-fullscreen", EventFilter.PLAYER)
-    private val survival = ChangeGameStatePacket(ChangeGameStatePacket.Reason.CHANGE_GAMEMODE, 0f)
     private val abilities = PlayerAbilitiesPacket(ABILITY_FLAGS, 0f, WALKING_SPEED)
     private val lock = Any()
     private var open = false
     private val instance = player.instance
+
+    /** Whether the server's latest game mode change while the window is open was to spectator mode, the window's own. */
+    private var serverSpectator = false
+
+    /** The id of the teleport that faces the client to the canvas centre. */
+    private var openingTeleport = 0
+
+    /** Whether the client has confirmed [openingTeleport]; until then it reports where it looked before opening. */
+    private val aimed get() = player.lastReceivedTeleportId >= openingTeleport
+
+    /** Whether the server has sent the client into a configuration phase, which the next spawn ends. */
+    @Volatile
+    private var configuring = false
     private val horse =
         if (definition.surface.mode == FullscreenMode.HORSE) {
             MinestomFullscreenHorse(player, checkNotNull(canvas.horse) { "The pack has no horse for horse mode" })
@@ -144,7 +165,7 @@ internal class MinestomFullscreen private constructor(
         }
 
     /** The held slot the client has selected, which held-slot changes are measured from. Requires [lock]. */
-    private var clientSlot = heldSlot.toInt()
+    private var clientSlot = player.heldSlot.toInt()
     private val textPrompt =
         MinestomTextPrompt(player, blank, ::sendHiddenTime) {
             whileOpen {
@@ -165,6 +186,9 @@ internal class MinestomFullscreen private constructor(
     override val latencyMillis: Int
         get() = player.latency
 
+    override val isOpen: Boolean
+        get() = synchronized(lock) { open }
+
     override fun show(content: Component) {
         whileOpen {
             display.editEntityMeta(TextDisplayMeta::class.java) { it.text = content }
@@ -182,13 +206,12 @@ internal class MinestomFullscreen private constructor(
     override val promptOpen: Boolean
         get() = textPrompt.current != null
 
-    @ExperimentalFullscreenApi
     override fun promptText(
         initial: String,
         onEdit: (String) -> Unit,
         onDone: (String?) -> Unit,
     ) {
-        if (isOpen()) textPrompt.openKeyboard(initial, onEdit, onDone) else onDone(null)
+        if (isOpen) textPrompt.openKeyboard(initial, onEdit, onDone) else onDone(null)
     }
 
     override fun promptTextDialog(
@@ -196,13 +219,13 @@ internal class MinestomFullscreen private constructor(
         initial: String,
         onDone: (String?) -> Unit,
     ) {
-        if (isOpen()) textPrompt.openDialog(title, initial, onDone) else onDone(null)
+        if (isOpen) textPrompt.openDialog(title, initial, onDone) else onDone(null)
     }
 
     override fun close() {
         if (!stop()) return
         try {
-            restore(returnToStart = true)
+            restore()
         } finally {
             textPrompt.cancel()
         }
@@ -220,8 +243,12 @@ internal class MinestomFullscreen private constructor(
             containerWindowId = player.openInventory?.windowId?.toInt() ?: NO_CONTAINER
         }
         player.setTag(ACTIVE, true)
+        // An item in use, such as food, would otherwise finish under the window.
+        player.refreshActiveHand(false, false, false)
+        player.clearItemUse()
         player.flyingSpeed = 0f
         player.teleport(anchor)
+        openingTeleport = player.lastSentTeleportId
         // The game mode change also updated the client's own tab-list entry, so survival is faked after it. The horse
         // follows, so a spectator client never draws the invisible horse as a translucent ghost.
         player.scheduler().scheduleNextTick {
@@ -242,7 +269,13 @@ internal class MinestomFullscreen private constructor(
      * flight, so flight is granted again at zero speed.
      */
     private fun fakeSurvival() {
-        player.sendPacket(survival)
+        tellMode(GameMode.SURVIVAL)
+        player.sendPacket(abilities)
+    }
+
+    /** Tells the client alone that it is in [mode], in its interaction mode and its own tab-list entry. */
+    private fun tellMode(mode: GameMode) {
+        player.sendPacket(ChangeGameStatePacket(ChangeGameStatePacket.Reason.CHANGE_GAMEMODE, mode.ordinal.toFloat()))
         val entry =
             PlayerInfoUpdatePacket.Entry(
                 player.uuid,
@@ -250,14 +283,13 @@ internal class MinestomFullscreen private constructor(
                 emptyList(),
                 false,
                 0,
-                GameMode.SURVIVAL,
+                mode,
                 null,
                 null,
                 0,
                 false,
             )
         player.sendPacket(PlayerInfoUpdatePacket(PlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE, entry))
-        player.sendPacket(abilities)
     }
 
     private fun spawn(content: Component) {
@@ -337,14 +369,21 @@ internal class MinestomFullscreen private constructor(
         node.addListener(PlayerPacketOutEvent::class.java, ::onPacketOut)
         node.addListener(PlayerMoveEvent::class.java) { event ->
             val next = event.newPosition
+            // A player the server moved away moves freely until the tick ends the window.
+            if (movedAway()) return@addListener
             if (!next.samePoint(anchor)) event.newPosition = anchor.withView(next.yaw(), next.pitch())
         }
         node.addListener(PlayerCustomClickEvent::class.java, textPrompt::onClick)
-        node.addListener(PlayerDisconnectEvent::class.java) { end(restore = false) }
-        node.addListener(PlayerDeathEvent::class.java) { end(restore = true) }
+        node.addListener(PlayerTickEvent::class.java) { if (movedAway()) end() }
+        // The window's own changes happen before it listens and after it stops.
+        node.addListener(PlayerGameModeChangeEvent::class.java) { event ->
+            if (!event.isCancelled) serverSpectator = event.newGameMode == GameMode.SPECTATOR
+        }
+        node.addListener(PlayerDisconnectEvent::class.java) { end(connected = false) }
+        node.addListener(PlayerDeathEvent::class.java) { end() }
         // The client clears its client-only entities and camera when it changes world.
         node.addListener(PlayerSpawnEvent::class.java) { event ->
-            if (event.instance != instance) end(restore = true, moved = true)
+            if (event.instance != instance || configuring) end()
         }
         player.eventNode().addChild(node)
     }
@@ -353,25 +392,23 @@ internal class MinestomFullscreen private constructor(
         textPrompt.onPacket(event)
         when (val packet = event.packet) {
             is ClientPlayerRotationPacket -> {
-                listener.onLook(packet.yaw(), packet.pitch())
+                if (aimed) listener.onLook(packet.yaw(), packet.pitch())
             }
 
             is ClientPlayerPositionAndRotationPacket -> {
-                listener.onLook(packet.position().yaw(), packet.position().pitch())
+                if (aimed) listener.onLook(packet.position().yaw(), packet.position().pitch())
             }
 
             is ClientAttackPacket -> {
                 event.isCancelled = true
                 // The client sends a click before the same tick's rotation.
-                player.scheduler().scheduleEndOfTick { if (isOpen()) listener.onClick() }
+                if (aimed) atEndOfTick(listener::onClick)
             }
 
             is ClientInteractEntityPacket -> {
                 event.isCancelled = true
                 // The interaction entity consumes a main-hand use, so the client never tries the off hand.
-                if (packet.hand() == PlayerHand.MAIN) {
-                    player.scheduler().scheduleEndOfTick { if (isOpen()) listener.onRightClick() }
-                }
+                if (aimed && packet.hand() == PlayerHand.MAIN) atEndOfTick(listener::onRightClick)
             }
 
             is ClientHeldItemChangePacket -> {
@@ -380,8 +417,20 @@ internal class MinestomFullscreen private constructor(
             }
 
             // Dropping or swapping hands would resync the real hotbar over the blank items.
-            is ClientAnimationPacket, is ClientPlayerActionPacket -> {
+            is ClientAnimationPacket -> {
                 event.isCancelled = true
+            }
+
+            is ClientPlayerActionPacket -> {
+                event.isCancelled = true
+                // The client already took the dropped blank out of its hotbar, which would show its arm.
+                if (packet.status() in DROPS) whileOpen { if (!containerOpen) blankHotbar() }
+            }
+
+            // Double-tapping jump stops the client's flight.
+            is ClientPlayerAbilitiesPacket -> {
+                event.isCancelled = true
+                whileOpen { player.sendPacket(abilities) }
             }
 
             // A right click that misses the interaction entity would use the item the server's player really holds.
@@ -401,7 +450,7 @@ internal class MinestomFullscreen private constructor(
             }
 
             is ClientInputPacket -> {
-                if (packet.shift()) end(restore = true)
+                if (packet.shift()) end()
             }
 
             else -> {
@@ -419,6 +468,11 @@ internal class MinestomFullscreen private constructor(
         player.inventory.update(player)
     }
 
+    /** Runs [report] after every packet the client sent this tick, in order with the tick's other reports. */
+    private fun atEndOfTick(report: () -> Unit) {
+        player.scheduler().scheduleEndOfTick { if (isOpen) report() }
+    }
+
     /** Reports the client selecting [slot] as steps the shortest way around the hotbar from the slot it had. */
     private fun scroll(slot: Int) {
         if (slot !in 0 until HOTBAR_SIZE) return
@@ -428,7 +482,7 @@ internal class MinestomFullscreen private constructor(
                 clientSlot = slot
                 Math.floorMod(slot - from + HOTBAR_SIZE / 2, HOTBAR_SIZE) - HOTBAR_SIZE / 2
             }
-        if (steps != 0) listener.onScroll(steps)
+        if (steps != 0) atEndOfTick { listener.onScroll(steps) }
     }
 
     /** Keeps the HUD hidden and the client in fake survival after each of the server's own updates. */
@@ -453,7 +507,8 @@ internal class MinestomFullscreen private constructor(
                 }
 
                 is ChangeGameStatePacket -> {
-                    if (packet.reason() == survival.reason() && packet.value() != survival.value()) fakeSurvival()
+                    val changesMode = packet.reason() == ChangeGameStatePacket.Reason.CHANGE_GAMEMODE
+                    if (changesMode && packet.value() != GameMode.SURVIVAL.ordinal.toFloat()) fakeSurvival()
                 }
 
                 is PlayerInfoUpdatePacket -> {
@@ -481,6 +536,10 @@ internal class MinestomFullscreen private constructor(
                     textPrompt.onWritten(packet)
                 }
 
+                is StartConfigurationPacket -> {
+                    configuring = true
+                }
+
                 is OpenWindowPacket -> {
                     if (textPrompt.ownsOpen(packet.windowId())) {
                         // The anvil replaces any open container without a close packet.
@@ -493,14 +552,14 @@ internal class MinestomFullscreen private constructor(
                     }
                     containerWindowId = packet.windowId()
                     containerGeneration++
-                    // The container replaces the client's dialog without any answer.
-                    textPrompt.coverByContainer()
+                    textPrompt.onWritten(packet)
                     player.sendPacket(realTime())
                     // Opening a container does not resync the player inventory, whose hotbar still holds the blanks.
                     player.inventory.update(player)
                 }
 
                 is CloseWindowPacket -> {
+                    textPrompt.onWritten(packet)
                     // The close packet is sent after this event, so the hidden time must follow it.
                     // Minestom reuses an inventory's window id, so a reopen is told apart by the generation.
                     val window = packet.windowId()
@@ -566,24 +625,19 @@ internal class MinestomFullscreen private constructor(
         player.scheduler().scheduleNextTick { whileOpen { if (generation == containerGeneration) blankHotbar() } }
     }
 
-    private fun isOpen() = synchronized(lock) { open }
-
     /** Runs [action] under [lock] unless the window has stopped, so it cannot enqueue a packet after restoring. */
     private inline fun whileOpen(action: () -> Unit) {
         synchronized(lock) { if (open) action() }
     }
 
-    /**
-     * Ends the window after the player left it, restoring them unless they disconnected. A [moved] player was placed
-     * elsewhere by an instance change, so they are not teleported back.
-     */
-    private fun end(
-        restore: Boolean,
-        moved: Boolean = false,
-    ) {
+    /** Whether the server has moved the player off the anchor; a vehicle carrying them does not count. */
+    private fun movedAway() = player.vehicle == null && !player.position.samePoint(anchor)
+
+    /** Ends the window after the player left it, restoring only the server's player when they are not [connected]. */
+    private fun end(connected: Boolean = true) {
         if (!stop()) return
         try {
-            if (restore) restore(returnToStart = !moved)
+            if (connected) restore() else restorePlayer()
         } finally {
             try {
                 textPrompt.cancel()
@@ -603,35 +657,57 @@ internal class MinestomFullscreen private constructor(
             true
         }
 
-    private fun restore(returnToStart: Boolean) {
+    /** Restores the player and what their client shows. */
+    private fun restore() {
         horse?.unlock()
         textPrompt.clear()
         player.sendPacket(DestroyEntitiesPacket(listOf(display.entityId, clickTarget.entityId)))
-        // A mode the server set while the window was open replaces the one it began with.
-        val mode = player.gameMode.takeUnless { it == GameMode.SPECTATOR } ?: gameMode
-        player.setGameMode(mode)
-        if (mode == gameMode) {
-            player.isAllowFlying = allowFlying
-            player.isFlying = flying
-            player.isInvulnerable = invulnerable
-            player.isInstantBreak = instantBreak
-        }
-        player.flyingSpeed = flyingSpeed
-        if (returnToStart) player.teleport(position)
+        restorePlayer()
         player.sendPacket(realTime())
         val maxHealth = player.getAttribute(Attribute.MAX_HEALTH)
         val property = EntityAttributesPacket.Property(Attribute.MAX_HEALTH, maxHealth.baseValue, maxHealth.modifiers())
         player.sendPacket(EntityAttributesPacket(player.entityId, listOf(property)))
         player.sendPacket(player.metadataPacket)
         player.sendPacket(UpdateHealthPacket(player.health, player.food, player.foodSaturation))
-        player.setHeldItemSlot(heldSlot)
+        // The server's held slot never followed the client's scrolling, so it is the one to go back to.
+        player.setHeldItemSlot(player.heldSlot)
         player.inventory.update(player)
     }
 
+    /** Restores the server's player: their game mode, abilities, and position. */
+    private fun restorePlayer() {
+        // A mode the server set while the window was open replaces the one it began with.
+        val mode = player.gameMode.takeIf { it != GameMode.SPECTATOR || serverSpectator } ?: gameMode
+        if (!player.setGameMode(mode)) {
+            LOGGER.warn(
+                "A game mode listener kept {} in {} instead of {} as their full-screen window closed",
+                player.username,
+                player.gameMode,
+                mode,
+            )
+            tellMode(player.gameMode)
+        }
+        if (player.gameMode == gameMode) {
+            player.isAllowFlying = allowFlying
+            player.isFlying = flying
+            player.isInvulnerable = invulnerable
+            player.isInstantBreak = instantBreak
+        }
+        player.flyingSpeed = flyingSpeed
+        // Disconnecting during a configuration phase leaves the player in no instance.
+        if (player.instance == null) return
+        val anchored = player.instance === instance && player.position.samePoint(anchor)
+        // A client riding the horse ignores teleports, so a player the server moved is sent their position again.
+        player.teleport(if (anchored) position else player.position)
+    }
+
     companion object {
+        private val LOGGER = LoggerFactory.getLogger(MinestomFullscreen::class.java)
         private val ACTIVE = Tag.Transient<Boolean>("window:fullscreen")
         private val ABSORPTION = MetadataDef.Player.ADDITIONAL_HEARTS.index()
         private val ZERO = Metadata.Float(0f)
+        private val DROPS =
+            setOf(ClientPlayerActionPacket.Status.DROP_ITEM, ClientPlayerActionPacket.Status.DROP_ITEM_STACK)
         private const val HOTBAR_SIZE = 9
         private const val NO_CONTAINER = -1
 

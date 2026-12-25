@@ -16,6 +16,7 @@ import kotlin.properties.ReadWriteProperty
  * leaves by sneaking.
  * Reactive [state] cells read inside render lambdas re-render the window when written.
  */
+@ExperimentalFullscreenApi
 public abstract class FullscreenView(
     private val definition: FullscreenDefinition,
     /** The host showing this view to its player. */
@@ -64,13 +65,22 @@ public abstract class FullscreenView(
         source: () -> List<T>,
     ): WindowList<T, K> = WindowList(cells, key, step, select, source) { reactivity }
 
+    /**
+     * Whether the window is showing: true from [onOpen] until the window ends, and already false in [onClose] and in the
+     * callback of a prompt the ending window cancels.
+     */
+    protected val isOpen: Boolean get() = session?.isOpen == true
+
     /** Declares the slot renders and button handlers for this view. */
     protected abstract fun FullscreenScope.bind()
 
     /** Invoked after the window is shown. */
     protected open fun onOpen() {}
 
-    /** Invoked when the window closes: by [close], a `window:close` control, the player sneaking, or disconnecting. */
+    /**
+     * Invoked when the window closes: by [close], a `window:close` control, or the player sneaking, dying, disconnecting,
+     * or being moved elsewhere by the server.
+     */
     protected open fun onClose() {}
 
     /**
@@ -95,9 +105,9 @@ public abstract class FullscreenView(
      * Lets the player type on the canvas, starting from [initial]: the keyboard prompt. Nothing of the prompt is drawn,
      * so draw the text from [onEdit], which receives the whole text after each edit and re-renders at once rather than
      * on the next tick. [onDone] then receives the text once, when the player presses Escape; a click on a slot or
-     * outside the anvil may finish it too, but a click on the rename field does not. There is no cancel; use [promptTextDialog] when the player must be able to back out. While the prompt is open the HUD
-     * stays hidden, canvas input is ignored, so the cursor stays where it was, and the hovered control's tooltip is not
-     * drawn.
+     * outside the anvil may finish it too, but a click on the rename field does not. There is no cancel; use
+     * [promptTextDialog] when the player must be able to back out. While the prompt is open the HUD stays hidden, canvas
+     * input is ignored, and the hovered control's tooltip is not drawn.
      *
      * The prompt is an anvil the pack's shaders hide, so:
      * - the server never learns the client's caret, so a drawn caret belongs at the end of the text;
@@ -112,7 +122,9 @@ public abstract class FullscreenView(
      * Opening a prompt of either kind while one is open replaces it, and the replaced prompt's [onDone] receives `null`.
      * When a server container opens over the prompt, its [onDone] receives `null` as well, on the next tick, and the
      * window stays open. When the window closes, it receives `null` once the player is restored. [onDone] runs after its
-     * prompt has ended, so it may open another one; on a closed window it receives `null` at once.
+     * prompt has ended, so it may open another one. On a closed window it receives `null` at once, so check [isOpen]
+     * before asking again on `null`: a prompt requested from the callback of one a closed window refused is dropped, and
+     * its [onDone] never runs.
      *
      * ```
      * override fun onRename(click: FullscreenClick) {
@@ -126,7 +138,6 @@ public abstract class FullscreenView(
      *
      * @throws IllegalStateException if the view was never opened.
      */
-    @ExperimentalFullscreenApi
     protected fun promptText(
         initial: String = "",
         onEdit: (String) -> Unit,
@@ -143,7 +154,9 @@ public abstract class FullscreenView(
      * tooltip is not drawn.
      *
      * Unlike [promptText], the dialog covers the canvas, but it offers a cancel, a movable caret, and selection, and
-     * needs nothing from the pack. Replacement and [onDone] timing are as for [promptText].
+     * needs nothing from the pack. Replacement and [onDone] timing are as for [promptText], and [onDone] also receives
+     * `null` when the server shows another dialog, clears the dialog, or closes a container under it. Check [isOpen]
+     * before asking again on `null`, since a closed window reports `null` at once.
      *
      * ```
      * override fun onRename(click: FullscreenClick) {

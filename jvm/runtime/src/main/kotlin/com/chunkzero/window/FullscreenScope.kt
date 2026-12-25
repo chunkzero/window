@@ -10,6 +10,7 @@ import net.kyori.adventure.text.Component
  * `default_action`; actions in the `window:` namespace, such as `window:close`, are run by the runtime and cannot be
  * bound. Bindings are fixed once `bind()` returns.
  */
+@ExperimentalFullscreenApi
 public interface FullscreenScope {
     /**
      * Binds a dynamic slot to a [render] lambda producing its current [Component]; it is re-invoked whenever a reactive
@@ -74,6 +75,7 @@ public interface FullscreenScope {
  * @property x the cursor's canvas x, in canvas pixels from the left edge.
  * @property y the cursor's canvas y, in canvas pixels from the top edge.
  */
+@ExperimentalFullscreenApi
 public data class FullscreenClick(
     val x: Int,
     val y: Int,

@@ -10,9 +10,11 @@ import com.chunkzero.window.internal.Reactivity
 import com.chunkzero.window.internal.RenderKey
 import com.chunkzero.window.internal.RenderScheduler
 import com.chunkzero.window.internal.RuntimeAction
+import com.chunkzero.window.manifest.ControlEntry
 import net.kyori.adventure.text.Component
 
 /** A live full-screen window opened by [FullscreenView.open]. */
+@ExperimentalFullscreenApi
 public sealed class FullscreenSession {
     /** The view driving this session. */
     public abstract val view: FullscreenView
@@ -29,6 +31,7 @@ public sealed class FullscreenSession {
  * A player turned more than a degree past a canvas edge is turned back to it, at most once per round trip: rotations
  * the client sent before applying a correction still carry the overshoot.
  */
+@OptIn(ExperimentalFullscreenApi::class)
 internal class FullscreenWindowSession(
     private val definition: FullscreenDefinition,
     override val view: FullscreenView,
@@ -49,6 +52,7 @@ internal class FullscreenWindowSession(
     private var pitch = 0f
     private var pullBackAfter = Long.MIN_VALUE
     private var closed = false
+    private var refusing = false
 
     private val listener =
         object : FullscreenListener {
@@ -81,6 +85,9 @@ internal class FullscreenWindowSession(
 
     private val prompting get() = ::screen.isInitialized && screen.promptOpen
 
+    /** Whether the window is showing; false as soon as the host has ended it, before [FullscreenListener.onClose]. */
+    val isOpen get() = !closed && ::screen.isInitialized && screen.isOpen
+
     fun open() {
         try {
             view.attach(this, reactivity)
@@ -108,13 +115,12 @@ internal class FullscreenWindowSession(
         }
     }
 
-    @OptIn(ExperimentalFullscreenApi::class)
     fun promptText(
         initial: String,
         onEdit: (String) -> Unit,
         onDone: (String?) -> Unit,
     ) {
-        if (closed) return onDone(null)
+        if (closed || !screen.isOpen) return refuse(onDone)
         val edit = { text: String ->
             onEdit(text)
             if (!closed) reactivity.flushNow()
@@ -128,12 +134,29 @@ internal class FullscreenWindowSession(
         initial: String,
         onDone: (String?) -> Unit,
     ) {
-        if (closed) return onDone(null)
+        if (closed || !screen.isOpen) return refuse(onDone)
         screen.promptTextDialog(title, initial, ended(onDone))
         show()
     }
 
-    /** [onDone], then what it changed and the tooltip the prompt hid, at once rather than on the next tick. */
+    /**
+     * Reports `null` to a prompt the closed window cannot show, and drops one requested from that callback, so a view
+     * that asks again on `null` does not recurse forever.
+     */
+    private fun refuse(onDone: (String?) -> Unit) {
+        if (refusing) return
+        refusing = true
+        try {
+            onDone(null)
+        } finally {
+            refusing = false
+        }
+    }
+
+    /**
+     * [onDone], then what it changed, the hovered control, and the tooltip the prompt hid, at once rather than on the
+     * next tick.
+     */
     private fun ended(onDone: (String?) -> Unit): (String?) -> Unit =
         { text ->
             try {
@@ -141,6 +164,7 @@ internal class FullscreenWindowSession(
             } finally {
                 if (!closed) {
                     reactivity.flushNow()
+                    hovered = hover(cursor())
                     show()
                 }
             }
@@ -161,9 +185,10 @@ internal class FullscreenWindowSession(
         yaw: Float,
         pitch: Float,
     ) {
-        if (!listening) return
+        if (closed) return
         this.yaw = yaw
         this.pitch = pitch
+        if (prompting) return
         mapping.pullBack(yaw, pitch)?.let { turn ->
             val now = nanoTime()
             if (now < pullBackAfter) return@let
@@ -182,13 +207,9 @@ internal class FullscreenWindowSession(
         if (!listening) return
         val point = cursor()
         val current = layers.switches.current()
-        val actions =
-            entry.controls.filter { (key, control) ->
-                control.action != null && layers.switches.regionActive(key, current)
-            }
         val control =
-            actions.values.firstOrNull { mapping.hits(it, point) }
-                ?: actions.values.firstOrNull { mapping.hits(it, point, definition.canvas.hitMargin) }
+            hit(point) { key, control -> control.action != null && layers.switches.regionActive(key, current) }
+                ?.value
                 ?: return
         val handler = bindings.buttons[control.action]
         if (handler != null) {
@@ -203,11 +224,26 @@ internal class FullscreenWindowSession(
 
     private fun cursor(): CanvasPoint = mapping.cursor(yaw, pitch)
 
-    /** The first active control under [point], as the shader draws it. */
-    private fun hover(point: CanvasPoint): String? =
-        entry.controls.entries
-            .firstOrNull { (key, control) -> layers.switches.regionActive(key) && mapping.hits(control, point) }
-            ?.key
+    /** The key of the control hovered at [point], among those drawn. */
+    private fun hover(point: CanvasPoint): String? = hit(point) { key, _ -> layers.switches.regionActive(key) }?.key
+
+    /**
+     * The smallest [active] control under [point], or within the hit margin of it when none is under it. The smallest
+     * wins because a control drawn over another, such as a button in a repeater cell, is the smaller of the two.
+     */
+    private inline fun hit(
+        point: CanvasPoint,
+        active: (String, ControlEntry) -> Boolean,
+    ): Map.Entry<String, ControlEntry>? {
+        val near =
+            entry.controls.entries.filter { (key, control) ->
+                mapping.hits(control, point, definition.canvas.hitMargin) && active(key, control)
+            }
+        return near
+            .filter { mapping.hits(it.value, point) }
+            .ifEmpty { near }
+            .minByOrNull { it.value.width * it.value.height }
+    }
 
     /** The backdrop, the window's layers, the hovered control's tooltip unless prompting, its outline, and the cursor. */
     private fun content(): Component =
