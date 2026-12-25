@@ -15,7 +15,7 @@ class ManifestParseTest :
     StringSpec({
         "full sample round-trips into DTOs" {
             val m = WindowManifest.parse(TestManifests.sampleJson)
-            m.version shouldBe 9
+            m.version shouldBe 10
             m.namespace shouldBe "window"
             m.font shouldBe "window:ui"
             m.spacers[983040] shouldBe -1024
@@ -69,10 +69,10 @@ class ManifestParseTest :
         }
 
         "version 2 is rejected" {
-            val json = TestManifests.sampleJson.replaceFirst("\"version\": 9", "\"version\": 2")
+            val json = TestManifests.sampleJson.replaceFirst("\"version\": 10", "\"version\": 2")
             val ex = shouldThrow<IllegalArgumentException> { WindowManifest.parse(json) }
             ex.message shouldBe
-                "Unsupported Window definition version 2; this runtime only supports version 9"
+                "Unsupported Window definition version 2; this runtime only supports version 10"
         }
 
         "unknown keys are ignored" {

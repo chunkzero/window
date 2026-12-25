@@ -6,7 +6,6 @@ use crate::Result;
 use crate::error::Error;
 use crate::geometry::Rect;
 use crate::text_font::TextFont;
-use crate::vanilla;
 
 impl<T: LayoutTarget> Solver<'_, T> {
     pub(super) fn require_interaction(&self, name: &str) -> Result<()> {
@@ -28,7 +27,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     }
 
     pub(super) fn warn_if_overflow(&mut self, rect: Rect, what: &str) {
-        if !self.target.visual_bounds().contains(&rect) {
+        if !self.in_hover && !self.target.visual_bounds().contains(&rect) {
             self.warnings.push(self.target.overflow_warning(rect, what));
         }
     }
@@ -52,9 +51,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     pub(super) fn warn_if_unsupported_static_text(&mut self, text: &str, font: Option<&TextFont>, name: &str) {
         let unsupported: Vec<String> = text
             .chars()
-            .filter(|&character| {
-                font.map_or_else(|| vanilla::advance(character), |font| font.advance(character)).is_none()
-            })
+            .filter(|&character| self.advance(font, character).is_none())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .map(|character| format!("U+{:04X}", character as u32))
@@ -78,11 +75,28 @@ impl<T: LayoutTarget> Solver<'_, T> {
 
     pub(super) fn check_text_constraints(&self, rect: Rect, name: &str, is_slot: bool) -> Result<()> {
         let kind = if is_slot { "slot" } else { "label" };
+        if self.in_hover {
+            return self.check_hover_reach(rect, &format!("{kind} `{name}`"));
+        }
         self.check_inside_bounds(rect, &format!("{kind} `{name}`"))?;
         if rect.y < self.target.min_text_y() {
             return Err(self.target.text_limit_err(kind, name, rect.y));
         }
         Ok(())
+    }
+
+    /// Hover text encodes its position from the center of the GUI in 10 bits across and 9 down.
+    fn check_hover_reach(&self, rect: Rect, what: &str) -> Result<()> {
+        let gui = self.target.bounds().size();
+        let (x, y) = ((gui.width / 2) as i32, (gui.height / 2) as i32);
+        if Rect::new(x - 512, y - 256, 1024, 512).contains(&rect) {
+            return Ok(());
+        }
+        Err(self.target.layout_err(format!(
+            "{what} in a hover is at ({}, {}), too far from the middle of the window; hover text may reach 512 px left \
+             or right of it and 256 px above or below",
+            rect.x, rect.y
+        )))
     }
 
     pub(super) fn next_label_name(&mut self) -> String {

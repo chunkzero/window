@@ -52,8 +52,9 @@ catalog filtered by the query, which the catalog's clear button resets and reope
 
 The workshop, under its own theme, sells three upgrades for the same coins: a click on a card buys the chosen amount of
 levels, each card shows its level as text and is marked new, shows a bar, or is marked maxed, and the rank badge takes
-the shared tone. A maxed card takes no clicks, so hovering it shows "Fully upgraded" and no outline. Its levels last
-until the server stops.
+the shared tone. A card that can be bought draws a gold ring while hovered, the exit button a red one, both one white
+texture tinted at build time, and the other controls the default white outline. A maxed card takes no clicks, so
+hovering it shows "Fully upgraded" and no hover. Its levels last until the server stops.
 
 `/lobby` opens a full-screen main menu over the world; aim by turning and sneak to leave. Click the foundry name to
 rename it in place with `promptText`: the plate shows the text as you type, and Escape finishes. The arrows or the

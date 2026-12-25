@@ -371,3 +371,21 @@ fn horse_mode_emits_the_cursor_armour_and_entity_shader() {
     let error = compile_at(json!({ "name": "lookout", "mode": "locked", "children": [] }), json!(84));
     assert!(error.unwrap_err().to_string().contains("full-screen windows are drawn by a core text shader"));
 }
+
+#[test]
+fn hover_art_needs_no_option_and_may_overhang_its_control() {
+    let out = compile(json!({
+        "name": "menu",
+        "children": [{ "type": "flex", "x": 100, "y": 50, "children": [{
+            "type": "region", "on_click": { "kind": "action", "id": "play" }, "width": 3, "height": 16,
+            "hover": { "art": panel(), "fit": "center", "tint": "#ff0000" }
+        }] }]
+    }))
+    .unwrap();
+    assert!(out.manifest.fullscreens["menu"].controls["play"].outline.is_some());
+    let path = "assets/window/textures/font/fullscreen/window/menu_hover_0_0_0.png";
+    let art = out.files.iter().find(|file| file.path == path).expect("the hover art is emitted");
+    let art = Texture::decode_png(art.contents.as_bytes()).unwrap();
+    assert_eq!((art.width, art.height), (40, 20));
+    assert_eq!(art.get(0, 0), [0x12, 0, 0, 0xff], "the art keeps its own color, multiplied by the tint");
+}

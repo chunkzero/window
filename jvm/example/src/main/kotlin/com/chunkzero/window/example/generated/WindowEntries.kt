@@ -94,9 +94,7 @@ internal object WindowEntries {
                     hitbox = null,
                     source = "region `back`",
                     hover = HoverEntry(
-                        text = "\uF0E7\uDB80\uDC06\uDB80\uDC0A",
-                        x = -61,
-                        y = -36,
+                        text = "\uECEB\uDB80\uDC06\uDB80\uDC0A",
                     ),
                 ),
                 "confirm" to RegionEntry(
@@ -122,9 +120,7 @@ internal object WindowEntries {
                     ),
                     source = "region `confirm`",
                     hover = HoverEntry(
-                        text = "\uF0E7\uDB80\uDC06\uDB80\uDC0A",
-                        x = 46,
-                        y = -36,
+                        text = "\uF6EE\uDB80\uDC06\uDB80\uDC0A",
                     ),
                 ),
                 "hotbar_section" to RegionEntry(
@@ -887,9 +883,7 @@ internal object WindowEntries {
                     ),
                     source = "region `affordable~3`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = 46,
+                        text = "\uF2AC\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "affordable~5" to RegionEntry(
@@ -923,9 +917,7 @@ internal object WindowEntries {
                     ),
                     source = "region `affordable~5`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = 46,
+                        text = "\uF2AC\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "buy" to RegionEntry(
@@ -963,9 +955,7 @@ internal object WindowEntries {
                     ),
                     source = "region `buy`",
                     hover = HoverEntry(
-                        text = "\uED43\uDB80\uDC04\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
-                        x = -80,
-                        y = 86,
+                        text = "\uF876\uDB80\uDC04\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "category=all" to RegionEntry(
@@ -999,9 +989,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=all`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = -93,
+                        text = "\uE588\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "category=all~2" to RegionEntry(
@@ -1035,9 +1023,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=all~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = -93,
+                        text = "\uE588\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "category=gear" to RegionEntry(
@@ -1071,9 +1057,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=gear`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = -93,
+                        text = "\uF69F\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "category=gear~2" to RegionEntry(
@@ -1107,9 +1091,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=gear~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = -93,
+                        text = "\uF69F\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "category=magic" to RegionEntry(
@@ -1143,9 +1125,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=magic`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = -93,
+                        text = "\uE832\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "category=magic~2" to RegionEntry(
@@ -1179,9 +1159,7 @@ internal object WindowEntries {
                     ),
                     source = "region `category=magic~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = -93,
+                        text = "\uE832\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "clear_search" to RegionEntry(
@@ -1207,9 +1185,7 @@ internal object WindowEntries {
                     ),
                     source = "region `clear_search`",
                     hover = HoverEntry(
-                        text = "\uF0E7\uDB80\uDC06\uDB80\uDC0A",
-                        x = 64,
-                        y = 46,
+                        text = "\uEB00\uDB80\uDC06\uDB80\uDC0A",
                     ),
                 ),
                 "container_section" to RegionEntry(
@@ -1304,9 +1280,7 @@ internal object WindowEntries {
                     ),
                     source = "region `favorites~3`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = 46,
+                        text = "\uE0C4\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "favorites~5" to RegionEntry(
@@ -1340,9 +1314,7 @@ internal object WindowEntries {
                     ),
                     source = "region `favorites~5`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = 46,
+                        text = "\uE0C4\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "next" to RegionEntry(
@@ -1376,9 +1348,7 @@ internal object WindowEntries {
                     ),
                     source = "region `next`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = -21,
+                        text = "\uF8F5\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "open_upgrades" to RegionEntry(
@@ -1412,9 +1382,7 @@ internal object WindowEntries {
                     ),
                     source = "region `open_upgrades`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -8,
-                        y = 86,
+                        text = "\uF512\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "player_section" to RegionEntry(
@@ -1497,9 +1465,7 @@ internal object WindowEntries {
                     ),
                     source = "region `previous`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = -21,
+                        text = "\uEA38\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "region~0" to RegionEntry(
@@ -1649,9 +1615,7 @@ internal object WindowEntries {
                     ),
                     source = "region `search`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = 28,
-                        y = 46,
+                        text = "\uEF8D\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "sort=featured" to RegionEntry(
@@ -1685,9 +1649,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=featured`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = 28,
+                        text = "\uE723\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "sort=featured~2" to RegionEntry(
@@ -1721,9 +1683,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=featured~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = 28,
+                        text = "\uE723\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "sort=name" to RegionEntry(
@@ -1757,9 +1717,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=name`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = 28,
+                        text = "\uF443\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "sort=name~2" to RegionEntry(
@@ -1793,9 +1751,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=name~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = 28,
+                        text = "\uF443\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "sort=price" to RegionEntry(
@@ -1829,9 +1785,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=price`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = 28,
+                        text = "\uE8E2\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "sort=price~2" to RegionEntry(
@@ -1865,9 +1819,7 @@ internal object WindowEntries {
                     ),
                     source = "region `sort=price~2`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = 28,
+                        text = "\uE8E2\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "window:close" to RegionEntry(
@@ -1891,9 +1843,7 @@ internal object WindowEntries {
                     hitbox = null,
                     source = "region `window:close`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = 46,
-                        y = 86,
+                        text = "\uE035\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
             ),
@@ -2860,10 +2810,10 @@ internal object WindowEntries {
                 ),
                 "label_2" to SlotEntry(
                     x = 22,
-                    y = 52,
+                    y = 51,
                     width = 25,
                     align = Align.LEFT,
-                    font = "window:small_caps/y46",
+                    font = "window:small_caps/y45",
                     color = "#2a1200",
                     shadow = false,
                     bold = false,
@@ -2894,10 +2844,10 @@ internal object WindowEntries {
                 ),
                 "label_4" to SlotEntry(
                     x = 76,
-                    y = 52,
+                    y = 51,
                     width = 25,
                     align = Align.LEFT,
-                    font = "window:small_caps/y46",
+                    font = "window:small_caps/y45",
                     color = "#2a1200",
                     shadow = false,
                     bold = false,
@@ -2928,10 +2878,10 @@ internal object WindowEntries {
                 ),
                 "label_6" to SlotEntry(
                     x = 130,
-                    y = 52,
+                    y = 51,
                     width = 25,
                     align = Align.LEFT,
-                    font = "window:small_caps/y46",
+                    font = "window:small_caps/y45",
                     color = "#2a1200",
                     shadow = false,
                     bold = false,
@@ -3436,6 +3386,108 @@ internal object WindowEntries {
                     shaderMarker = null,
                     shaderColor = null,
                 ),
+                "upgrade_step[0]" to SlotEntry(
+                    x = 11,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "upgrade_step[0]~2" to SlotEntry(
+                    x = 11,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "upgrade_step[1]" to SlotEntry(
+                    x = 65,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "upgrade_step[1]~2" to SlotEntry(
+                    x = 65,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "upgrade_step[2]" to SlotEntry(
+                    x = 119,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "upgrade_step[2]~2" to SlotEntry(
+                    x = 119,
+                    y = 14,
+                    width = 46,
+                    align = Align.CENTER,
+                    font = "window:hover/text/small_caps",
+                    color = "#ffe2b8",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = null,
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
             ),
             spriteSlots = mapOf(
                 "rank" to SpriteSlotEntry(
@@ -3478,9 +3530,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=five`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -44,
-                        y = 1,
+                        text = "\uE413\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "amount=five~2" to RegionEntry(
@@ -3510,9 +3560,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=five~2`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -44,
-                        y = 1,
+                        text = "\uE413\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "amount=max" to RegionEntry(
@@ -3542,9 +3590,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=max`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -8,
-                        y = 1,
+                        text = "\uE580\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "amount=max~2" to RegionEntry(
@@ -3574,9 +3620,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=max~2`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -8,
-                        y = 1,
+                        text = "\uE580\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "amount=one" to RegionEntry(
@@ -3606,9 +3650,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=one`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -80,
-                        y = 1,
+                        text = "\uE155\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "amount=one~2" to RegionEntry(
@@ -3638,9 +3680,7 @@ internal object WindowEntries {
                     ),
                     source = "region `amount=one~2`",
                     hover = HoverEntry(
-                        text = "\uE815\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
-                        x = -80,
-                        y = 1,
+                        text = "\uE155\uDB80\uDC05\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "hotbar_section" to RegionEntry(
@@ -3699,9 +3739,7 @@ internal object WindowEntries {
                     ),
                     source = "region `open_shop`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = 59,
+                        text = "\uF352\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
                 "player_section" to RegionEntry(
@@ -3985,9 +4023,7 @@ internal object WindowEntries {
                     ),
                     source = "region `region~3`",
                     hover = HoverEntry(
-                        text = "\uE9E2\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
-                        x = 27,
-                        y = 0,
+                        text = "\uED06\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                     ),
                 ),
                 "upgrade[0]" to RegionEntry(
@@ -4045,9 +4081,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[0]`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = -66,
+                        text = "\uE4FC\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[0]"),
+                        ),
                     ),
                 ),
                 "upgrade[0]~2" to RegionEntry(
@@ -4105,9 +4142,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[0]~2`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -80,
-                        y = -66,
+                        text = "\uEF48\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[0]~2"),
+                        ),
                     ),
                 ),
                 "upgrade[1]" to RegionEntry(
@@ -4165,9 +4203,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[1]`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = -66,
+                        text = "\uE232\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[1]"),
+                        ),
                     ),
                 ),
                 "upgrade[1]~2" to RegionEntry(
@@ -4225,9 +4264,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[1]~2`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = -26,
-                        y = -66,
+                        text = "\uE8D2\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[1]~2"),
+                        ),
                     ),
                 ),
                 "upgrade[2]" to RegionEntry(
@@ -4285,9 +4325,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[2]`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = -66,
+                        text = "\uF699\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[2]"),
+                        ),
                     ),
                 ),
                 "upgrade[2]~2" to RegionEntry(
@@ -4345,9 +4386,10 @@ internal object WindowEntries {
                     ),
                     source = "region `upgrade[2]~2`",
                     hover = HoverEntry(
-                        text = "\uE35E\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = -66,
+                        text = "\uF74F\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "upgrade_step[2]~2"),
+                        ),
                     ),
                 ),
                 "window:close" to RegionEntry(
@@ -4375,9 +4417,7 @@ internal object WindowEntries {
                     hitbox = null,
                     source = "region `window:close`",
                     hover = HoverEntry(
-                        text = "\uF3F1\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                        x = 28,
-                        y = 59,
+                        text = "\uEB31\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
                     ),
                 ),
             ),
@@ -4453,7 +4493,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "new",
                             static = "\uF630\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[0]", "upgrade_level[0]", "label_1", "upgrade_cost[0]"),
+                            slots = listOf("upgrade_name[0]", "upgrade_level[0]", "label_1", "upgrade_cost[0]", "upgrade_step[0]"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[0]"),
                             switches = emptyList(),
@@ -4461,7 +4501,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "open",
                             static = "\uEF38\uDB80\uDC05\uDB80\uDC06\uDB80\uDC08\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[0]~2", "upgrade_level[0]~2", "upgrade_cost[0]~2"),
+                            slots = listOf("upgrade_name[0]~2", "upgrade_level[0]~2", "upgrade_cost[0]~2", "upgrade_step[0]~2"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[0]~2"),
                             switches = emptyList(),
@@ -4483,7 +4523,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "new",
                             static = "\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE9F5\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[1]", "upgrade_level[1]", "label_3", "upgrade_cost[1]"),
+                            slots = listOf("upgrade_name[1]", "upgrade_level[1]", "label_3", "upgrade_cost[1]", "upgrade_step[1]"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[1]"),
                             switches = emptyList(),
@@ -4491,7 +4531,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "open",
                             static = "\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE41B\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[1]~2", "upgrade_level[1]~2", "upgrade_cost[1]~2"),
+                            slots = listOf("upgrade_name[1]~2", "upgrade_level[1]~2", "upgrade_cost[1]~2", "upgrade_step[1]~2"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[1]~2"),
                             switches = emptyList(),
@@ -4513,7 +4553,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "new",
                             static = "\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0E\uDB80\uDC0D\uE9C7\uDB80\uDC03\uDB80\uDC05\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[2]", "upgrade_level[2]", "label_5", "upgrade_cost[2]"),
+                            slots = listOf("upgrade_name[2]", "upgrade_level[2]", "label_5", "upgrade_cost[2]", "upgrade_step[2]"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[2]"),
                             switches = emptyList(),
@@ -4521,7 +4561,7 @@ internal object WindowEntries {
                         SwitchCaseEntry(
                             value = "open",
                             static = "\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0E\uDB80\uDC0D\uE59B\uDB80\uDC03\uDB80\uDC05\uDB80\uDC0A",
-                            slots = listOf("upgrade_name[2]~2", "upgrade_level[2]~2", "upgrade_cost[2]~2"),
+                            slots = listOf("upgrade_name[2]~2", "upgrade_level[2]~2", "upgrade_cost[2]~2", "upgrade_step[2]~2"),
                             spriteSlots = emptyList(),
                             regions = listOf("upgrade[2]~2"),
                             switches = emptyList(),

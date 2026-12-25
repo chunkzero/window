@@ -31,15 +31,16 @@ pub struct ShaderOutput {
     pub warnings: Vec<String>,
 }
 
-/// Color of the corner pixels of a hover outline glyph, by which the text shader finds hover glyphs.
+/// Color of the corner pixels of a hover art glyph, by which the text shader finds hover glyphs.
 pub const HOVER_GLYPH_ID: Rgb = Rgb { r: 0x57, g: 0x48, b: 0x56 };
 
-/// Blue channel of the pixel beside each corner of a hover outline glyph, whose red and green hold the glyph's
-/// width and height minus one. A glyph is a hover glyph only with both this and [`HOVER_GLYPH_ID`].
+/// Blue channel of the pixel beside each corner of a hover glyph, whose red and green hold the width and height
+/// minus one of the art between the glyph's top and bottom rows. A glyph is a hover glyph only with both this and
+/// [`HOVER_GLYPH_ID`].
 pub const HOVER_SIZE_MARK: u8 = 0xa9;
 
 /// Emits core text shaders that relocate shader-placed HUDs, where `row_offsets` holds the rows each of `huds` is
-/// baked below its source origin, that with `hover` move hover outline glyphs out of tooltips onto their regions, and
+/// baked below its source origin, that with `hover`, the glyph cell sizes of hover text, move hover glyphs out of tooltips onto their regions, and
 /// that with `fullscreen` draw full-screen windows on their canvas and hide the HUD strip while one is open.
 ///
 /// Fails when shader-placed HUDs exist, `hover` is set, or `fullscreen` is set but `pack_format` is unknown or has
@@ -49,12 +50,12 @@ pub fn emit(
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
     row_offsets: &[i32],
-    hover: bool,
+    hover: Option<&[(f32, f32)]>,
     fullscreen: bool,
 ) -> Result<ShaderOutput> {
     let markers = segment_markers(huds)?;
     let rules = rules(huds, row_offsets, &markers);
-    if rules.is_empty() && !hover && !fullscreen {
+    if rules.is_empty() && hover.is_none() && !fullscreen {
         return Ok(ShaderOutput::default());
     }
     let (option, remedy) = if fullscreen {
@@ -85,7 +86,7 @@ pub fn emit(
              full-screen windows"
         )));
     }
-    if hover && profile != ShaderProfile::Pack85To88DefineVariants {
+    if hover.is_some() && profile != ShaderProfile::Pack85To88DefineVariants {
         return Err(Error::Validation(format!(
             "`coreShaders.hover` needs pack_format 85 through 88, but the pack targets pack_format {pack_format}; \
              target a supported pack format or turn `coreShaders.hover` off"
@@ -108,7 +109,12 @@ pub fn horse_entity_shader() -> ShaderFile {
     shader_file("entity.vsh", renderer::render_horse_entity_vertex())
 }
 
-fn shader_files(profile: ShaderProfile, rules: &[HudShaderRule], hover: bool, fullscreen: bool) -> Vec<ShaderFile> {
+fn shader_files(
+    profile: ShaderProfile,
+    rules: &[HudShaderRule],
+    hover: Option<&[(f32, f32)]>,
+    fullscreen: bool,
+) -> Vec<ShaderFile> {
     profile.sources(rules, hover, fullscreen).into_iter().map(|(name, contents)| shader_file(name, contents)).collect()
 }
 

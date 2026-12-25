@@ -82,6 +82,25 @@ test("handle props serialize the handle in place of a name", () => {
     });
     assert.equal(fields(Region({ onClick: builtin("window:close"), hover: false }))["hover"], false);
     assert.equal("hover" in fields(Region({ onClick: builtin("window:close") })), false);
+    const art = texture("ui/hover.png", { insets: 2 });
+    assert.equal(fields(Region({ onClick: builtin("window:close"), hover: art }))["hover"], art);
+    const centered = { art, fit: "center", tint: "#ffcc00" } as const;
+    assert.equal(fields(Region({ onClick: builtin("window:close"), hover: centered }))["hover"], centered);
+    const inherited = Box({
+        text: { color: "#ffcc00" },
+        children: Region({ onClick: builtin("window:close"), hover: () => "Stock" }) as object,
+    });
+    assert.match(JSON.stringify(inherited), /"text":"Stock","color":"#ffcc00"|"color":"#ffcc00","text":"Stock"/);
+    const live = Region({ onClick: builtin("window:close"), hover: () => ["Stock", Text({ bind: title })] });
+    assert.deepEqual(fields(live)["hover"], [
+        {
+            type: "flex",
+            children: [
+                { type: "label", text: "Stock" },
+                { type: "slot", handle: { kind: "text", id: "title" } },
+            ],
+        },
+    ]);
 });
 
 test("selection helpers carry the compared or assigned value", () => {

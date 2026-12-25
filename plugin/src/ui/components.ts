@@ -1,6 +1,6 @@
 import type { Child as JsxChild } from "rpp:jsx";
 
-import { fullscreen, hud, region, ui } from "./elements.ts";
+import { box, fullscreen, hud, region, ui } from "./elements.ts";
 import { isRef, refJson } from "../bind/handles.ts";
 import { STYLE_KEYS, cascade, flexStyle, layout, textFields, withStyle } from "./styles.ts";
 import type {
@@ -31,6 +31,7 @@ import type {
     ContainerKind,
     FullscreenMode,
     GridFlow,
+    Hover,
     HudChannel,
     Insets,
     SlotList,
@@ -146,10 +147,12 @@ export interface RegionProps extends ItemProps, DebugProps {
     onClick?: ClickAction;
     tooltip?: string | Tooltip;
     /**
-     * Whether hovering outlines the region. Only for packs with `coreShaders.hover`, where it defaults to whether
-     * the region has an `onClick`.
+     * What the region draws while one of its slots is hovered: `true` for a 1px white outline, `false` for nothing,
+     * art stretched over the region in its own colors, `{ art, fit, tint }` to center or tint it, or a function
+     * returning elements, laid out like the children of a `<Box>` covering the region, which may overhang it. Only for packs with `coreShaders.hover`,
+     * where it defaults to whether the region has an `onClick`.
      */
-    hover?: boolean;
+    hover?: Hover;
     /** Item model of the hitbox item filling its slots. */
     itemModel?: string;
     width?: number;
@@ -485,7 +488,7 @@ export function Region(input: RegionProps): Element {
         clean({
             on_click: props.onClick,
             tooltip: props.tooltip,
-            hover: props.hover,
+            hover: typeof props.hover === "function" ? [box({ children: nodes(props.hover()) })] : props.hover,
             item_model: props.itemModel,
             width: props.width,
             height: props.height,

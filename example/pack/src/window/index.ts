@@ -21,6 +21,7 @@ const upgradesPreview = (options: PreviewOptions) =>
             [handles.upgradeName, ["Drill", "Furnace", "Conveyor"]],
             [handles.upgradeLevel, ["Lv 0/5", "Lv 3/5", "Lv 5/5"]],
             [handles.upgradeCost, ["900", "810", ""]],
+            [handles.upgradeStep, ["Lv 0 > 5", "Lv 3 > 5", ""]],
             [handles.upgradeProgress, [0, 0.6, 1]],
             [handles.upgradeStage, ["new", "open", "maxed"]],
             [handles.amount, "five"],
@@ -143,6 +144,8 @@ export default defineWindows({
         upgradesPreview({ scale: 3 }),
         // The same window with its regions outlined.
         upgradesPreview({ name: "upgrades_regions", outlines: true }),
+        // And with every region's hover drawn at once.
+        upgradesPreview({ name: "upgrades_hovers", scale: 3, hovers: true }),
         preview(
             topLeft,
             [

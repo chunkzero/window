@@ -29,7 +29,7 @@ import {
     colors,
 } from "plugin:window/theme/industrial";
 
-import { barTrack, coin, maxedPlate, toneFill } from "./art.ts";
+import { barTrack, coin, hovers, maxedPlate, toneFill } from "./art.ts";
 import {
     UPGRADES,
     amount,
@@ -45,6 +45,7 @@ import {
     upgradeName,
     upgradeProgress,
     upgradeStage,
+    upgradeStep,
 } from "./handles.ts";
 
 /** Industrial's colors, recolored for everything in this window. */
@@ -83,9 +84,20 @@ function Cost(props: { index: number }) {
     );
 }
 
+/** What hovering upgrade `index`'s card draws: the gold ring and, on its top edge, the levels a click buys. */
+function NextStep(props: { index: number }) {
+    return (
+        <Box frame={hovers.ring.art} tint={hovers.ring.tint} grow>
+            <Center frame={art.recess} absolute top={-7} left={2} right={2} height={14}>
+                <Text bind={upgradeStep.at(props.index)} align="center" color={ink.name} width={46} />
+            </Center>
+        </Box>
+    );
+}
+
 /**
- * One face of upgrade `index`'s card: its name and level above `children`. `buy` makes the face take clicks, which
- * also outlines it on hover; a face without it only shows its tooltip.
+ * One face of upgrade `index`'s card: its name and level above `children`. `buy` makes the face take clicks and
+ * show the next step on hover; a face without it only shows its tooltip.
  */
 function Face(props: { index: number; tooltip: string; buy?: boolean; children: Child }) {
     const i = props.index;
@@ -95,7 +107,11 @@ function Face(props: { index: number; tooltip: string; buy?: boolean; children: 
         <Column height={19} justify="between" align="center">
             {props.children}
         </Column>,
-        <Region onClick={props.buy === true ? upgrade.at(i) : undefined} tooltip={props.tooltip} />,
+        props.buy === true ? (
+            <Region onClick={upgrade.at(i)} tooltip={props.tooltip} hover={() => <NextStep index={i} />} />
+        ) : (
+            <Region tooltip={props.tooltip} />
+        ),
     ];
 }
 
@@ -181,7 +197,7 @@ export default (
                 Shop
             </Button>
             <Spacer span={3} />
-            <Button close span={3}>
+            <Button close span={3} hover={hovers.exit}>
                 Exit
             </Button>
         </Hotbar>

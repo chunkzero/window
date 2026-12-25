@@ -203,7 +203,7 @@ private class FittedText(
             val effective = run.style.merge(fallback, Style.Merge.Strategy.IF_ABSENT_ON_TARGET)
             val metrics = fonts.metricsFor(effective.font())
             var start = 0
-            forEachRenderedCodePoint(run.text, effective.isBold()) { codePoint, bold, end ->
+            forEachRenderedCodePoint(run.text, effective.isBold()) { codePoint, bold, end, _ ->
                 glyphs +=
                     Glyph(
                         index,

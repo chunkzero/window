@@ -29,7 +29,11 @@ fn shifted_font_offsets(manifest: &Manifest) -> BTreeMap<&str, i32> {
     let mut expected: BTreeMap<&str, i32> = BTreeMap::new();
     for window in manifest.windows.values() {
         for slot in window.slots.values() {
-            for (font, dy) in slot.fonts() {
+            // Hover text is placed by the shader, not by its font.
+            let hovers = manifest.hover_fonts.as_ref();
+            for (font, dy) in
+                slot.fonts().into_iter().filter(|(font, _)| !hovers.is_some_and(|h| h.fonts.contains_key(*font)))
+            {
                 expected.insert(font, slot.y + dy - window.surface.title_origin[1]);
             }
         }

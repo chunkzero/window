@@ -33,7 +33,7 @@ pub(super) fn emit_fonts(ctx: &mut CompileContext<'_>) -> Result<()> {
         let file = OutputFile::text(format!("assets/{namespace}/font/{suffix}.json"), to_json(&shifted_font(*k)?)?);
         emitted.push((Part::TextRowFont(suffix), file));
     }
-    let mut sheets = BTreeSet::new();
+    let mut sheets = ctx.hover_text_fonts.clone();
     for &(name, k) in &ctx.text_font_offsets {
         let font = &ctx.text_fonts[name];
         let file = format!("{namespace}:font/text/{name}.png");
@@ -43,13 +43,14 @@ pub(super) fn emit_fonts(ctx: &mut CompileContext<'_>) -> Result<()> {
             to_json(&text_font(&file, &font.chars, k)?)?,
         );
         emitted.push((Part::TextRowFont(suffix), document));
-        if sheets.insert(name) {
-            let sheet = OutputFile::binary(
-                format!("assets/{namespace}/textures/font/text/{name}.png"),
-                font.texture.encode_png()?,
-            );
-            emitted.push((Part::TextSheet, sheet));
-        }
+        sheets.insert(name);
+    }
+    for name in sheets {
+        let sheet = OutputFile::binary(
+            format!("assets/{namespace}/textures/font/text/{name}.png"),
+            ctx.text_fonts[name].texture.encode_png()?,
+        );
+        emitted.push((Part::TextSheet, sheet));
     }
     for (k, shown) in &ctx.sprite_fonts {
         let suffix = format!("sprite_{}", shifted_suffix(*k));

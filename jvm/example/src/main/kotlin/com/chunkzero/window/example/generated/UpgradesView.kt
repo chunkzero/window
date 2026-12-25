@@ -82,6 +82,9 @@ public abstract class UpgradesView(protected val player: Player) : WindowView<It
     /** The `upgrade_stage` value. */
     protected abstract fun upgradeStage(index: Int): UpgradeStage
 
+    /** Render the `upgrade_step` text. */
+    protected abstract fun upgradeStep(index: Int): Component
+
     final override fun WindowScope<ItemStack>.bind() {
         switch("amount?one") { (amount == Amount.ONE).toString() }
         button("amount=one") { _ ->
@@ -176,6 +179,12 @@ public abstract class UpgradesView(protected val player: Player) : WindowView<It
         for (index in 0 until UPGRADE_STAGE_SIZE) {
             switch("upgrade_stage[$index]") { upgradeStage(index).value }
         }
+        slot("upgrade_step[0]") { upgradeStep(0) }
+        slot("upgrade_step[0]~2") { upgradeStep(0) }
+        slot("upgrade_step[1]") { upgradeStep(1) }
+        slot("upgrade_step[1]~2") { upgradeStep(1) }
+        slot("upgrade_step[2]") { upgradeStep(2) }
+        slot("upgrade_step[2]~2") { upgradeStep(2) }
     }
 
     public companion object {
@@ -191,5 +200,7 @@ public abstract class UpgradesView(protected val player: Player) : WindowView<It
         public const val UPGRADE_PROGRESS_SIZE: Int = 3
         /** A shape dimension of `upgrade_stage`. */
         public const val UPGRADE_STAGE_SIZE: Int = 3
+        /** A shape dimension of `upgrade_step`. */
+        public const val UPGRADE_STEP_SIZE: Int = 3
     }
 }

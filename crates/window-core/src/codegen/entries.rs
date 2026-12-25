@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use crate::ir::{FullscreenMode, Hitbox, Layer, Tooltip};
 use crate::manifest::{
     AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, ControlEntry, ControlTooltipEntry, FontMetricsEntry,
-    FullscreenCanvasEntry, FullscreenSurfaceEntry, HoverEntry, HudShaderEntry, HudSurfaceEntry, ItemEntry, RegionEntry,
-    SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry,
-    SwitchCaseEntry, SwitchEntry, TextOverflow,
+    FullscreenCanvasEntry, FullscreenSurfaceEntry, HoverEntry, HoverFontsEntry, HoverGlyphsEntry, HudShaderEntry,
+    HudSurfaceEntry, ItemEntry, RegionEntry, SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry,
+    SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, TextOverflow,
 };
 
 use super::literals::{
@@ -263,7 +263,28 @@ pub(super) fn region_entry_expr(region: &RegionEntry, level: usize) -> String {
 }
 
 fn hover_entry_expr(hover: &HoverEntry, level: usize) -> String {
-    Call::new("HoverEntry", level).arg("text", kt_string(&hover.text)).arg("x", hover.x).arg("y", hover.y).finish()
+    let call = Call::new("HoverEntry", level).arg("text", kt_string(&hover.text));
+    if hover.layers.is_empty() { call } else { call.arg("layers", layers_expr(&hover.layers, level + 1)) }.finish()
+}
+
+pub(super) fn hover_fonts_expr(fonts: &HoverFontsEntry, level: usize) -> String {
+    let glyphs = |glyphs: &HoverGlyphsEntry, level: usize| {
+        let call = Call::new("HoverGlyphsEntry", level).arg("cell", glyphs.cell).arg("advance", glyphs.advance);
+        let call = if glyphs.chars.is_empty() { call } else { call.arg("chars", kt_string(&glyphs.chars)) };
+        if glyphs.ranges.is_empty() {
+            return call.finish();
+        }
+        let ranges = glyphs.ranges.iter().map(|[first, last]| format!("listOf({first}, {last})"));
+        call.arg("ranges", list_of(ranges, level + 1)).finish()
+    };
+    let font = |groups: &Vec<HoverGlyphsEntry>, level: usize| {
+        list_of(groups.iter().map(|group| glyphs(group, level + 1)), level)
+    };
+    Call::new("HoverFontsEntry", level)
+        .arg("boxFont", kt_string(&fonts.box_font))
+        .arg("boxAdvances", char_map(&fonts.box_advances, level + 1))
+        .arg("fonts", string_map(&fonts.fonts, level + 1, font))
+        .finish()
 }
 
 fn optional_hitbox_expr(hitbox: Option<&Hitbox>, level: usize) -> String {

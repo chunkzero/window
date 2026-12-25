@@ -35,6 +35,9 @@ public interface HostFixture<I : Any> : AutoCloseable {
     /** Types [text] into the open anvil's text box. */
     public fun typeInAnvil(text: String)
 
+    /** Sends the client's settings with its language set to [locale], such as `de_de`. */
+    public fun selectLanguage(locale: String)
+
     /** Answers ping [id]. */
     public fun pong(id: Int)
 

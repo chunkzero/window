@@ -115,7 +115,9 @@ fn window_imports(manifest: &Manifest) -> Vec<&'static str> {
             || w.collections.values().any(|collection| !collection.slots.is_empty())
             || !w.inputs.is_empty()
     });
-    let has_layers = any(&|w| !w.layers.is_empty());
+    let has_layers = any(&|w| {
+        !w.layers.is_empty() || w.regions.values().any(|r| r.hover.as_ref().is_some_and(|h| !h.layers.is_empty()))
+    });
     [
         (has_slots || has_sprite_slots, "Align"),
         (any(&|w| !w.collections.is_empty()), "CollectionEntry"),

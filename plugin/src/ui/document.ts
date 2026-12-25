@@ -21,6 +21,7 @@ import type {
     FlexAlign,
     FlexJustify,
     FullscreenMode,
+    HoverGraphic,
     GridFlow,
     GridLine,
     HudChannel,
@@ -199,8 +200,8 @@ export interface RegionOptions extends FlexItemOptions, DebugName {
     /** What a click does; omit for a hover-only region. */
     on_click?: ClickAction;
     tooltip?: string | Tooltip;
-    /** Whether hovering outlines the region; see `RegionProps.hover`. */
-    hover?: boolean;
+    /** What the region draws while hovered: an outline, nothing, art, or elements; see `RegionProps.hover`. */
+    hover?: HoverGraphic | Element[];
     /** Item model of the hitbox item filling its slots. */
     item_model?: string;
     /** Fixed size, set together; omit both to fill the parent box. */

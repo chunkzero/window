@@ -9,6 +9,7 @@ import com.chunkzero.window.internal.RenderScheduler
 import com.chunkzero.window.manifest.WindowManifest
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TextComponent
+import java.util.Locale
 
 /** A scheduler that records tasks and runs them on demand, for deterministic flush testing. */
 internal class ManualScheduler : RenderScheduler {
@@ -43,6 +44,14 @@ internal class FakeHost : WindowHost<Any> {
     val scheduler = ManualScheduler()
     val container = FakeContainer()
 
+    override var locale: Locale = Locale.US
+
+    /** Selects language [to] on the client. */
+    fun selectLanguage(to: Locale) {
+        locale = to
+        container.settingsChange()
+    }
+
     /** Makes [open] fail like a host whose open request was cancelled. */
     var refuseOpen = false
 
@@ -66,6 +75,9 @@ internal class FakeContainer : OpenContainer<Any> {
         private set
     val titles = mutableListOf<Component>()
     val items = mutableMapOf<SlotRef, Any>()
+
+    /** The slot of every item set, in order. */
+    val writes = mutableListOf<SlotRef>()
     val pings = mutableListOf<Int>()
     var opened = false
         private set
@@ -98,6 +110,7 @@ internal class FakeContainer : OpenContainer<Any> {
         slot: SlotRef,
         item: Any?,
     ) {
+        writes += slot
         if (item == null) items.remove(slot) else items[slot] = item
     }
 
@@ -146,6 +159,11 @@ internal class FakeContainer : OpenContainer<Any> {
     /** Simulates an anvil text-box update. */
     fun input(value: String) {
         listener?.onAnvilInput(value)
+    }
+
+    /** Simulates the client sending its settings. */
+    fun settingsChange() {
+        listener?.onSettingsChange()
     }
 
     /** Simulates the client answering the latest ping. */
