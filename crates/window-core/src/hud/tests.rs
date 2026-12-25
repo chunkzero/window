@@ -156,8 +156,7 @@ fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
     let indicator = &alone.files[2].contents;
     assert!(indicator.contains("window_fs_indicator(windowHudGui, gui, windowHudHidden == 1);"), "{indicator}");
     assert!(
-        fragment
-            .contains("windowHudIndicator[i] > 0.99999 && all(greaterThanEqual(windowHudGui, windowHudRects[i].xy))"),
+        fragment.contains("windowHudIndicator[i] > 0.99999 && all(greaterThanEqual(windowHudGui, rects[i].xy))"),
         "{fragment}"
     );
     assert!(indicator.contains("- 0.01);"), "{indicator}");
@@ -176,6 +175,32 @@ fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
     for pack_format in [None, Some(84), Some(89)] {
         let err = emit(pack_format, &[], &[], false, true).unwrap_err().to_string();
         assert!(err.contains("full-screen windows"), "{err}");
+    }
+}
+
+#[test]
+fn overlays_covering_the_gui_skip_the_hud_strip_and_prompt_clips() {
+    let output = emit(Some(88), &[], &[], false, true).unwrap();
+    let vertex = &output.files[2].contents;
+    assert!(vertex.contains("window_fs_on_corner(windowHudGui, vec4(vec2(0.0), gui), false, false)"), "{vertex}");
+    let fragment = &output.files[3].contents;
+    assert!(fragment.contains("if (!overlay && window_prompt_in("), "{fragment}");
+    assert!(fragment.contains("if (windowHudHidden == 1 && !overlay && abs(windowHudPos.x)"), "{fragment}");
+}
+
+#[test]
+fn varyings_take_one_location_each() {
+    // Vulkan gives each varying a single location by its index, so an array or matrix would overlap the next ones.
+    let hud = shader_hud("status", "coins");
+    let mut files = emit(Some(88), &[&hud], &[0], true, true).unwrap().files;
+    files.push(super::horse_entity_shader());
+    for file in &files {
+        for line in file.contents.lines().map(str::trim) {
+            let line = line.strip_prefix("flat ").unwrap_or(line);
+            if line.starts_with("out ") || line.starts_with("in ") {
+                assert!(!line.contains('[') && !line.contains(" mat"), "{}: {line}", file.path);
+            }
+        }
     }
 }
 

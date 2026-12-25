@@ -38,23 +38,17 @@ pub(super) fn fullscreen_surface_entry_expr(surface: &FullscreenSurfaceEntry, le
         FullscreenMode::Unlocked => "FullscreenMode.UNLOCKED",
         FullscreenMode::Horse => "FullscreenMode.HORSE",
     };
-    Call::new("FullscreenSurfaceEntry", level)
-        .arg("kind", kt_string(&surface.kind))
-        .arg("mode", mode)
-        .arg("size", format!("listOf({}, {})", surface.size[0], surface.size[1]))
-        .finish()
+    Call::new("FullscreenSurfaceEntry", level).arg("kind", kt_string(&surface.kind)).arg("mode", mode).finish()
 }
 
 pub(super) fn control_entry_expr(control: &ControlEntry, level: usize) -> String {
     let call = Call::new("ControlEntry", level)
-        .arg("index", control.index)
         .arg("x", control.x)
         .arg("y", control.y)
         .arg("width", control.width)
         .arg("height", control.height)
         .arg("action", optional_string_expr(control.action.as_ref()))
         .arg("defaultAction", optional_string_expr(control.default_action.as_ref()))
-        .arg("hover", control.hover)
         .arg("outline", optional_string_expr(control.outline.as_ref()));
     let call = match &control.tooltip {
         Some(tooltip) => call.arg("tooltip", control_tooltip_entry_expr(tooltip, level + 1)),
@@ -76,8 +70,6 @@ pub(super) fn fullscreen_canvas_entry_expr(canvas: &FullscreenCanvasEntry, level
     let cursor = Call::new("CursorEntry", level + 1)
         .arg("text", kt_string(&canvas.cursor.text))
         .arg("marker", kt_string(&canvas.cursor.marker))
-        .arg("width", canvas.cursor.width)
-        .arg("height", canvas.cursor.height)
         .finish();
     let call = Call::new("FullscreenCanvasEntry", level)
         .arg("width", canvas.width)
@@ -94,8 +86,6 @@ pub(super) fn fullscreen_canvas_entry_expr(canvas: &FullscreenCanvasEntry, level
         .arg("overlayMarker", kt_string(&canvas.overlay_marker))
         .arg("hudHiddenWorldAge", format!("{}L", canvas.hud_hidden_world_age))
         .arg("promptWorldAge", format!("{}L", canvas.prompt_world_age))
-        .arg("hudStripHeight", canvas.hud_strip_height)
-        .arg("hudStripHalfWidth", canvas.hud_strip_half_width)
         .arg("hudMaxHealth", canvas.hud_max_health);
     let Some(horse) = &canvas.horse else {
         return call.finish();

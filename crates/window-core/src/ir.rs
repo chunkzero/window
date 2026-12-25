@@ -62,6 +62,7 @@ pub enum FullscreenMode {
     Unlocked,
     /// The view is locked by spectating a fixed entity while the player rides a client-steered horse, whose
     /// armour the entity shader reads the cursor from.
+    #[serde(rename = "locked")]
     Horse,
 }
 
@@ -70,7 +71,7 @@ impl FullscreenMode {
     pub const fn id(self) -> &'static str {
         match self {
             FullscreenMode::Unlocked => "unlocked",
-            FullscreenMode::Horse => "horse",
+            FullscreenMode::Horse => "locked",
         }
     }
 }

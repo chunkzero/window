@@ -1,14 +1,16 @@
-import { Bar, Fullscreen, Text } from "plugin:window/ui";
+import { Bar, Fullscreen, Text, create } from "plugin:window/ui";
 import { Button, Column, Row, art } from "plugin:window/theme/industrial";
 
 import { barTrack, toneFill } from "./art.ts";
 import { charge, signal } from "./handles.ts";
 
-/** A horse-mode window: the view stays locked while the player aims the cursor, and charging fills the signal bar. */
+const s = create({ button: { width: 60, height: 18 } });
+
+/** A locked-mode window: the view stays locked while the player aims the cursor, and charging fills the signal bar. */
 export default (
     <Fullscreen
         name="lookout"
-        mode="horse"
+        mode="locked"
         backdrop="#10141a"
         align="center"
         justify="center"
@@ -18,10 +20,10 @@ export default (
             <Text color="#ffe2b8">Lookout</Text>
             <Bar bind={signal} width={120} height={6} fill={toneFill} track={barTrack} tint="#ffb20b" />
             <Row gap={4}>
-                <Button onClick={charge} width={60} height={18} tooltip="Charges the signal">
+                <Button onClick={charge} style={{ base: s.button }} tooltip="Charges the signal">
                     Charge
                 </Button>
-                <Button close width={60} height={18}>
+                <Button close style={{ base: s.button }}>
                     Leave
                 </Button>
             </Row>

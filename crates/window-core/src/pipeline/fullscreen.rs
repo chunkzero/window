@@ -34,18 +34,17 @@ const OPAQUE: u8 = 0xff;
 /// full-screen window is open, which also hides the hand.
 const BLANK_ITEM: &str = "fullscreen/blank";
 
-/// What the full-screen windows compiled so far put in the include: the color table and every control rect.
+/// What the full-screen windows compiled so far put in the include: the color table.
 pub(super) struct Contract {
     /// Colors with their alpha; only backdrops are translucent.
     colors: Vec<(Rgb, u8)>,
-    controls: Vec<Rect>,
     /// Whether a horse-mode window was compiled.
     horse: bool,
 }
 
 impl Default for Contract {
     fn default() -> Self {
-        Self { colors: vec![(WHITE, OPAQUE)], controls: Vec::new(), horse: false }
+        Self { colors: vec![(WHITE, OPAQUE)], horse: false }
     }
 }
 
@@ -176,19 +175,16 @@ pub(super) fn compile_fullscreen(
     for (index, region) in f.regions.iter().enumerate() {
         let rect = region.rect;
         let entry = ControlEntry {
-            index: contract.controls.len() as u32,
             x: rect.x,
             y: rect.y,
             width: rect.width,
             height: rect.height,
             action: region.action.clone(),
             default_action: region.default_action.clone(),
-            hover: outlined(region),
             outline: outline_texts.remove(&index).filter(|text| !text.is_empty()),
             tooltip: tooltips.remove(&index),
             source: Some(region.source.clone()),
         };
-        contract.controls.push(rect);
         controls.insert(region.name.clone(), entry);
     }
     let backdrop_marker = f
@@ -197,11 +193,7 @@ pub(super) fn compile_fullscreen(
         .transpose()?;
 
     Ok(FullscreenEntry {
-        surface: FullscreenSurfaceEntry {
-            kind: "fullscreen".into(),
-            mode: f.mode,
-            size: [fullscreen::CANVAS.width, fullscreen::CANVAS.height],
-        },
+        surface: FullscreenSurfaceEntry { kind: "fullscreen".into(), mode: f.mode },
         static_text,
         static_marker,
         slots,
@@ -225,7 +217,7 @@ pub(super) fn emit_contract(ctx: &mut CompileContext<'_>, mut contract: Contract
     let backdrop = builtin_glyph(ctx, FULLSCREEN_BACKDROP_KEY, "backdrop", &fullscreen::backdrop_texture())?;
     let cursor_marker = contract.marker(MarkerKind::Cursor, CURSOR_LAYER, WHITE)?;
     let overlay_marker = contract.marker(MarkerKind::Content, OVERLAY_LAYER, WHITE)?;
-    let include = fullscreen::include(&contract.colors, &contract.controls, cursor_size);
+    let include = fullscreen::include(&contract.colors, cursor_size);
     ctx.push(Part::Fullscreen, OutputFile::text(fullscreen::INCLUDE_PATH, include));
     let blank = to_json(&serde_json::json!({ "model": { "type": "minecraft:empty" } }))?;
     ctx.push(Part::Fullscreen, OutputFile::text(format!("assets/{}/items/{BLANK_ITEM}.json", ctx.namespace), blank));
@@ -240,18 +232,11 @@ pub(super) fn emit_contract(ctx: &mut CompileContext<'_>, mut contract: Contract
         hit_margin: fullscreen::HIT_MARGIN,
         display_scale: fullscreen::DISPLAY_SCALE,
         marker_alpha: u32::from(fullscreen::MARKER_ALPHA),
-        cursor: CursorEntry {
-            text: cursor,
-            marker: cursor_marker,
-            width: cursor_size.width,
-            height: cursor_size.height,
-        },
+        cursor: CursorEntry { text: cursor, marker: cursor_marker },
         backdrop,
         overlay_marker,
         hud_hidden_world_age: fullscreen::HUD_HIDDEN_WORLD_AGE,
         prompt_world_age: fullscreen::PROMPT_WORLD_AGE,
-        hud_strip_height: fullscreen::HUD_STRIP_HEIGHT,
-        hud_strip_half_width: fullscreen::HUD_STRIP_HALF_WIDTH,
         hud_max_health: fullscreen::HUD_MAX_HEALTH,
         horse,
     })

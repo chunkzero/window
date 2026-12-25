@@ -100,6 +100,9 @@ pub(super) fn is_valid_identifier(name: &str) -> bool {
     !HARD_KEYWORDS.contains(&name)
 }
 
+/// The opt-in marker on generated full-screen declarations.
+pub(super) const EXPERIMENTAL_FULLSCREEN: &str = "com.chunkzero.window.ExperimentalFullscreenApi";
+
 /// Members `HudView` declares beyond the shared set.
 pub(super) const HUD_RESERVED_MEMBERS: &[&str] = &["render", "channel"];
 

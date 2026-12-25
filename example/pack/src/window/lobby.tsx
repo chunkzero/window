@@ -1,4 +1,4 @@
-import { Case, Fullscreen, Image, Region, Switch, Text, create } from "plugin:window/ui";
+import { Box, Case, Fullscreen, Image, Region, Switch, Text, create } from "plugin:window/ui";
 import { Button, Column, Repeater, Row, art } from "plugin:window/theme/industrial";
 
 import { icons } from "./art.ts";
@@ -47,15 +47,17 @@ export default (
                     {">"}
                 </Button>
             </Row>
-            <Switch bind={ready} height={9}>
-                <Case value="true" direction="row" gap={2} align="center">
-                    <Image art={icons.check} />
-                    <Text color="#3ddc84">Ready</Text>
-                </Case>
-                <Case value="false">
-                    <Text color="#f2c9a0">Right click when ready</Text>
-                </Case>
-            </Switch>
+            <Box height={9}>
+                <Switch bind={ready}>
+                    <Case value="true" direction="row" gap={2} align="center">
+                        <Image art={icons.check} />
+                        <Text color="#3ddc84">Ready</Text>
+                    </Case>
+                    <Case value="false">
+                        <Text color="#f2c9a0">Right click when ready</Text>
+                    </Case>
+                </Switch>
+            </Box>
             <Row gap={4}>
                 <Button
                     onClick={play}

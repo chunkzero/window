@@ -53,7 +53,7 @@ const menu = (
 
 const lookout = raw.fullscreen({
     name: "lookout",
-    mode: "horse",
+    mode: "locked",
     children: [raw.text("Lookout", { x: 8, y: 8, color: "#ffffff" })],
 });
 

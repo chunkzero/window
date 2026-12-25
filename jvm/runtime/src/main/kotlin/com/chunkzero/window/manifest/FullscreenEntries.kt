@@ -43,8 +43,6 @@ public data class FullscreenSurfaceEntry(
     val kind: String,
     /** How the cursor follows the mouse. */
     val mode: FullscreenMode,
-    /** Canvas size `[width, height]` in canvas pixels. */
-    val size: List<Int>,
 )
 
 /** How a full-screen window's cursor follows the player's mouse. */
@@ -55,15 +53,13 @@ public enum class FullscreenMode {
     UNLOCKED,
 
     /** The view is locked, and the entity shader reads the cursor from a client-steered horse's armour. */
-    @SerialName("horse")
+    @SerialName("locked")
     HORSE,
 }
 
 /** A clickable or hoverable rect of a full-screen window, in canvas pixels. */
 @Serializable
 public data class ControlEntry(
-    /** The control's index in the shader include's `WINDOW_FS_CONTROLS`, unique across the pack. */
-    val index: Int,
     val x: Int,
     val y: Int,
     val width: Int,
@@ -72,11 +68,9 @@ public data class ControlEntry(
     val action: String? = null,
     /** The runtime action, such as `window:close`, run when no handler is bound to [action]. */
     @SerialName("default_action") val defaultAction: String? = null,
-    /** Whether the control is outlined while the cursor is over it. */
-    val hover: Boolean,
     /**
      * The hover outline, net-zero from the line origin, sent in [FullscreenCanvasEntry.overlayMarker] while the cursor
-     * is over the control; present when [hover] is set.
+     * is over the control; `null` for a control that is not outlined.
      */
     val outline: String? = null,
     /** The tooltip sent while the cursor is over the control. */
@@ -141,10 +135,6 @@ public data class FullscreenCanvasEntry(
      * hides the HUD as [hudHiddenWorldAge] does and also what the anvil draws.
      */
     @SerialName("prompt_world_age") val promptWorldAge: Long,
-    /** The HUD strip's height in GUI pixels, from the bottom of the screen. */
-    @SerialName("hud_strip_height") val hudStripHeight: Int,
-    /** Half the HUD strip's width in GUI pixels, either side of the screen's center. */
-    @SerialName("hud_strip_half_width") val hudStripHalfWidth: Int,
     /** The most max health the client is told while the HUD is hidden, so its hearts fit the strip. */
     @SerialName("hud_max_health") val hudMaxHealth: Int,
     /** The horse of horse-mode windows, present when the pack has one. */
@@ -170,8 +160,4 @@ public data class CursorEntry(
     val text: String,
     /** The marker color [text] is sent in. */
     val marker: String,
-    /** Width in canvas pixels. */
-    val width: Int,
-    /** Height in canvas pixels. */
-    val height: Int,
 )

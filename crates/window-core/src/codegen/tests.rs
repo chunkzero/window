@@ -443,6 +443,21 @@ fn fonts_with_identical_metrics_share_one_table() {
 }
 
 #[test]
+fn each_entry_is_built_by_its_own_function() {
+    let windows = BTreeMap::from([("shop".into(), shop_window()), ("to_string".into(), shop_window())]);
+    let huds = BTreeMap::from([("status".into(), status_hud())]);
+    let files = generate_kotlin(&manifest(windows, huds), "golden", KotlinTarget::Agnostic).unwrap();
+    let entries = file_contents(&files, "WindowEntries.kt");
+    let all = "    val all: Map<String, WindowEntry> =\n        mapOf(\n            \"shop\" to shopEntry(),\n            \
+               \"to_string\" to toStringEntry(),\n        )\n\n    private fun shopEntry(): WindowEntry =\n        \
+               WindowEntry(\n";
+    assert!(entries.contains(all), "{entries}");
+    assert!(entries.contains("    private fun toStringEntry(): WindowEntry =\n"), "{entries}");
+    let huds = file_contents(&files, "WindowHudEntries.kt");
+    assert!(huds.contains("    private fun statusEntry(): HudEntry =\n        HudEntry(\n"), "{huds}");
+}
+
+#[test]
 fn runtime_actions_keep_their_entry_action() {
     let manifest = manifest(BTreeMap::from([("shop".into(), shop_window())]), BTreeMap::new());
     let files = generate_kotlin(&manifest, "com.chunkzero.window.generated", KotlinTarget::Minestom).unwrap();
@@ -459,7 +474,7 @@ fn fullscreen_views_take_a_fullscreen_host_and_receive_fullscreen_clicks() {
         .map(|i| HandleUse { role: HandleRole::Click, entry: format!("buy[{i}]"), at: vec![i], value: None })
         .collect();
     let menu = FullscreenEntry {
-        surface: FullscreenSurfaceEntry { kind: "fullscreen".into(), mode: FullscreenMode::Unlocked, size: [480, 270] },
+        surface: FullscreenSurfaceEntry { kind: "fullscreen".into(), mode: FullscreenMode::Unlocked },
         static_text: String::new(),
         static_marker: "#a00400".into(),
         slots: BTreeMap::new(),
@@ -482,7 +497,7 @@ fn fullscreen_views_take_a_fullscreen_host_and_receive_fullscreen_clicks() {
     let content = file_contents(&files, "MenuFullscreen.kt");
     assert!(
         content.contains(
-            "public abstract class MenuFullscreen(host: FullscreenHost) : \
+            "@ExperimentalFullscreenApi\npublic abstract class MenuFullscreen(host: FullscreenHost) : \
              FullscreenView(WindowFullscreenDefinitions.menu, host) {"
         ),
         "{content}"
@@ -498,4 +513,8 @@ fn fullscreen_views_take_a_fullscreen_host_and_receive_fullscreen_clicks() {
     assert!(content.contains("protected open fun onRightClick(click: FullscreenClick) {}"), "{content}");
     assert!(content.contains("scroll(::onScroll)\n"), "{content}");
     assert!(content.contains("rightClick(::onRightClick)\n"), "{content}");
+    let definitions = super::definitions::generate_fullscreen_definitions(&manifest, "golden").unwrap();
+    let definitions = std::str::from_utf8(definitions.contents.as_bytes()).unwrap();
+    assert!(definitions.contains("import com.chunkzero.window.ExperimentalFullscreenApi\n"), "{definitions}");
+    assert!(definitions.contains("@ExperimentalFullscreenApi\npublic object WindowFullscreenDefinitions {"));
 }

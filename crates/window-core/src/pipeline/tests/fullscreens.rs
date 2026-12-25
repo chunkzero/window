@@ -49,7 +49,7 @@ fn panel() -> serde_json::Value {
 fn compiles_layers_controls_and_the_contract() {
     let tone = json!({ "kind": "tint", "id": "tone", "values": ["ok", "low"], "colors": ["#3ddc84", "#ff4d4d"] });
     let out = compile(json!({
-        "name": "menu", "mode": "horse", "backdrop": "#10101080",
+        "name": "menu", "mode": "locked", "backdrop": "#10101080",
         "children": [
             { "type": "sprite", "art": panel(), "x": 220, "y": 125 },
             { "type": "slot", "handle": { "kind": "text", "id": "title" }, "width": 60, "x": 10, "y": 200,
@@ -63,7 +63,6 @@ fn compiles_layers_controls_and_the_contract() {
     let manifest = &out.manifest;
     let menu = &manifest.fullscreens["menu"];
     assert_eq!(menu.surface.mode, FullscreenMode::Horse);
-    assert_eq!(menu.surface.size, [480, 270]);
     assert!(!menu.static_text.is_empty());
 
     let canvas = manifest.fullscreen_canvas.as_ref().expect("the canvas entry is present");
@@ -83,14 +82,12 @@ fn compiles_layers_controls_and_the_contract() {
     assert_eq!(color(&canvas.overlay_marker, 0), (fullscreen::OVERLAY_LAYER.into(), "255, 255, 255, 255"));
 
     let play = &menu.controls["play"];
-    assert_eq!((play.index, play.x, play.y, play.width, play.height), (0, 0, 0, 40, 20));
-    assert!(play.hover && play.action.as_deref() == Some("play"));
-    let include = include(&out);
-    assert!(include.contains("WINDOW_FS_CONTROL_COUNT = 1;"), "{include}");
-    assert!(include.contains("vec4[](vec4(0.0, 0.0, 40.0, 20.0))"), "{include}");
+    assert_eq!((play.x, play.y, play.width, play.height), (0, 0, 40, 20));
+    assert!(play.outline.is_some() && play.action.as_deref() == Some("play"));
 
-    let parsed = Manifest::from_json(&manifest.to_json_bytes().unwrap()).unwrap();
-    assert_eq!(&parsed, manifest);
+    let json = manifest.to_json_bytes().unwrap();
+    assert!(String::from_utf8_lossy(&json).contains("\"locked\""));
+    assert_eq!(&Manifest::from_json(&json).unwrap(), manifest);
 }
 
 #[test]
@@ -338,7 +335,7 @@ fn horse_mode_emits_the_cursor_armour_and_entity_shader() {
     assert!(!shaders(&unlocked).contains(&"entity.vsh".to_string()));
     assert!(unlocked.files.iter().all(|file| !file.path.contains("equipment")));
 
-    let out = compile(json!({ "name": "lookout", "mode": "horse", "children": [] })).unwrap();
+    let out = compile(json!({ "name": "lookout", "mode": "locked", "children": [] })).unwrap();
     assert_eq!(
         shaders(&out),
         [
@@ -371,6 +368,6 @@ fn horse_mode_emits_the_cursor_armour_and_entity_shader() {
 
     let parsed = Manifest::from_json(&out.manifest.to_json_bytes().unwrap()).unwrap();
     assert_eq!(&parsed, &out.manifest);
-    let error = compile_at(json!({ "name": "lookout", "mode": "horse", "children": [] }), json!(84));
+    let error = compile_at(json!({ "name": "lookout", "mode": "locked", "children": [] }), json!(84));
     assert!(error.unwrap_err().to_string().contains("full-screen windows are drawn by a core text shader"));
 }
