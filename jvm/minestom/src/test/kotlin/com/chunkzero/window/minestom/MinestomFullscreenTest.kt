@@ -1053,7 +1053,7 @@ class MinestomFullscreenTest :
                 val elsewhere = Pos(100.0, 80.0, 100.0)
                 val other =
                     MinecraftServer.getInstanceManager().createInstanceContainer(
-                        RegistryKey.unsafeOf<DimensionType>("minecraft:$dimension"),
+                        RegistryKey.of<DimensionType>("minecraft:$dimension"),
                     )
                 fixture.clear()
                 player.setInstance(other, elsewhere).join()
@@ -1331,9 +1331,7 @@ private class PacketLog : PlayerConnection() {
                     if (packet.slot() in hotbar.indices) hotbar[packet.slot()] = packet.itemStack().material()
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
     }

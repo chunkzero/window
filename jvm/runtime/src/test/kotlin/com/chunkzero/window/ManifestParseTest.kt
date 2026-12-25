@@ -51,7 +51,7 @@ class ManifestParseTest :
             buy.action shouldBe "buy"
             buy.defaultAction.shouldBeNull()
             buy.hitbox!!.itemModel shouldBe "example:gui/buy"
-            buy.hitbox!!.tooltip!!.lines shouldBe listOf("Spend coins")
+            buy.hitbox.tooltip!!.lines shouldBe listOf("Spend coins")
             buy.source shouldBe "region `buy`"
             shop.regions.getValue("exit").defaultAction shouldBe "window:close"
 

@@ -453,9 +453,7 @@ internal class MinestomFullscreen private constructor(
                 if (packet.shift()) end()
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 
@@ -571,9 +569,7 @@ internal class MinestomFullscreen private constructor(
                     }
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
     }

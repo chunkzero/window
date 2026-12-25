@@ -78,7 +78,7 @@ class HoverOutlinesTest :
 
             glyph.content() shouldBe hover.text
             glyph.shadowColor() shouldBe ShadowColor.shadowColor(48, 62, 0, 1)
-            item.tooltip!!.lines shouldBe emptyList()
+            item.tooltip.lines shouldBe emptyList()
             item.tooltipStyle!!.asString() shouldBe "window:hover"
             items.containsKey(SlotRef(SlotArea.CONTAINER, 2)) shouldBe false
         }
