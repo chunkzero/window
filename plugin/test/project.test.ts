@@ -5,7 +5,14 @@ import { flag, selection, text } from "../src/bind/index.ts";
 import { defineWindows, preview, texture } from "../src/ui/index.ts";
 import * as raw from "../src/raw/index.ts";
 import type { WindowDocument } from "../src/ui/document.ts";
-import { buildProject, checkOptions, collectInputs, generate, resourceTexturePath } from "../src/project.ts";
+import {
+    buildProject,
+    checkOptions,
+    clientDirectory,
+    collectInputs,
+    generate,
+    resourceTexturePath,
+} from "../src/project.ts";
 import type { CompileOutput, KotlinOptions, SourceFile, WindowContext, WindowOptions } from "../src/project.ts";
 
 const encoder = new TextEncoder();
@@ -353,6 +360,12 @@ test("previews get the client's font files, or none and a warning when they cann
     });
     assert.deepEqual(received, [[], [font], []]);
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /`previews.assets` cannot be read: no such file/);
+});
+
+test("the plugin reads a client directory itself, but the directory around a jar", () => {
+    assert.equal(clientDirectory("./minecraft/client.jar"), "minecraft");
+    assert.equal(clientDirectory("../shared/26.2/"), "../shared/26.2");
+    assert.throws(() => clientDirectory("./client.jar"), /must name a jar inside a directory of the project/);
 });
 
 test("previews of a target no document lists are rendered against an empty project", (t) => {

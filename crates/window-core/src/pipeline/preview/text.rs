@@ -248,9 +248,18 @@ impl<'a> TextPainter<'a> {
                         self.stamp(canvas, font, glyph, Point::new(x + copy, at.y + offset), rgba);
                     }
                 }
-                x += glyph.width.advance;
+                x += self.drawn_advance(font, glyph);
             }
         }
+    }
+
+    /// How far `glyph` moves the cursor. The client knows the widths of its own glyphs, while the runtime, whose
+    /// measuring [`Glyph::width`] follows, takes a fallback for the many it has no width for.
+    fn drawn_advance(&self, font: Option<&TextFont>, glyph: &Glyph) -> i32 {
+        let own = font.is_some_and(|font| cell(font, glyph.c).is_some());
+        let client = self.client.as_ref().filter(|_| !own).and_then(|client| client.advance(glyph.c));
+        let bold = i32::from(glyph.style.bold) * vanilla::BOLD_ADVANCE as i32;
+        client.map_or(glyph.width.advance, |advance| advance + bold)
     }
 
     fn stamp(&self, canvas: &mut Canvas, font: Option<&TextFont>, glyph: &Glyph, at: Point, color: [u8; 4]) {

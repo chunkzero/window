@@ -215,9 +215,9 @@ that bleeds outside it, on a transparent background. What it shows:
   slot's color and bold, and any other code is consumed without effect. A trailing `§` is dropped.
 - **Approximately**: text in Minecraft's default font, including an anvil input's typed text. Window cannot bundle
   Mojang's glyph bitmaps, so each character is drawn as its `small_caps` glyph, centered in and clipped to the real
-  glyph's width, or as a box when `small_caps` has no glyph for it. Advances are the real ones, so the text occupies
-  exactly the box it does in game, but the lettering differs. With [`previews.assets`](#the-real-minecraft-font) the
-  glyphs are the real ones too.
+  glyph's width, or as a box when `small_caps` has no glyph for it. Advances are the real ones for the characters Window
+  knows the width of, so that text occupies exactly the box it does in game, but the lettering differs. With
+  [`previews.assets`](#the-real-minecraft-font) the glyphs are the real ones, at their real spacing.
 - **As a placeholder**: inventory items. The compiler has no item models, so each item slot, filled collection cell, and
   anvil input slot is a thin magenta outline.
 - **Not at all**: vanilla's own textures (an anvil's background, the inventory behind a window), italic, underline,
@@ -244,6 +244,7 @@ version control.
   permission is not replayed from rpp's build cache, so Window recompiles on every build.
 - When the jar is missing or unreadable, the build warns and draws the stand-in glyphs. Its directory must exist, or rpp
   cannot start the plugin; commit an otherwise empty one, or set `assets` only on machines that have the jar.
+- A copy that can be read but lacks one of its font files, or holds a broken one, fails the build naming the file.
 - Characters outside the client's bitmap fonts, which the game draws with its Unicode font, keep the stand-in glyphs.
 
 ## Text fonts

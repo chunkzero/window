@@ -1,7 +1,7 @@
 import { definePluginConfig } from "rpp:config";
 import type { Access, PluginEntry } from "rpp:config";
 
-import { checkOptions, kotlinTarget } from "./project.ts";
+import { checkOptions, clientDirectory, kotlinTarget } from "./project.ts";
 import type { KotlinTarget, WindowOptions } from "./project.ts";
 
 export type { KotlinTarget } from "./project.ts";
@@ -14,21 +14,6 @@ export type WindowConfig = Omit<WindowOptions, "kotlin"> & {
      */
     kotlin?: { package: string; output: string; target: KotlinTarget };
 };
-
-/** The directory rpp must let the plugin read to open the client jar or directory `assets`. */
-function clientDirectory(assets: string): string {
-    if (!/\.(jar|zip)$/i.test(assets)) {
-        return assets.replace(/\/+$/, "");
-    }
-    const end = assets.lastIndexOf("/");
-    if (end <= 0) {
-        throw new Error(
-            `Window option \`previews.assets\` must name a jar inside a directory of the project, such as ` +
-                `"minecraft/client.jar"; got ${JSON.stringify(assets)}`,
-        );
-    }
-    return assets.slice(0, end);
-}
 
 const configure: (options: WindowOptions, access?: Access) => PluginEntry = definePluginConfig<WindowOptions>("window");
 

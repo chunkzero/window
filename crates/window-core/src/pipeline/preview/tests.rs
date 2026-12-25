@@ -414,16 +414,18 @@ fn a_bar_draws_the_previewed_fraction_of_its_fill_and_defaults_to_full() {
 
 #[test]
 fn default_font_text_draws_the_clients_glyphs_and_falls_back_without_one() {
-    // `H` and `i` are 8x12 cells, solid in their left 5 and 1 columns, whose top is 3 pixels above the line.
-    let row = (0..16).flat_map(|x| if x < 5 || x == 8 { [255; 4] } else { [0; 4] }).collect::<Vec<u8>>();
-    let sheet = Texture { width: 16, height: 12, rgba: row.repeat(12) };
+    // `Ж` and `i` are 8x12 cells around a blank one for the space, solid in their left 7 and 1 columns, whose top is 3
+    // pixels above the line. The runtime has no width for `Ж` and measures it as 6 pixels, but the client moves on by
+    // 8, then by the 4 the space provider gives the space.
+    let row = (0..24).flat_map(|x| if x < 7 || x == 16 { [255; 4] } else { [0; 4] }).collect::<Vec<u8>>();
+    let sheet = Texture { width: 24, height: 12, rgba: row.repeat(12) };
     let reference = json!({ "providers": [
         { "type": "space", "advances": { " ": 4 } },
-        { "type": "bitmap", "file": "minecraft:font/missing.png", "ascent": 7, "chars": ["H"], "filter": { "uniform": true } },
+        { "type": "bitmap", "file": "minecraft:font/missing.png", "ascent": 7, "chars": ["i"], "filter": { "uniform": true } },
         { "type": "reference", "id": "minecraft:include/default", "filter": { "uniform": false } }
     ] });
     let bitmap = json!({ "providers": [
-        { "type": "bitmap", "file": "minecraft:font/sheet.png", "height": 12, "ascent": 10, "chars": ["Hi"] }
+        { "type": "bitmap", "file": "minecraft:font/sheet.png", "height": 12, "ascent": 10, "chars": ["Ж i"] }
     ] });
     let client = BTreeMap::from([
         ("assets/minecraft/font/default.json".to_string(), reference.to_string().into_bytes()),
@@ -440,12 +442,12 @@ fn default_font_text_draws_the_clients_glyphs_and_falls_back_without_one() {
         render_with(project, request, Vec::new(), client.clone())
     };
 
-    let drawn = shot("Hi", &client).unwrap();
+    let drawn = shot("Ж i", &client).unwrap();
     let red: Vec<(u32, u32)> = (0..drawn.height)
         .flat_map(|y| (0..drawn.width).map(move |x| (x, y)))
         .filter(|(x, y)| drawn.get(*x, *y) == RED)
         .collect();
-    let expected: Vec<(u32, u32)> = (27..39).flat_map(|y| (20..25).chain([26]).map(move |x| (x, y))).collect();
+    let expected: Vec<(u32, u32)> = (27..39).flat_map(|y| (20..27).chain([32]).map(move |x| (x, y))).collect();
     assert_eq!(red, expected);
 
     let none = BTreeMap::new();
@@ -453,6 +455,6 @@ fn default_font_text_draws_the_clients_glyphs_and_falls_back_without_one() {
 
     let mut incomplete = client.clone();
     incomplete.remove("assets/minecraft/textures/font/sheet.png");
-    let error = shot("Hi", &incomplete).unwrap_err().to_string();
+    let error = shot("Жi", &incomplete).unwrap_err().to_string();
     assert!(error.contains("have no `assets/minecraft/textures/font/sheet.png`"), "{error}");
 }

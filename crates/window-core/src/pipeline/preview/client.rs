@@ -15,6 +15,8 @@ const DEFAULT_FONT: &str = "minecraft:default";
 const BASELINE: i32 = 7;
 /// The height of a bitmap provider that states none.
 const DEFAULT_HEIGHT: u32 = 8;
+/// The tallest glyph a provider may render, far above the game's 12 pixels.
+const MAX_HEIGHT: u32 = 256;
 
 /// The bitmap glyphs of Minecraft's default font.
 pub(super) struct ClientFont {
@@ -29,6 +31,8 @@ struct ClientGlyph {
     /// The height the cell renders at.
     height: u32,
     ascent: i32,
+    /// How far the client moves the cursor past the glyph.
+    advance: i32,
 }
 
 #[derive(Deserialize)]
@@ -49,6 +53,9 @@ struct Provider {
 enum ProviderKind {
     Reference {
         id: String,
+    },
+    Space {
+        advances: BTreeMap<char, f32>,
     },
     Bitmap {
         file: String,
@@ -87,9 +94,23 @@ impl ClientFont {
             }
             match kind {
                 ProviderKind::Reference { id } => self.add_font(files, &id, seen)?,
+                ProviderKind::Space { advances } => {
+                    for (c, advance) in advances {
+                        let source = Rect::new(0, 0, 0, 0);
+                        let glyph = ClientGlyph { sheet: 0, source, height: 0, ascent: 0, advance: advance as i32 };
+                        self.glyphs.entry(c).or_insert(glyph);
+                    }
+                }
                 ProviderKind::Bitmap { file, height, ascent, chars } => {
-                    let sheet = Texture::decode_png(client_file(files, &asset_path(&file, "textures", ""))?)?;
-                    self.add_bitmap(sheet, height.unwrap_or(DEFAULT_HEIGHT), ascent, &chars);
+                    let texture = asset_path(&file, "textures", "");
+                    let sheet = Texture::decode_png(client_file(files, &texture)?)
+                        .map_err(|error| Error::Texture { path: texture, message: error.to_string() })?;
+                    let height = height.unwrap_or(DEFAULT_HEIGHT);
+                    if height > MAX_HEIGHT {
+                        let message = format!("a bitmap font {height} pixels tall exceeds the limit of {MAX_HEIGHT}");
+                        return Err(Error::Parse { path, message });
+                    }
+                    self.add_bitmap(sheet, height, ascent, &chars);
                 }
                 ProviderKind::Other => {}
             }
@@ -103,15 +124,25 @@ impl ClientFont {
             return;
         }
         let (cell_width, cell_height) = (sheet.width / columns, sheet.height / chars.len() as u32);
+        // The first provider with a character draws it, from the last of its cells for it.
+        let mut glyphs = BTreeMap::new();
         for (row, line) in (0..).zip(chars) {
             for (column, c) in (0..columns).zip(line.chars()).filter(|(_, c)| *c != '\0') {
                 let source =
                     Rect::new((column * cell_width) as i32, (row * cell_height) as i32, cell_width, cell_height);
-                let sheet = self.sheets.len();
-                self.glyphs.entry(c).or_insert(ClientGlyph { sheet, source, height, ascent });
+                let advance = advance(&sheet, &source, height);
+                glyphs.insert(c, ClientGlyph { sheet: self.sheets.len(), source, height, ascent, advance });
             }
         }
+        for (c, glyph) in glyphs {
+            self.glyphs.entry(c).or_insert(glyph);
+        }
         self.sheets.push(sheet);
+    }
+
+    /// How far the client moves the cursor past `c`, if the font has a bitmap for it.
+    pub(super) fn advance(&self, c: char) -> Option<i32> {
+        self.glyphs.get(&c).map(|glyph| glyph.advance)
     }
 
     /// Draws `c` in `color` on the line whose top-left is `at`. Returns whether the font has a bitmap for it.
@@ -132,6 +163,13 @@ impl ClientFont {
         }
         true
     }
+}
+
+/// The rendered width of the ink in the `source` cell of `sheet`, plus the pixel between glyphs.
+fn advance(sheet: &Texture, source: &Rect, height: u32) -> i32 {
+    let inked = |x: &u32| (0..source.height).any(|y| sheet.get(source.x as u32 + x, source.y as u32 + y)[3] != 0);
+    let ink = (0..source.width).rev().find(inked).map_or(0, |x| x + 1);
+    (0.5 + ink as f32 * height as f32 / source.height.max(1) as f32) as i32 + 1
 }
 
 /// The jar path of the resource `id`, whose namespace defaults to `minecraft`.

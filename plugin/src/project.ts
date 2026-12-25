@@ -152,6 +152,22 @@ export function checkOptions(config: unknown, kotlin: "authored" | "plugin" = "a
     }
 }
 
+/** The directory rpp must let the plugin read to open the client jar or directory `assets`. */
+export function clientDirectory(assets: string): string {
+    const path = assets.replace(/^(\.\/+)+/, "").replace(/\/+$/, "");
+    if (!/\.(jar|zip)$/i.test(path)) {
+        return path;
+    }
+    const end = path.lastIndexOf("/");
+    if (end <= 0) {
+        throw new Error(
+            `Window option \`previews.assets\` must name a jar inside a directory of the project, such as ` +
+                `"minecraft/client.jar"; got ${JSON.stringify(assets)}`,
+        );
+    }
+    return path.slice(0, end);
+}
+
 /** Server API the generated Kotlin views and HUDs bind to. */
 export type KotlinTarget = "agnostic" | "minestom" | "multistom";
 
