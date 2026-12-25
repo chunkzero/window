@@ -69,16 +69,19 @@ pub fn compile_project(
 }
 
 /// Render the previews `previews_json` lists from a TypeScript-authored Window project, as `<name>.png` files.
+/// `client_files` are the Minecraft client's font files, if the project supplies them.
 pub fn render_previews(
     project_json: String,
     files: Vec<SourceFileInput>,
+    client_files: Vec<SourceFileInput>,
     previews_json: String,
 ) -> Result<Vec<CoreOutputFile>, String> {
     let input = CompileInput::new(files.into_iter().map(|file| (file.path, file.contents)).collect());
+    let client = client_files.into_iter().map(|file| (file.path, file.contents)).collect();
     let render = || {
         let project = window_core::authoring::project_from_json(project_json.as_bytes())?;
         let requests = window_core::pipeline::preview::requests_from_json(previews_json.as_bytes())?;
-        window_core::pipeline::preview::render(&project, &input, &requests)
+        window_core::pipeline::preview::render(&project, &input, &client, &requests)
     };
     render().map_err(|error| error.to_string())
 }
@@ -111,9 +114,10 @@ impl Guest for Component {
     fn render_previews(
         project_json: String,
         files: Vec<SourceFile>,
+        client_files: Vec<SourceFile>,
         previews_json: String,
     ) -> Result<Vec<OutputFile>, String> {
-        render_previews(project_json, source_files(files), previews_json)
+        render_previews(project_json, source_files(files), source_files(client_files), previews_json)
             .map(|files| files.into_iter().map(to_wit_output_file).collect())
     }
 }

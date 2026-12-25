@@ -82,7 +82,7 @@ jobs:
       - id: wasm
         uses: actions/cache@v6
         with:
-          path: plugin/window.wasm
+          path: plugin/*.wasm
           key:
             window-wasm-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'justfile',
             '.github/workflows/ci.yml') }}
@@ -93,11 +93,11 @@ jobs:
         if: steps.wasm.outputs.cache-hit != 'true'
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Build the compiler component
+      - name: Build the WASM components
         if: steps.wasm.outputs.cache-hit != 'true'
         run: just plugin
       - run: pnpm install --frozen-lockfile
-      # `--no-deps` keeps these from rebuilding the component.
+      # `--no-deps` keeps these from rebuilding the components.
       - run: just --no-deps codegen
       - run: pnpm check:ts
       - run: just test-ts

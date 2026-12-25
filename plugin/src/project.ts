@@ -58,6 +58,11 @@ export interface SizeOptions {
 export interface PreviewsOptions {
     /** Directory the `defineWindows({ previews })` PNGs are written to, relative to the project root. */
     output: string;
+    /**
+     * A Minecraft client jar, or a directory extracted from one, whose own glyphs previews draw default-font text
+     * with. Relative to the project root. Without it, or when it cannot be read, that text draws in stand-in glyphs.
+     */
+    assets?: string;
 }
 
 export interface WindowOptions {
@@ -92,7 +97,7 @@ const OPTION_TREE: OptionTree = {
     },
     experimental: { anvilUpdates: "boolean" },
     size: { report: "boolean", budget: "positive integer" },
-    previews: { output: "string" },
+    previews: { output: "string", assets: "string" },
 };
 
 /** The `kotlin` keys of `window()`'s config. */
@@ -199,7 +204,17 @@ export type Compile = (
 ) => CompileOutput;
 
 /** Renders the JSON list of previews from the project `Compile` takes, as `<name>.png` files. */
-export type RenderPreviews = (projectJson: string, files: SourceFile[], previewsJson: string) => OutputFile[];
+export type RenderPreviews = (
+    projectJson: string,
+    files: SourceFile[],
+    clientFiles: SourceFile[],
+    previewsJson: string,
+) => OutputFile[];
+
+/** Reads the files under each of `directories` in the client jar or directory `source`. */
+export type ReadClientAssets = (source: string, directories: string[]) => SourceFile[];
+
+const CLIENT_FONT_DIRECTORIES = ["assets/minecraft/font/", "assets/minecraft/textures/font/"];
 
 export interface ProjectJson {
     fonts?: Record<string, TextFont>;
@@ -514,7 +529,12 @@ function replacesVanillaTextures(vanilla: VanillaOptions | undefined): boolean {
  * Compile the project's definitions and write the pack files, warnings, Kotlin bindings, and previews. Previews are
  * rendered only with `previews.output` set; declared without it, they warn and write nothing.
  */
-export function generate(ctx: WindowContext, compile: Compile, renderPreviews?: RenderPreviews): void {
+export function generate(
+    ctx: WindowContext,
+    compile: Compile,
+    renderPreviews?: RenderPreviews,
+    readClientAssets?: ReadClientAssets,
+): void {
     const { documents, previews, files, warnings } = collectInputs(ctx);
     for (const warning of warnings) {
         console.warn(warning);
@@ -524,7 +544,7 @@ export function generate(ctx: WindowContext, compile: Compile, renderPreviews?: 
     if (documents.length === 0 && !replacesVanillaTextures(options.vanilla)) {
         if (previews.length > 0) {
             const project = buildProject(documents, options, packFormat(ctx.pack.format));
-            emitPreviews(ctx, renderPreviews, JSON.stringify(project), files, previews);
+            emitPreviews(ctx, renderPreviews, readClientAssets, JSON.stringify(project), files, previews);
         }
         return;
     }
@@ -549,13 +569,14 @@ export function generate(ctx: WindowContext, compile: Compile, renderPreviews?: 
     if (output.sizeReport !== undefined) {
         console.log(output.sizeReport);
     }
-    emitPreviews(ctx, renderPreviews, projectJson, files, previews);
+    emitPreviews(ctx, renderPreviews, readClientAssets, projectJson, files, previews);
 }
 
 /** Render the declared previews, or warn that none is rendered when `previews.output` is unset. */
 function emitPreviews(
     ctx: WindowContext,
     renderPreviews: RenderPreviews | undefined,
+    readClientAssets: ReadClientAssets | undefined,
     projectJson: string,
     files: SourceFile[],
     previews: readonly unknown[],
@@ -572,7 +593,22 @@ function emitPreviews(
     if (renderPreviews === undefined) {
         throw new Error("Window: the compiler component cannot render previews; rebuild plugin/window.wasm");
     }
-    for (const file of renderPreviews(projectJson, files, JSON.stringify(previews))) {
+    const clientFiles = clientFontFiles(ctx.options.previews.assets, readClientAssets);
+    for (const file of renderPreviews(projectJson, files, clientFiles, JSON.stringify(previews))) {
         ctx.emitOutput("previews", file.path, file.contents.val);
+    }
+}
+
+/** The font files of the client at `assets`, or none, with a warning, when it cannot be read. */
+function clientFontFiles(assets: string | undefined, read: ReadClientAssets | undefined): SourceFile[] {
+    if (assets === undefined || read === undefined) {
+        return [];
+    }
+    try {
+        return read(assets, CLIENT_FONT_DIRECTORIES);
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        console.warn(`Window: previews draw stand-in text because \`previews.assets\` cannot be read: ${reason}`);
+        return [];
     }
 }

@@ -45,9 +45,11 @@ world window-compiler {
     ) -> result<compile-output, string>;
 
     /// Renders the previews `previews-json` lists from the project `compile` takes. The files are not pack output.
+    /// `client-files` are the Minecraft client's font files; without any, its text draws with stand-in glyphs.
     export render-previews: func(
         project-json: string,
         files: list<source-file>,
+        client-files: list<source-file>,
         previews-json: string
     ) -> result<list<output-file>, string>;
 }

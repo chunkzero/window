@@ -11,7 +11,8 @@
     "./theme/industrial": "src/theme/industrial/index.ts"
   },
   "components": {
-    "compiler": "window.wasm"
+    "compiler": "window.wasm",
+    "client-assets": "client-assets.wasm"
   },
   "discover": {
     "definitions": "window/**/*.ts",
