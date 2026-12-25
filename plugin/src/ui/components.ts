@@ -565,6 +565,10 @@ function switchNode(
  * collections, which claim their slots only while their case is drawn.
  */
 export function Switch<V extends string>(input: SwitchProps | SwitchOnProps<V> | SwitchFlagProps): Element {
+    if ("width" in input || "height" in input) {
+        const handle = "on" in input ? input.on : input.bind;
+        throw new Error(`<Switch> on \`${handle.id}\` takes no width or height; size its cases or the box around it`);
+    }
     const props = withStyle(input, STYLE_KEYS.switch!, "Switch") as SwitchProps | SwitchOnProps<V> | SwitchFlagProps;
     if ("on" in props) {
         const content = props.children as Record<string, Child>;

@@ -104,3 +104,22 @@ fn item_and_collection_handles_repeat_across_exclusive_cases() {
     assert_eq!(items, ["stack", "stack~2"]);
     assert_eq!(collections, ["grid", "grid~2"]);
 }
+
+#[test]
+fn a_framed_case_without_a_size_draws_nothing() {
+    let laid = solve_one(
+        tall(json!([{
+            "type": "switch",
+            "handle": on("card", &["none", "plain"]),
+            "x": 1,
+            "y": 0,
+            "children": [
+                { "type": "case", "value": "none" },
+                { "type": "case", "value": "plain", "frame": panel() },
+            ],
+        }])),
+        &sizes(&[]),
+    );
+
+    assert!(laid.switches[0].cases.iter().all(|case| case.draws.is_empty()));
+}
