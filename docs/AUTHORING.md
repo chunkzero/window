@@ -248,13 +248,15 @@ preview(shop, [
 
 `items` fills the collection's leading cells and sets its `count` unless you give one. An item id is the name of an item
 definition (`assets/<namespace>/items/<name>.json`), in the `minecraft` namespace when it names none. The pack's own
-definitions, models and textures come first, so custom items work too. An id that neither has fails the build. Items are
-drawn at the preview's `scale`, as the client draws a plain, unused one at that GUI scale, except that:
+definitions, models and textures come first, so custom items work too; list a plugin that generates them before Window.
+An id that neither has fails the build. Items are drawn at the preview's `scale`, as the client draws a plain, unused
+one at that GUI scale, except that:
 
 - items the client draws in code keep the outline: chests, shulker boxes, banners, shields, heads, decorated pots,
   conduits, and copper golem statues;
 - animated textures show their first frame, compasses and clocks point one fixed way, and there is no enchantment glint,
-  durability bar, or stack count.
+  durability bar, or stack count;
+- `oversized_in_gui` is ignored: an item never draws outside its slot.
 
 It takes a client jar, or a directory extracted from one that holds its `assets` directory, as a path relative to the
 project root (`..` is allowed). Window never downloads or writes these files. They belong to Mojang, so keep them out of

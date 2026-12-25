@@ -8,8 +8,9 @@
 //! bundled small-caps glyphs otherwise.
 
 use std::borrow::Cow;
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use serde::Deserialize;
 
@@ -111,7 +112,7 @@ pub enum StateValue {
         count: Option<u32>,
         /// The ids of the items the leading cells hold.
         #[serde(default)]
-        items: Vec<String>,
+        items: Option<Vec<String>>,
         /// The cell drawing the collection's selected sprite; none when omitted.
         #[serde(default)]
         selected: Option<u32>,
@@ -145,7 +146,7 @@ pub fn item_files(client: &BTreeMap<String, Vec<u8>>, requests: &[PreviewRequest
     for entry in requests.iter().flat_map(|request| &request.state) {
         let ids = match &entry.value {
             StateValue::Item { item } => std::slice::from_ref(item),
-            StateValue::Collection { items, .. } => items,
+            StateValue::Collection { items: Some(items), .. } => items,
             _ => continue,
         };
         for id in ids {
@@ -209,7 +210,14 @@ pub fn render(
     };
 
     let painter = TextPainter::new(&text_fonts, ClientFont::from_files(client)?);
-    let scene = Scene { project, textures: &textures, painter, client };
+    let scene = Scene {
+        project,
+        textures: &textures,
+        painter,
+        client,
+        files: ItemFiles::new(client),
+        items: RefCell::default(),
+    };
     let mut files = Vec::with_capacity(requests.len());
     for request in requests {
         let preview = &request.name;
@@ -552,7 +560,8 @@ impl<'a> State<'a> {
             return Ok((cells, &[], None));
         };
         let name = &collection.name;
-        let count = count.or((!items.is_empty()).then_some(items.len() as u32));
+        let count = count.or(items.as_ref().map(|items| items.len() as u32));
+        let items = items.as_deref().unwrap_or_default();
         if let Some(over) = count.filter(|n| *n as usize > cells).or(selected.filter(|n| *n as usize >= cells)) {
             return Err(fail(self.preview, format!("collection `{name}` has {cells} cells; got {over}")));
         }
@@ -689,13 +698,16 @@ struct Scene<'a> {
     painter: TextPainter<'a>,
     /// Files of the Minecraft client, and of the pack in their place, by path.
     client: &'a BTreeMap<String, Vec<u8>>,
+    files: ItemFiles<'a>,
+    /// The items drawn so far by id, `None` for one that cannot be.
+    items: RefCell<BTreeMap<String, Option<Rc<Item>>>>,
 }
 
 /// A preview before it is scaled up.
 struct Drawing {
     canvas: Canvas,
     /// The items over the canvas, which the client draws at the resolution of the screen, by GUI slot corner.
-    items: Vec<(Point, Item)>,
+    items: Vec<(Point, Rc<Item>)>,
     /// The region outlines over the items.
     outlines: Option<Canvas>,
 }
@@ -839,7 +851,7 @@ impl Scene<'_> {
     fn item(
         &self,
         canvas: &mut Canvas,
-        items: &mut Vec<(Point, Item)>,
+        items: &mut Vec<(Point, Rc<Item>)>,
         preview: &str,
         id: Option<&str>,
         rect: &Rect,
@@ -848,7 +860,16 @@ impl Scene<'_> {
             if !Item::exists(self.client, id) {
                 return Err(fail(preview, format!("neither the pack nor the client has an item `{id}`")));
             }
-            if let Some(item) = Item::load(&ItemFiles::new(self.client), id)? {
+            let known = self.items.borrow().get(id).cloned();
+            let item = match known {
+                Some(item) => item,
+                None => {
+                    let item = Item::load(&self.files, id)?.map(Rc::new);
+                    self.items.borrow_mut().insert(id.to_string(), item.clone());
+                    item
+                }
+            };
+            if let Some(item) = item {
                 items.push((rect.origin(), item));
                 return Ok(());
             }

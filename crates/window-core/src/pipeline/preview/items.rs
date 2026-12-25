@@ -6,6 +6,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -25,7 +26,11 @@ const MAX_PARENTS: usize = 64;
 /// The opacity below which the client discards a pixel.
 const ALPHA_CUTOFF: u8 = 26;
 /// The directions of the two lights on a 3D item, in view space with y up.
-const LIGHTS: [Vec3; 2] = [[-0.9334, 0.2627, -0.2443], [-0.1036, 0.9766, 0.1884]];
+const SIDE_LIGHTS: [Vec3; 2] = [[-0.9334, 0.2627, -0.2443], [-0.1036, 0.9766, 0.1884]];
+/// The same for an item lit from the front, as flat ones are.
+const FRONT_LIGHTS: [Vec3; 2] = [[-0.2225, 0.1715, 0.9597], [-0.2150, 0.9718, 0.0966]];
+/// The most layers a flat item has.
+const MAX_LAYERS: usize = 5;
 const AMBIENT_LIGHT: f32 = 0.4;
 const LIGHT_POWER: f32 = 0.6;
 
@@ -39,11 +44,13 @@ const IDENTITY: Affine = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.
 pub(super) struct ItemFiles<'a> {
     files: &'a BTreeMap<String, Vec<u8>>,
     missing: RefCell<BTreeSet<String>>,
+    /// The decoded textures by id, which many faces share.
+    textures: RefCell<BTreeMap<String, Rc<Texture>>>,
 }
 
 impl<'a> ItemFiles<'a> {
     pub(super) fn new(files: &'a BTreeMap<String, Vec<u8>>) -> Self {
-        Self { files, missing: RefCell::default() }
+        Self { files, missing: RefCell::default(), textures: RefCell::default() }
     }
 
     pub(super) fn into_missing(self) -> BTreeSet<String> {
@@ -65,16 +72,71 @@ impl<'a> ItemFiles<'a> {
             .map_err(|error| Error::Parse { path: path.to_string(), message: error.to_string() })
     }
 
-    /// The first frame of the texture `id`.
-    fn texture(&self, id: &str) -> Result<Option<Texture>> {
-        let path = asset_path(id, "textures", ".png");
-        let Some(bytes) = self.get(&path) else { return Ok(None) };
-        let mut texture = Texture::decode_png(bytes)?;
-        if texture.height > texture.width {
-            texture.height = texture.width;
-            texture.rgba.truncate(texture.width as usize * texture.height as usize * 4);
+    /// The texture `id`, or its first frame when it is animated. An absent one is the client's missing texture.
+    fn texture(&self, id: &str) -> Result<Rc<Texture>> {
+        if let Some(texture) = self.textures.borrow().get(id) {
+            return Ok(texture.clone());
         }
-        Ok(Some(texture))
+        let path = asset_path(id, "textures", ".png");
+        let texture = match self.get(&path) {
+            Some(bytes) => {
+                let texture = Texture::decode_png(bytes)
+                    .map_err(|error| Error::Texture { path: path.clone(), message: error.to_string() })?;
+                let metadata = self.json::<TextureMetadata>(&format!("{path}.mcmeta"))?;
+                match metadata.and_then(|metadata| metadata.animation) {
+                    Some(animation) => animation.first_frame(&texture),
+                    None => texture,
+                }
+            }
+            None => missing_texture(),
+        };
+        let texture = Rc::new(texture);
+        self.textures.borrow_mut().insert(id.to_string(), texture.clone());
+        Ok(texture)
+    }
+}
+
+/// The magenta and black checkerboard the client draws in place of an absent texture.
+fn missing_texture() -> Texture {
+    let (black, magenta) = ([0, 0, 0, 255], [0xf8, 0, 0xf8, 255]);
+    Texture { width: 2, height: 2, rgba: [black, magenta, magenta, black].concat() }
+}
+
+#[derive(Deserialize)]
+struct TextureMetadata {
+    animation: Option<Animation>,
+}
+
+#[derive(Deserialize)]
+struct Animation {
+    width: Option<u32>,
+    height: Option<u32>,
+    #[serde(default)]
+    frames: Vec<Frame>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum Frame {
+    Index(u32),
+    Timed { index: u32 },
+}
+
+impl Animation {
+    fn first_frame(&self, sheet: &Texture) -> Texture {
+        let (width, height) = match (self.width, self.height) {
+            (None, None) => (sheet.width.min(sheet.height), sheet.width.min(sheet.height)),
+            (width, height) => (width.unwrap_or(sheet.width), height.unwrap_or(sheet.height)),
+        };
+        let (width, height) = (width.clamp(1, sheet.width.max(1)), height.clamp(1, sheet.height.max(1)));
+        let index = match self.frames.first() {
+            Some(Frame::Index(index) | Frame::Timed { index }) => *index,
+            None => 0,
+        };
+        let columns = (sheet.width / width).max(1);
+        let (left, top) = (index % columns * width, (index / columns).saturating_mul(height));
+        let pixels = (0..height).flat_map(|y| (0..width).map(move |x| (left + x, top.saturating_add(y))));
+        Texture { width, height, rgba: pixels.flat_map(|(x, y)| sheet.get(x, y)).collect() }
     }
 }
 
@@ -84,7 +146,7 @@ pub(super) struct Item {
 }
 
 struct Face {
-    texture: Texture,
+    texture: Rc<Texture>,
     /// The position of texture coordinate (0, 0), and the change along each texture axis.
     origin: Vec3,
     u: Vec3,
@@ -110,11 +172,14 @@ struct ItemModel {
     #[serde(default)]
     tints: Vec<Tint>,
     property: Option<String>,
+    on_true: Option<Box<ItemModel>>,
     on_false: Option<Box<ItemModel>>,
     #[serde(default)]
     cases: Vec<SelectCase>,
     #[serde(default)]
     entries: Vec<RangeEntry>,
+    scale: Option<f32>,
+    normalize: Option<bool>,
     fallback: Option<Box<ItemModel>>,
     transformation: Option<Transformation>,
 }
@@ -132,11 +197,27 @@ struct RangeEntry {
 }
 
 #[derive(Clone, Deserialize)]
-struct Transformation {
-    translation: Vec3,
-    left_rotation: [f32; 4],
-    scale: Vec3,
-    right_rotation: [f32; 4],
+#[serde(untagged)]
+enum Transformation {
+    /// Row by row.
+    Matrix([f32; 16]),
+    Parts {
+        translation: Vec3,
+        left_rotation: Rotation,
+        scale: Vec3,
+        right_rotation: Rotation,
+    },
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum Rotation {
+    Quaternion([f32; 4]),
+    /// A turn by `angle` radians around `axis`.
+    AxisAngle {
+        angle: f32,
+        axis: Vec3,
+    },
 }
 
 #[derive(Clone, Deserialize)]
@@ -154,7 +235,8 @@ struct Tint {
 #[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
 enum TintColor {
-    Packed(i32),
+    /// ARGB, as a signed or unsigned integer.
+    Packed(i64),
     Channels(Vec3),
 }
 
@@ -232,7 +314,7 @@ struct ElementFace {
     texture: String,
     uv: Option<[f32; 4]>,
     #[serde(default)]
-    rotation: u32,
+    rotation: i32,
     #[serde(default = "no_tint")]
     tintindex: i32,
 }
@@ -306,6 +388,7 @@ fn add_item_model(files: &ItemFiles<'_>, model: &ItemModel, parent: &Affine, fac
         None => *parent,
     };
     let kind = model.kind.as_str();
+    let property = model.property.as_deref().unwrap_or_default();
     let chosen = if is(kind, "model") {
         let Some(serde_json::Value::String(id)) = &model.model else { return Ok(false) };
         return add_model(files, id, &model.tints, &transform, faces);
@@ -317,17 +400,31 @@ fn add_item_model(files: &ItemFiles<'_>, model: &ItemModel, parent: &Affine, fac
         }
         return Ok(true);
     } else if is(kind, "condition") {
-        model.on_false.as_deref()
+        // Of the client's conditions, only this one holds for an unused stack in a slot.
+        if is(property, "view_entity") { model.on_true.as_deref() } else { model.on_false.as_deref() }
     } else if is(kind, "select") {
-        let in_gui = |case: &&SelectCase| match &case.when {
-            serde_json::Value::Array(values) => values.iter().any(|value| value == "gui"),
-            value => value == "gui",
+        let value = match property.strip_prefix("minecraft:").unwrap_or(property) {
+            "display_context" => Some("gui"),
+            "charge_type" => Some("none"),
+            "main_hand" => Some("right"),
+            "context_entity_type" => Some("player"),
+            _ => None,
         };
-        let by_context = model.property.as_deref().is_some_and(|property| is(property, "display_context"));
-        let case = model.cases.iter().find(in_gui).filter(|_| by_context);
+        let matches = |when: &serde_json::Value| when.as_str().zip(value).is_some_and(|(when, value)| is(when, value));
+        let case = model.cases.iter().find(|case| match &case.when {
+            serde_json::Value::Array(values) => values.iter().any(matches),
+            when => matches(when),
+        });
         case.map(|case| &case.model).or(model.fallback.as_deref())
     } else if is(kind, "range_dispatch") {
-        let reached = model.entries.iter().filter(|entry| entry.threshold <= 0.0);
+        let value = match is(property, "count") {
+            // A single item, of a stack that holds 64.
+            true if model.normalize.unwrap_or(true) => 1.0 / 64.0,
+            true => 1.0,
+            false => 0.0,
+        };
+        let value = value * model.scale.unwrap_or(1.0);
+        let reached = model.entries.iter().filter(|entry| entry.threshold <= value);
         let entry = reached.max_by(|a, b| a.threshold.total_cmp(&b.threshold));
         entry.map(|entry| &entry.model).or(model.fallback.as_deref())
     } else {
@@ -348,28 +445,24 @@ fn add_model(
 ) -> Result<bool> {
     let Some(model) = resolve_model(files, id)? else { return Ok(false) };
     let colors = tints.iter().map(|tint| tint.color(files)).collect::<Result<Vec<_>>>()?;
-    let Some(colors) = colors.into_iter().collect::<Option<Vec<_>>>() else { return Ok(false) };
     let view = compose(&model.display.unwrap_or_default().matrix(), transform);
-    let lit = !model.generated && model.gui_light.as_deref() != Some("front");
+    let lights = if model.gui_light.as_deref() == Some("front") { &FRONT_LIGHTS } else { &SIDE_LIGHTS };
     let elements = match model.elements {
         Some(elements) => elements,
         None if model.generated => layers(&model.textures),
         None => return Ok(true),
     };
-    let mut complete = true;
     for element in &elements {
         for (direction, face) in &element.faces {
-            let Some(texture) = texture_id(&model.textures, &face.texture) else { return Ok(false) };
-            // Keep going past an absent texture, so that all of them are requested at once.
-            let Some(texture) = files.texture(texture)? else {
-                complete = false;
-                continue;
+            let texture = match texture_id(&model.textures, &face.texture) {
+                Some(id) => files.texture(id)?,
+                None => Rc::new(missing_texture()),
             };
             let tint = usize::try_from(face.tintindex).ok().and_then(|index| colors.get(index)).copied();
-            faces.extend(place_face(element, *direction, face, texture, tint, &view, lit));
+            faces.extend(place_face(element, *direction, face, texture, tint, &view, lights));
         }
     }
-    Ok(complete)
+    Ok(true)
 }
 
 /// The model `id` with its parents applied, or `None` when a file is absent or the client draws it in code.
@@ -381,6 +474,7 @@ fn resolve_model(files: &ItemFiles<'_>, id: &str) -> Result<Option<ResolvedModel
         match id.as_str() {
             "minecraft:builtin/generated" => {
                 resolved.generated = resolved.elements.is_none();
+                resolved.gui_light = resolved.gui_light.or(Some("front".to_string()));
                 return Ok(Some(resolved));
             }
             "minecraft:builtin/entity" => return Ok(None),
@@ -393,7 +487,7 @@ fn resolve_model(files: &ItemFiles<'_>, id: &str) -> Result<Option<ResolvedModel
         resolved.elements = resolved.elements.or(model.elements);
         resolved.display = resolved.display.or(model.display.get("gui").copied());
         resolved.gui_light = resolved.gui_light.or(model.gui_light);
-        next = model.parent.as_deref().map(qualified);
+        next = model.parent.as_deref().filter(|parent| !parent.is_empty()).map(qualified);
     }
     Err(Error::Validation(format!("the parents of item model `{id}` form a cycle")))
 }
@@ -417,7 +511,7 @@ fn texture_id<'a>(textures: &'a BTreeMap<String, TextureRef>, name: &'a str) -> 
 
 /// The flat sprites of a generated model, `layer0` first.
 fn layers(textures: &BTreeMap<String, TextureRef>) -> Vec<Element> {
-    let names = (0..).map(|layer| format!("layer{layer}")).take_while(|name| textures.contains_key(name));
+    let names = (0..MAX_LAYERS).map(|layer| format!("layer{layer}")).take_while(|name| textures.contains_key(name));
     (0..)
         .zip(names)
         .map(|(tintindex, name)| {
@@ -437,10 +531,10 @@ fn place_face(
     element: &Element,
     direction: Direction,
     face: &ElementFace,
-    texture: Texture,
+    texture: Rc<Texture>,
     tint: Option<Rgb>,
     view: &Affine,
-    lit: bool,
+    lights: &[Vec3; 2],
 ) -> Option<Face> {
     let ([x0, y0, z0], [x1, y1, z1]) = (element.from, element.to);
     // The corners at the face's top left, bottom left and top right, and its texture coordinates unless it has some.
@@ -461,10 +555,10 @@ fn place_face(
     let [top_left, bottom_left, top_right] = corners;
     let (mut origin, mut u, mut v) = (top_left, sub(top_right, top_left), sub(bottom_left, top_left));
     // The texture turns clockwise on the face.
-    for _ in 0..(face.rotation / 90) % 4 {
+    for _ in 0..face.rotation.rem_euclid(360) / 90 {
         (origin, u, v) = (add(origin, u), v, u.map(|c| -c));
     }
-    let light = if lit { brightness(normalize(turn(view, facing))) } else { 1.0 };
+    let light = brightness(lights, normalize(turn(view, facing)));
     let tint = tint.unwrap_or(Rgb::new(255, 255, 255));
     let shade = |channel: u8| (f32::from(channel) * light).round() as u8;
     let color = [shade(tint.r), shade(tint.g), shade(tint.b), 255];
@@ -483,9 +577,9 @@ fn nearest_axis(normal: Vec3) -> Vec3 {
     axes.into_iter().fold([0.0; 3], |best, axis| if dot(axis, normal) > dot(best, normal) { axis } else { best })
 }
 
-/// How brightly the client's two item lights light a surface facing `normal`.
-fn brightness(normal: Vec3) -> f32 {
-    let lit: f32 = LIGHTS.iter().map(|light| dot(*light, normal).max(0.0)).sum();
+/// How brightly the client's two `lights` light a surface facing `normal`.
+fn brightness(lights: &[Vec3; 2], normal: Vec3) -> f32 {
+    let lit: f32 = lights.iter().map(|light| dot(*light, normal).max(0.0)).sum();
     (AMBIENT_LIGHT + LIGHT_POWER * lit).min(1.0)
 }
 
@@ -523,18 +617,18 @@ impl Face {
 }
 
 impl Tint {
-    /// The color of a stack without components, or `None` when the grass color map is absent.
-    fn color(&self, files: &ItemFiles<'_>) -> Result<Option<Rgb>> {
+    /// The color of a stack without components.
+    fn color(&self, files: &ItemFiles<'_>) -> Result<Rgb> {
         if is(&self.kind, "grass") {
-            let Some(map) = files.texture("minecraft:colormap/grass")? else { return Ok(None) };
+            let map = files.texture("minecraft:colormap/grass")?;
             let temperature = self.temperature.clamp(0.0, 1.0);
             let downfall = self.downfall.clamp(0.0, 1.0) * temperature;
             let [r, g, b, _] = map.get(((1.0 - temperature) * 255.0) as u32, ((1.0 - downfall) * 255.0) as u32);
-            return Ok(Some(Rgb::new(r, g, b)));
+            return Ok(Rgb::new(r, g, b));
         }
-        Ok(Some(match self.value.or(self.default) {
+        Ok(match self.value.or(self.default) {
             Some(TintColor::Packed(color)) => {
-                let [_, r, g, b] = color.to_be_bytes();
+                let [_, r, g, b] = (color as u32).to_be_bytes();
                 Rgb::new(r, g, b)
             }
             Some(TintColor::Channels(channels)) => {
@@ -542,7 +636,7 @@ impl Tint {
                 Rgb::new(r, g, b)
             }
             None => Rgb::new(255, 255, 255),
-        }))
+        })
     }
 }
 
@@ -560,14 +654,33 @@ impl Display {
 
 impl Transformation {
     fn matrix(&self) -> Affine {
-        let turned = compose(&scale(self.scale), &quaternion(self.right_rotation));
-        compose(&translate(self.translation), &compose(&quaternion(self.left_rotation), &turned))
+        match self {
+            Self::Matrix(m) => std::array::from_fn(|column| std::array::from_fn(|row| m[row * 4 + column])),
+            Self::Parts { translation, left_rotation, scale: by, right_rotation } => {
+                let turned = compose(&scale(*by), &right_rotation.matrix());
+                compose(&translate(*translation), &compose(&left_rotation.matrix(), &turned))
+            }
+        }
+    }
+}
+
+impl Rotation {
+    fn matrix(self) -> Affine {
+        let [x, y, z, w] = match self {
+            Self::Quaternion(quaternion) => quaternion,
+            Self::AxisAngle { angle, axis } => {
+                let (sin, cos) = (angle / 2.0).sin_cos();
+                let [x, y, z] = normalize(axis).map(|c| c * sin);
+                [x, y, z, cos]
+            }
+        };
+        quaternion([x, y, z, w])
     }
 }
 
 impl ElementRotation {
     fn apply(&self, point: Vec3) -> Vec3 {
-        let angles = match self.axis.as_deref() {
+        let angles = match self.axis.as_ref().map(|axis| axis.to_ascii_lowercase()).as_deref() {
             Some("x") => [self.angle, 0.0, 0.0],
             Some("y") => [0.0, self.angle, 0.0],
             Some("z") => [0.0, 0.0, self.angle],

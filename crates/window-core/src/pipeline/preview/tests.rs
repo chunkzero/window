@@ -511,12 +511,18 @@ fn an_item_draws_the_gui_model_of_its_definition_in_tinted_layers() {
         ],
         &[("window/textures/item/gem", base), ("window/textures/item/dot", dot)],
     );
-    let shot = preview_item("window:gem", 1, client).unwrap();
+    let animation = json!({ "animation": { "frametime": 2 } }).to_string().into_bytes();
+    let mut animated = client.clone();
+    animated.insert("assets/window/textures/item/gem.png.mcmeta".to_string(), animation);
+    let shot = preview_item("window:gem", 1, animated).unwrap();
 
     assert_eq!(columns(&shot, BLUE), Some((8, 15)), "tint 0 colors layer 0");
     assert_eq!(shot.get(8 + 3, 18 + 4), RED, "layer 1 has no tint");
     assert_eq!(shot.get(8, 17)[3], 0);
     assert_eq!(shot.get(8, 34)[3], 0);
+
+    let still = preview_item("window:gem", 1, client).unwrap();
+    assert_eq!(columns(&still, BLUE), Some((8, 23)), "a tall texture without an animation is drawn whole");
 }
 
 #[test]
@@ -551,6 +557,61 @@ fn a_block_item_draws_its_lit_faces_at_the_scale_of_the_image() {
 }
 
 #[test]
+fn an_item_draws_every_form_the_client_accepts_with_the_values_of_a_plain_stack() {
+    let quad = |uv: Value, rotation: i32| {
+        let face = json!({ "texture": "#all", "uv": uv, "rotation": rotation });
+        json!({ "gui_light": "front", "parent": "", "textures": { "all": "sheet" },
+                "elements": [{ "from": [0, 0, 8], "to": [16, 16, 8], "faces": { "south": face } }] })
+    };
+    // Four quadrants: red and green over blue and transparent.
+    let sheet = square(2, |x, y| [RED, GREEN, BLUE, [0; 4]][(y * 2 + x) as usize]);
+    let halved = |transformation: Value| json!({ "type": "model", "model": "whole", "transformation": transformation });
+    let half = [0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let still = json!({ "angle": 0.0, "axis": [0.0, 1.0, 0.0] });
+    let parts = json!({ "translation": [0.0, 0.0, 0.0], "scale": [0.5, 0.5, 1.0],
+                        "left_rotation": still, "right_rotation": [0.0, 0.0, 0.0, 1.0] });
+    let single = json!({ "type": "range_dispatch", "property": "count", "normalize": false, "fallback": model("turned"),
+                         "entries": [{ "threshold": 1, "model": model("whole") }] });
+    let uncharged = json!({ "type": "select", "property": "charge_type", "fallback": model("turned"),
+                            "cases": [{ "when": "none", "model": model("whole") }] });
+    let white = json!({ "type": "model", "model": "flat", "tints": [{ "type": "dye", "default": 4278255360u32 }] });
+    let item = |model: Value| json!({ "model": model });
+    let mut broken = quad(json!([0, 0, 16, 16]), 0);
+    broken["textures"] = json!({});
+    let client = client_files(
+        &[
+            ("minecraft/items/whole", item(model("whole"))),
+            ("minecraft/items/turned", item(model("turned"))),
+            ("minecraft/items/matrix", item(halved(json!(half)))),
+            ("minecraft/items/parts", item(halved(parts))),
+            ("minecraft/items/single", item(single)),
+            ("minecraft/items/uncharged", item(uncharged)),
+            ("minecraft/items/tinted", item(white)),
+            ("minecraft/items/broken", item(model("broken"))),
+            ("minecraft/models/whole", quad(json!([0, 0, 16, 16]), 0)),
+            ("minecraft/models/turned", quad(json!([0, 0, 16, 16]), -90)),
+            ("minecraft/models/broken", broken),
+            ("minecraft/models/flat", json!({ "parent": "builtin/generated", "textures": { "layer0": "white" } })),
+        ],
+        &[("minecraft/textures/sheet", sheet), ("minecraft/textures/white", square(1, |_, _| [255; 4]))],
+    );
+    let shot = |item: &str| preview_item(item, 1, client.clone()).unwrap();
+    let corners = |shot: &Texture| [(8, 18), (23, 18), (8, 33), (23, 33)].map(|(x, y)| shot.get(x, y));
+    let empty = [0; 4];
+
+    let whole = shot("whole");
+    assert_eq!(corners(&whole), [RED, GREEN, BLUE, empty]);
+    assert_eq!(corners(&shot("turned")), [GREEN, empty, RED, BLUE], "a quarter turn counterclockwise");
+    assert_eq!(corners(&shot("matrix")), [empty, empty, BLUE, empty], "the lower left quarter of the slot");
+    assert_eq!(shot("parts").rgba, shot("matrix").rgba);
+    assert_eq!(shot("single").rgba, whole.rgba);
+    assert_eq!(shot("uncharged").rgba, whole.rgba);
+    assert_eq!(corners(&shot("tinted")), [GREEN; 4]);
+    let (black, magenta) = ([0, 0, 0, 255], [0xf8, 0, 0xf8, 255]);
+    assert_eq!(corners(&shot("broken")), [black, magenta, magenta, black], "an unresolved texture");
+}
+
+#[test]
 fn item_files_are_asked_for_until_the_item_can_be_drawn() {
     let all = client_files(
         &[
@@ -569,16 +630,19 @@ fn item_files_are_asked_for_until_the_item_can_be_drawn() {
     let mut rounds = Vec::new();
     loop {
         let missing = item_files(&files, &requests).unwrap();
-        if missing.is_empty() {
+        let found: Vec<_> = missing.iter().filter_map(|path| Some((path.clone(), all.get(path)?.clone()))).collect();
+        let done = found.is_empty();
+        files.extend(found);
+        rounds.push(missing);
+        if done {
             break;
         }
-        files.extend(missing.iter().map(|path| (path.clone(), all[path].clone())));
-        rounds.push(missing);
     }
-    let expected: [&[&str]; 3] = [
+    let expected: [&[&str]; 4] = [
         &["assets/minecraft/items/gem.json"],
         &["assets/minecraft/models/item/gem.json"],
         &["assets/minecraft/textures/a.png", "assets/minecraft/textures/b.png"],
+        &["assets/minecraft/textures/a.png.mcmeta", "assets/minecraft/textures/b.png.mcmeta"],
     ];
     assert_eq!(rounds, expected);
 }
