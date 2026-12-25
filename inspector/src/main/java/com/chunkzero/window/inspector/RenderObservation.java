@@ -31,12 +31,11 @@ public record RenderObservation(
             boolean shadow) {
         StringBuilder plain = new StringBuilder();
         Style[] firstStyle = new Style[] {Style.EMPTY};
-        content.accept(
-                (index, style, codepoint) -> {
-                    if (plain.isEmpty()) firstStyle[0] = style;
-                    plain.appendCodePoint(codepoint);
-                    return true;
-                });
+        content.accept((index, style, codepoint) -> {
+            if (plain.isEmpty()) firstStyle[0] = style;
+            plain.appendCodePoint(codepoint);
+            return true;
+        });
         String font =
                 firstStyle[0].getFont() == null
                         ? "minecraft:default"

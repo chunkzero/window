@@ -63,33 +63,27 @@ public final class WindowInspector implements ClientModInitializer {
                 DiagnosticsPayload.Capability.TYPE,
                 (payload, context) ->
                         context.client()
-                                .execute(
-                                        () ->
-                                                InspectorState.instance()
-                                                        .acceptCapability(
-                                                                payload.json(), clientNonce)));
+                                .execute(() ->
+                                        InspectorState.instance()
+                                                .acceptCapability(payload.json(), clientNonce)));
         ClientPlayNetworking.registerGlobalReceiver(
                 DiagnosticsPayload.Frame.TYPE,
                 (payload, context) ->
                         context.client()
-                                .execute(
-                                        () ->
-                                                InspectorState.instance()
-                                                        .acceptFrame(payload.json())));
-        ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {
-                    reloadDescriptors(client);
-                    clientNonce = UUID.randomUUID().toString();
-                    helloSent = false;
-                    handshakeRetry = 0;
-                    attemptHandshake();
-                });
-        ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {
-                    clientNonce = null;
-                    helloSent = false;
-                    InspectorState.instance().disconnected();
-                });
+                                .execute(() ->
+                                        InspectorState.instance().acceptFrame(payload.json())));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            reloadDescriptors(client);
+            clientNonce = UUID.randomUUID().toString();
+            helloSent = false;
+            handshakeRetry = 0;
+            attemptHandshake();
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            clientNonce = null;
+            helloSent = false;
+            InspectorState.instance().disconnected();
+        });
         ResourceLoader.get(PackType.CLIENT_RESOURCES)
                 .registerReloadListener(
                         Identifier.fromNamespaceAndPath("window-inspector", "descriptors"),
