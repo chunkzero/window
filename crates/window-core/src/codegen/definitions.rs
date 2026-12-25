@@ -14,17 +14,17 @@ use super::entries::{
     surface_entry_expr, switch_entry_expr,
 };
 use super::literals::{kt_string, string_map};
-use super::naming;
-use super::writer::{Call, KotlinWriter, indent, multiline_call};
+use super::naming::{self, EXPERIMENTAL_FULLSCREEN};
+use super::writer::{Call, KotlinWriter, map_of};
 
 const MANIFEST_PACKAGE: &str = "com.chunkzero.window.manifest";
 
 pub(super) fn generate_window_definitions(manifest: &Manifest, package_name: &str) -> Result<OutputFile> {
-    typed_definitions(package_name, "WindowDefinitions", "WindowDefinition", "window", manifest.windows.keys())
+    typed_definitions(package_name, "WindowDefinitions", "WindowDefinition", "window", manifest.windows.keys(), false)
 }
 
 pub(super) fn generate_hud_definitions(manifest: &Manifest, package_name: &str) -> Result<OutputFile> {
-    typed_definitions(package_name, "WindowHudDefinitions", "HudDefinition", "HUD", manifest.huds.keys())
+    typed_definitions(package_name, "WindowHudDefinitions", "HudDefinition", "HUD", manifest.huds.keys(), false)
 }
 
 pub(super) fn generate_fullscreen_definitions(manifest: &Manifest, package_name: &str) -> Result<OutputFile> {
@@ -34,19 +34,27 @@ pub(super) fn generate_fullscreen_definitions(manifest: &Manifest, package_name:
         "FullscreenDefinition",
         "full-screen window",
         manifest.fullscreens.keys(),
+        true,
     )
 }
 
-/// An `object` with one `class` property per UI name, resolved against `WindowPackData.manifest`.
+/// An `object` with one `class` property per UI name, resolved against `WindowPackData.manifest`. An `experimental` one
+/// carries the full-screen opt-in marker.
 fn typed_definitions<'a>(
     package_name: &str,
     object: &str,
     class: &str,
     noun: &str,
     names: impl IntoIterator<Item = &'a String>,
+    experimental: bool,
 ) -> Result<OutputFile> {
-    let mut w = KotlinWriter::file(package_name, [format!("com.chunkzero.window.{class}")]);
+    let marker = experimental.then(|| EXPERIMENTAL_FULLSCREEN.to_string());
+    let imports = marker.into_iter().chain([format!("com.chunkzero.window.{class}")]);
+    let mut w = KotlinWriter::file(package_name, imports);
     w.doc(format_args!("Typed {noun} definitions of this Window pack."));
+    if experimental {
+        w.line("@ExperimentalFullscreenApi");
+    }
     w.open(format_args!("public object {object} {{"));
     let mut taken = BTreeMap::new();
     for name in names {
@@ -70,13 +78,26 @@ pub(super) fn generate_window_entries(manifest: &Manifest, package_name: &str) -
     let mut w = KotlinWriter::file(package_name, imports);
     w.doc("Compiled window entries of this Window pack.");
     w.open("internal object WindowEntries {");
-    let windows = manifest
-        .windows
-        .iter()
-        .map(|(name, window)| format!("{} to\n{}{}", kt_string(name), indent(4), window_entry_expr(window, 4)));
-    w.property("val all: Map<String, WindowEntry>", multiline_call("mapOf", "emptyMap()", windows, 2));
+    entry_functions(&mut w, "WindowEntry", &manifest.windows, window_entry_expr);
     w.close("}");
     OutputFile::text("WindowEntries.kt", w.finish())
+}
+
+/// The `all` map of `entries`, and a function building each. The functions keep the JVM's 64 KB method size limit per
+/// entry, where one initializer would share it across the pack.
+fn entry_functions<T>(
+    w: &mut KotlinWriter,
+    class: &str,
+    entries: &BTreeMap<String, T>,
+    expr: impl Fn(&T, usize) -> String,
+) {
+    let function = |name: &str| format!("{}Entry()", naming::definition_member(name));
+    let calls = entries.keys().map(|name| (kt_string(name), function(name)));
+    w.property(format_args!("val all: Map<String, {class}>"), map_of(calls, 2));
+    for (name, entry) in entries {
+        w.blank();
+        w.property(format_args!("private fun {}: {class}", function(name)), expr(entry, 2));
+    }
 }
 
 /// Manifest classes referenced by the window entries, in import order.
@@ -178,7 +199,7 @@ pub(super) fn generate_hud_entries(manifest: &Manifest, package_name: &str) -> O
     let mut w = KotlinWriter::file(package_name, imports);
     w.doc("Compiled HUD entries of this Window pack.");
     w.open("internal object WindowHudEntries {");
-    w.property("val all: Map<String, HudEntry>", string_map(&manifest.huds, 2, hud_entry_expr));
+    entry_functions(&mut w, "HudEntry", &manifest.huds, hud_entry_expr);
     w.close("}");
     OutputFile::text("WindowHudEntries.kt", w.finish())
 }
@@ -231,8 +252,9 @@ pub(super) fn generate_fullscreen_entries(manifest: &Manifest, package_name: &st
     let mut w = KotlinWriter::file(package_name, imports);
     w.doc("Compiled full-screen entries and canvas contract of this Window pack.");
     w.open("internal object WindowFullscreenEntries {");
-    w.property("val all: Map<String, FullscreenEntry>", string_map(&manifest.fullscreens, 2, fullscreen_entry_expr));
     w.property("val canvas: FullscreenCanvasEntry", fullscreen_canvas_entry_expr(canvas, 2));
+    w.blank();
+    entry_functions(&mut w, "FullscreenEntry", &manifest.fullscreens, fullscreen_entry_expr);
     w.close("}");
     Some(OutputFile::text("WindowFullscreenEntries.kt", w.finish()))
 }

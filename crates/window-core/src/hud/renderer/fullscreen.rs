@@ -130,7 +130,12 @@ out vec2 windowHudPos;
 flat out int windowHudHidden;
 out vec4 windowHudIndicator;
 out vec2 windowHudGui;
-flat out vec4 windowHudRects[4];
+out float windowHudOverlay;
+// One varying each: the Vulkan renderer gives every varying a single location, so an array would overlap the next ones.
+flat out vec4 windowHudRect0;
+flat out vec4 windowHudRect1;
+flat out vec4 windowHudRect2;
+flat out vec4 windowHudRect3;
 @PROMPT@
 // Whether a vertex lies on a corner of `rect` (left, top, right, bottom in GUI pixels). `freeRight` also accepts any x
 // right of the left edge up to 17 pixels past it, and `freeTop` any y from the top edge down to the bottom edge, for
@@ -144,7 +149,7 @@ bool window_fs_on_corner(vec2 pos, vec4 rect, bool freeRight, bool freeTop) {
 }
 
 // Sets, per attack indicator rect, whether a vertex lies on one of its corners (windowHudIndicator) and the rect's
-// maximal extent (windowHudRects), in GUI pixels from the top-left with the GUI size gui: the crosshair indicator's 16x4
+// maximal extent (windowHudRect0 to 3), in GUI pixels from the top-left with the GUI size gui: the crosshair indicator's 16x4
 // background and progress and its 16x16 full sprite, which start at (gui.x / 2 - 8, gui.y / 2 + 9), and the 18x18
 // hotbar indicator background and progress in the row gui.y - 20, either 97 pixels right of the centre or 113 left of
 // it, depending on the main arm.
@@ -154,7 +159,10 @@ void window_fs_indicator(vec2 pos, vec2 gui, bool hidden) {
     vec4 full = vec4(crosshair.xy, crosshair.zy + vec2(0.0, 16.0));
     vec4 hotbarRight = vec4(centre.x + 97.0, gui.y - 20.0, centre.x + 115.0, gui.y - 2.0);
     vec4 hotbarLeft = hotbarRight - vec4(210.0, 0.0, 210.0, 0.0);
-    windowHudRects = vec4[4](crosshair + vec4(0.0, 0.0, 1.0, 0.0), full, hotbarRight, hotbarLeft);
+    windowHudRect0 = crosshair + vec4(0.0, 0.0, 1.0, 0.0);
+    windowHudRect1 = full;
+    windowHudRect2 = hotbarRight;
+    windowHudRect3 = hotbarLeft;
     windowHudIndicator = hidden ? vec4(
         window_fs_on_corner(pos, crosshair, true, false), window_fs_on_corner(pos, full, false, false),
         window_fs_on_corner(pos, hotbarRight, false, true), window_fs_on_corner(pos, hotbarLeft, false, true))
@@ -179,6 +187,8 @@ void main() {
     vec2 gui = ceil(vec2(2.0 / ProjMat[0][0], -2.0 / ProjMat[1][1]) - 0.01);
     windowHudGui = vec2((gl_Position.x + 1.0) / ProjMat[0][0], (gl_Position.y - 1.0) / ProjMat[1][1]);
     window_fs_indicator(windowHudGui, gui, windowHudHidden == 1);
+    // Likewise 1.0 across a quad only if it covers the whole GUI, such as the vignette.
+    windowHudOverlay = window_fs_on_corner(windowHudGui, vec4(vec2(0.0), gui), false, false) ? 1.0 : 0.0;
 
     window_prompt_clip(gl_Position);
 }
@@ -188,8 +198,9 @@ void main() {
 
 /// Renders `core/position_tex_color.fsh`, which while the HUD is hidden discards GUI sprite fragments inside the HUD
 /// strip, texels carrying the crosshair marker alpha, which the pack's crosshair sprite override sets on its opaque
-/// texels, and quads the vertex shader matched to a vanilla attack indicator. Clipping per fragment cuts sprites crossing the strip's edge instead of distorting them. While the
-/// prompt's anvil is open, it also discards GUI sprite fragments inside the anvil's rect.
+/// texels, and quads the vertex shader matched to a vanilla attack indicator. Clipping per fragment cuts sprites
+/// crossing the strip's edge instead of distorting them. While the prompt's anvil is open, it also discards GUI sprite
+/// fragments inside the anvil's rect. Overlays covering the whole GUI, such as the vignette, are clipped by neither.
 pub(in crate::hud) fn render_position_tex_color_fragment() -> String {
     format!(
         r#"#version 330
@@ -213,17 +224,24 @@ in vec2 windowHudPos;
 flat in int windowHudHidden;
 in vec4 windowHudIndicator;
 in vec2 windowHudGui;
-flat in vec4 windowHudRects[4];
+in float windowHudOverlay;
+flat in vec4 windowHudRect0;
+flat in vec4 windowHudRect1;
+flat in vec4 windowHudRect2;
+flat in vec4 windowHudRect3;
 {prompt_helpers}
 out vec4 fragColor;
 
-void main() {{{prompt_clip}
-    if (windowHudHidden == 1 && abs(windowHudPos.x) < WINDOW_FS_HUD_STRIP.x && windowHudPos.y < WINDOW_FS_HUD_STRIP.y) {{
+void main() {{
+    bool overlay = windowHudOverlay > 0.99999;{prompt_clip}
+    if (windowHudHidden == 1 && !overlay && abs(windowHudPos.x) < WINDOW_FS_HUD_STRIP.x
+        && windowHudPos.y < WINDOW_FS_HUD_STRIP.y) {{
         discard;
     }}
+    vec4 rects[4] = vec4[4](windowHudRect0, windowHudRect1, windowHudRect2, windowHudRect3);
     for (int i = 0; i < 4; i++) {{
-        if (windowHudIndicator[i] > 0.99999 && all(greaterThanEqual(windowHudGui, windowHudRects[i].xy))
-            && all(lessThanEqual(windowHudGui, windowHudRects[i].zw))) {{
+        if (windowHudIndicator[i] > 0.99999 && all(greaterThanEqual(windowHudGui, rects[i].xy))
+            && all(lessThanEqual(windowHudGui, rects[i].zw))) {{
             discard;
         }}
     }}

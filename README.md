@@ -201,6 +201,7 @@ player aims by turning, clicks with the attack key, and leaves by sneaking. An e
 [`MyLobby`](jvm/example/src/main/kotlin/com/chunkzero/window/example/MyLobby.kt):
 
 ```kotlin
+@OptIn(ExperimentalFullscreenApi::class)
 class MyLobby(player: Player) : LobbyFullscreen(player) {
     private var name by state("${player.username}'s Foundry")
     private var draft: String? by state(null)
@@ -211,7 +212,6 @@ class MyLobby(player: Player) : LobbyFullscreen(player) {
     override fun worldName(index: Int): Component = Component.text(worlds.at(index).orEmpty())
 
     // A click lets the player type the name in place, until they press Escape.
-    @OptIn(ExperimentalFullscreenApi::class)
     override fun onRename(click: FullscreenClick) {
         draft = name
         promptText(name, onEdit = { draft = it }) { text ->
@@ -228,19 +228,23 @@ class MyLobby(player: Player) : LobbyFullscreen(player) {
 MyLobby(player).open()
 ```
 
+- The full-screen API, generated views included, is experimental and may change between releases, so using it needs
+  `@OptIn(ExperimentalFullscreenApi::class)`.
 - Handlers receive a `FullscreenClick` with the cursor's canvas position. `onScroll(steps)` gets the scroll wheel as
   signed steps, and `onRightClick(click)` gets right clicks anywhere on the canvas.
 - `list(...)` pages a list through a `<Repeater fixed>`'s cells, like `WindowView.list(...)`.
 - Two text prompts share one slot: opening either replaces an open prompt, whose callback gets `null`, as it does when a
-  server container opens over the prompt or the window closes. While one is open, canvas input is ignored and the
-  hovered control's tooltip is hidden.
-  - `promptText(initial, onEdit) { text -> }`, experimental (`@OptIn(ExperimentalFullscreenApi::class)`), lets the
-    player type while the canvas stays in view. Nothing of it is drawn: draw the text from `onEdit`, which re-renders at
-    once. Escape finishes with the text, and a click on a slot or outside the anvil may finish it too; there is no
-    cancel. The text holds at most 50 characters, and `initial` is cut to fit.
+  server container opens over the prompt or the window closes. Check `isOpen` before prompting again on `null`, since a
+  closed window refuses every prompt. While one is open, canvas input is ignored and the hovered control's tooltip is
+  hidden.
+  - `promptText(initial, onEdit) { text -> }` lets the player type while the canvas stays in view. Nothing of it is
+    drawn: draw the text from `onEdit`, which re-renders at once. Escape finishes with the text, and a click on a slot
+    or outside the anvil may finish it too; there is no cancel. The text holds at most 50 characters, and `initial` is
+    cut to fit.
   - `promptTextDialog(title, initial) { text -> }` shows a native dialog over the canvas with a text field and Confirm
-    and Cancel buttons, and gets `null` on Cancel. It holds up to 256 characters, and Escape does not dismiss it. Use it
-    when the player must be able to back out, or to move the caret.
+    and Cancel buttons, and gets `null` on Cancel. It holds up to 256 characters, and Escape does not dismiss it. The
+    server showing or clearing a dialog, or closing a container, also ends it with `null`. Use it when the player must
+    be able to back out, or to move the caret.
 - Views are single-use, as with windows, and a player has at most one full-screen window open.
 
 While the window is open, the Minestom host:
@@ -251,11 +255,17 @@ While the window is open, the Minestom host:
   (or the one the server set meanwhile), abilities, position, and held slot.
 - hides the HUD by holding the client's world age negative, which the pack's shaders read. The shaders also drop the
   crosshair, and the attack indicator quads they match by exact position. The hidden strip at the bottom of the screen
-  can clip the player's own inventory (E) at small GUI heights, since the server is not told it opened. While the
-  keyboard prompt is open, the age sits in a second negative band in which the shaders also hide the untitled anvil that
-  captures the typing.
-- closes the window when the player dies or spawns into another instance. Opening one while the player is dead or
-  respawning throws, so a respawn listener should open it on the next tick.
+  can clip the player's own inventory (E) at small GUI heights, and the footer buttons of other client-only screens,
+  since the server is not told they opened. While the keyboard prompt is open, the age sits in a second negative band in
+  which the shaders also hide the untitled anvil that captures the typing.
+- closes the window when the player dies, spawns into another instance, or is reconfigured, and when the server
+  teleports them, which leaves them where the server put them. Opening one while the player is dead or respawning
+  throws, so a respawn listener should open it on the next tick.
+
+Because the player is a spectator on the server while a window is open, a server that saves players when they quit
+should close the window before saving. The window also restores the server-side game mode, abilities, position, and held
+slot when the player disconnects, but listeners added directly to Minestom's global event handler run before that, so
+save from a child node.
 
 Limitations:
 

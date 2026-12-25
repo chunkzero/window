@@ -29,7 +29,9 @@ import net.minestom.server.coordinate.Pos
 import net.minestom.server.coordinate.Vec
 import net.minestom.server.dialog.Dialog
 import net.minestom.server.dialog.DialogAction
+import net.minestom.server.dialog.DialogAfterAction
 import net.minestom.server.dialog.DialogInput
+import net.minestom.server.dialog.DialogMetadata
 import net.minestom.server.entity.Entity
 import net.minestom.server.entity.EntityType
 import net.minestom.server.entity.EquipmentSlot
@@ -44,9 +46,11 @@ import net.minestom.server.event.EventListener
 import net.minestom.server.event.inventory.InventoryOpenEvent
 import net.minestom.server.event.player.PlayerCustomClickEvent
 import net.minestom.server.event.player.PlayerDisconnectEvent
+import net.minestom.server.event.player.PlayerGameModeChangeEvent
 import net.minestom.server.event.player.PlayerPacketEvent
 import net.minestom.server.event.player.PlayerPacketOutEvent
 import net.minestom.server.event.player.PlayerSpawnEvent
+import net.minestom.server.event.player.PlayerTickEvent
 import net.minestom.server.instance.block.BlockFace
 import net.minestom.server.inventory.Inventory
 import net.minestom.server.inventory.InventoryType
@@ -63,6 +67,8 @@ import net.minestom.server.network.packet.client.play.ClientHeldItemChangePacket
 import net.minestom.server.network.packet.client.play.ClientInputPacket
 import net.minestom.server.network.packet.client.play.ClientInteractEntityPacket
 import net.minestom.server.network.packet.client.play.ClientNameItemPacket
+import net.minestom.server.network.packet.client.play.ClientPlayerAbilitiesPacket
+import net.minestom.server.network.packet.client.play.ClientPlayerActionPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerBlockPlacementPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerRotationPacket
 import net.minestom.server.network.packet.client.play.ClientUseItemPacket
@@ -83,6 +89,7 @@ import net.minestom.server.network.packet.server.play.HeldItemChangePacket
 import net.minestom.server.network.packet.server.play.OpenWindowPacket
 import net.minestom.server.network.packet.server.play.PlayerAbilitiesPacket
 import net.minestom.server.network.packet.server.play.PlayerInfoUpdatePacket
+import net.minestom.server.network.packet.server.play.PlayerRotationPacket
 import net.minestom.server.network.packet.server.play.RespawnPacket
 import net.minestom.server.network.packet.server.play.SetExperiencePacket
 import net.minestom.server.network.packet.server.play.SetPassengersPacket
@@ -90,6 +97,7 @@ import net.minestom.server.network.packet.server.play.SetPlayerInventorySlotPack
 import net.minestom.server.network.packet.server.play.SetSlotPacket
 import net.minestom.server.network.packet.server.play.SetTimePacket
 import net.minestom.server.network.packet.server.play.SpawnEntityPacket
+import net.minestom.server.network.packet.server.play.StartConfigurationPacket
 import net.minestom.server.network.packet.server.play.WindowItemsPacket
 import net.minestom.server.network.packet.server.play.WindowPropertyPacket
 import net.minestom.server.network.player.GameProfile
@@ -100,6 +108,7 @@ import java.net.InetSocketAddress
 import java.net.SocketAddress
 import java.util.UUID
 
+@OptIn(ExperimentalFullscreenApi::class)
 class MinestomFullscreenTest :
     StringSpec({
         "opening pins the player in spectator mode, fakes survival next tick, and closing restores them" {
@@ -167,6 +176,7 @@ class MinestomFullscreenTest :
             val fixture = FullscreenFixture()
             val menu = Menu(fixture.player)
             menu.open()
+            fixture.confirmTeleports()
 
             fixture.receive(ClientAttackPacket(0))
             // Canvas pixel (5, 5): the button's top-left corner.
@@ -186,15 +196,50 @@ class MinestomFullscreenTest :
             fixture.receive(ClientHeldItemChangePacket(8))
             fixture.send(HeldItemChangePacket(5))
             fixture.receive(ClientHeldItemChangePacket(6))
+            fixture.player.scheduler().processTickEnd()
 
             menu.scrolls shouldContainExactly listOf(1, -2, 1)
             fixture.player.heldSlot shouldBe 0.toByte()
+        }
+
+        "a click and a scroll in the same tick are reported in the order the client sent them" {
+            val fixture = FullscreenFixture()
+            val menu = Menu(fixture.player)
+            menu.open()
+            fixture.confirmTeleports()
+            fixture.receive(ClientPlayerRotationPacket(-44f, -24.375f, 0.toByte()))
+
+            fixture.receive(ClientAttackPacket(0))
+            fixture.receive(ClientHeldItemChangePacket(1))
+            fixture.receive(ClientAttackPacket(0))
+            fixture.player.scheduler().processTickEnd()
+
+            menu.inputs shouldContainExactly listOf("click", "scroll", "click")
+        }
+
+        "looks and clicks from before the client confirms the opening teleport are ignored" {
+            val fixture = FullscreenFixture()
+            val menu = Menu(fixture.player)
+            menu.open()
+            fixture.clear()
+
+            fixture.receive(ClientPlayerRotationPacket(120f, 60f, 0.toByte()))
+            fixture.receive(ClientAttackPacket(0))
+            fixture.receive(ClientInteractEntityPacket(0, PlayerHand.MAIN, Vec.ZERO, false))
+            fixture.player.scheduler().processTickEnd()
+            fixture.sent<PlayerRotationPacket>() shouldBe emptyList()
+            menu.inputs shouldBe emptyList()
+            menu.rightClicks shouldBe emptyList()
+
+            fixture.clickCanvas()
+            menu.clicks shouldContainExactly listOf(FullscreenClick(5, 5))
         }
 
         "a main-hand right click is reported at the end of the player's tick" {
             val fixture = FullscreenFixture()
             val menu = Menu(fixture.player)
             menu.open()
+            fixture.confirmTeleports()
 
             fixture.receive(ClientInteractEntityPacket(0, PlayerHand.MAIN, Vec.ZERO, false)).isCancelled shouldBe true
             fixture.receive(ClientInteractEntityPacket(0, PlayerHand.OFF, Vec.ZERO, false))
@@ -292,6 +337,79 @@ class MinestomFullscreenTest :
             fixture.click(dialog, 0, "text" to "kept")
 
             menu.prompts shouldContainExactly listOf("kept")
+        }
+
+        "a dialog the server takes off the client cancels its prompt on the next tick and re-enables the canvas" {
+            val metadata =
+                DialogMetadata(
+                    Component.text("Other"),
+                    null,
+                    true,
+                    false,
+                    DialogAfterAction.CLOSE,
+                    emptyList(),
+                    emptyList(),
+                )
+            val other = ShowDialogPacket(Dialog.MultiAction(metadata, emptyList(), null, 1))
+            for (packet in listOf(other, ClearDialogPacket(), CloseWindowPacket(1))) {
+                val fixture = FullscreenFixture()
+                val menu = Menu(fixture.player)
+                menu.open()
+                menu.dialog("hi")
+
+                fixture.send(packet)
+                menu.prompts shouldBe emptyList()
+                fixture.tick()
+                fixture.clickCanvas()
+
+                menu.prompts shouldContainExactly listOf(null)
+                menu.clicks shouldContainExactly listOf(FullscreenClick(5, 5))
+            }
+        }
+
+        "text confirmed in the dialog keeps only what a vanilla text field accepts" {
+            val fixture = FullscreenFixture()
+            val menu = Menu(fixture.player)
+            menu.open()
+            menu.dialog("hi")
+            val dialog = fixture.sent<ShowDialogPacket>().single().dialog() as Dialog.MultiAction
+
+            fixture.click(dialog, 0, "text" to "§ca\nb\u007f")
+
+            menu.prompts shouldContainExactly listOf("cab")
+        }
+
+        "a prompt that asks again on null while the window ends stops asking" {
+            val fixture = FullscreenFixture()
+            val menu = Menu(fixture.player)
+            menu.open()
+
+            fun ask() = menu.dialog("hi") { menu.askAgain() }
+            menu.askAgain = ::ask
+            ask()
+            fixture.receive(ClientInputPacket(false, false, false, false, false, true, false))
+
+            menu.prompts shouldContainExactly listOf(null, null)
+            menu.openInPrompt shouldContainExactly listOf(false, false)
+            menu.closes shouldBe 1
+        }
+
+        "disconnecting restores the server's player" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val start = Pos(4.0, 42.0, 4.0, 90f, 10f)
+            player.teleport(start).join()
+            player.isInvulnerable = true
+            Menu(player).open()
+
+            EventDispatcher.call(PlayerDisconnectEvent(player))
+
+            player.gameMode shouldBe GameMode.SURVIVAL
+            player.isAllowFlying shouldBe false
+            player.isFlying shouldBe false
+            player.isInvulnerable shouldBe true
+            player.flyingSpeed shouldBe 0.05f
+            player.position shouldBe start
         }
 
         "disconnecting with a prompt open reports null and closes once" {
@@ -556,6 +674,141 @@ class MinestomFullscreenTest :
             fixture.sent<SetTimePacket>().map { it.gameTime() } shouldContainExactly listOf(100L, HIDDEN_AGE)
             fixture.send(SetPlayerInventorySlotPacket(2, diamond))
             fixture.hotbar() shouldBe List(9) { Material.PAPER }
+        }
+
+        "a dropped blank and stopped flight are put back" {
+            val fixture = FullscreenFixture()
+            Menu(fixture.player).open()
+            fixture.clear()
+
+            val drop =
+                ClientPlayerActionPacket(ClientPlayerActionPacket.Status.DROP_ITEM, Vec.ZERO, BlockFace.BOTTOM, 0)
+            fixture.receive(drop).isCancelled shouldBe true
+            fixture.sent<SetPlayerInventorySlotPacket>().map { it.slot() } shouldContainExactly (0..8).toList()
+
+            fixture.receive(ClientPlayerAbilitiesPacket(0)).isCancelled shouldBe true
+            val abilities = fixture.sent<PlayerAbilitiesPacket>().single()
+            abilities.flyingSpeed() shouldBe 0f
+            (abilities.flags().toInt() and PlayerAbilitiesPacket.FLAG_FLYING.toInt()) shouldNotBe 0
+        }
+
+        "opening stops the item the player is using" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            player.refreshItemUse(PlayerHand.MAIN, 32)
+            player.refreshActiveHand(true, false, false)
+
+            Menu(player).open()
+
+            player.isUsingItem shouldBe false
+            player.livingEntityMeta?.isHandActive shouldBe false
+        }
+
+        "a server teleport ends the window and leaves the player there, but the window's own does not" {
+            for (mode in FullscreenMode.entries) {
+                val fixture = FullscreenFixture()
+                val player = fixture.player
+                val menu = Menu(player, mode)
+                menu.open()
+                fixture.tick()
+                menu.closes shouldBe 0
+
+                val destination = Pos(8.0, 50.0, 8.0, 30f, 5f)
+                player.teleport(destination).join()
+                fixture.tick()
+
+                menu.closes shouldBe 1
+                player.position shouldBe destination
+                player.gameMode shouldBe GameMode.SURVIVAL
+            }
+        }
+
+        "closing right after a server teleport leaves the player there" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val session = Menu(player).open()
+            val destination = Pos(8.0, 50.0, 8.0, 30f, 5f)
+            player.teleport(destination).join()
+
+            session.close()
+
+            player.position shouldBe destination
+        }
+
+        "a player riding a moving vehicle keeps the window" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val cart = Entity(EntityType.MINECART)
+            cart.setInstance(player.instance, player.position).join()
+            cart.addPassenger(player)
+            val menu = Menu(player)
+            menu.open()
+
+            cart.teleport(Pos(3.0, 42.0, 0.0)).join()
+            fixture.tick()
+
+            menu.closes shouldBe 0
+        }
+
+        "a switch to spectator mode and a held slot the server sets while the window is open survive it" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val session = Menu(player).open()
+
+            player.setGameMode(GameMode.SPECTATOR)
+            player.setHeldItemSlot(5)
+            session.close()
+
+            player.gameMode shouldBe GameMode.SPECTATOR
+            player.heldSlot shouldBe 5.toByte()
+        }
+
+        "a spectator switch the server takes back does not survive the window" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val session = Menu(player).open()
+
+            player.setGameMode(GameMode.SPECTATOR)
+            player.setGameMode(GameMode.ADVENTURE)
+            session.close()
+
+            player.gameMode shouldBe GameMode.ADVENTURE
+        }
+
+        "a refused game mode change on close leaves the client in the player's real mode" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val session = Menu(player).open()
+            fixture.tick()
+            player.eventNode().addListener(PlayerGameModeChangeEvent::class.java) { it.isCancelled = true }
+            fixture.clear()
+
+            session.close()
+
+            player.gameMode shouldBe GameMode.SPECTATOR
+            player.isAllowFlying shouldBe true
+            fixture.sent<ChangeGameStatePacket>().last().value() shouldBe GameMode.SPECTATOR.ordinal.toFloat()
+            fixture
+                .sent<PlayerInfoUpdatePacket>()
+                .last()
+                .entries()
+                .single()
+                .gameMode() shouldBe GameMode.SPECTATOR
+        }
+
+        "spawning into the same instance after a configuration phase ends the window" {
+            val fixture = FullscreenFixture()
+            val player = fixture.player
+            val menu = Menu(player)
+            menu.open()
+            fixture.tick()
+
+            fixture.send(StartConfigurationPacket())
+            menu.closes shouldBe 0
+            EventDispatcher.call(PlayerSpawnEvent(player, player.instance, true))
+
+            menu.closes shouldBe 1
+            player.gameMode shouldBe GameMode.SURVIVAL
         }
 
         "sneaking leaves the window and restores the player" {
@@ -895,13 +1148,26 @@ private class Menu(
     val scrolls = mutableListOf<Int>()
     val prompts = mutableListOf<String?>()
     val edits = mutableListOf<String>()
+
+    /** The names of the clicks and scrolls reported, in order. */
+    val inputs = mutableListOf<String>()
+
+    /** [isOpen] as each prompt reported. */
+    val openInPrompt = mutableListOf<Boolean>()
+    var askAgain: () -> Unit = {}
     var closes = 0
     val closed get() = closes > 0
 
     override fun FullscreenScope.bind() {
-        button("press") { clicks += it }
+        button("press") {
+            clicks += it
+            inputs += "click"
+        }
         rightClick { rightClicks += it }
-        scroll { scrolls += it }
+        scroll {
+            scrolls += it
+            inputs += "scroll"
+        }
     }
 
     fun dialog(
@@ -909,6 +1175,7 @@ private class Menu(
         then: () -> Unit = {},
     ) = promptTextDialog(initial = initial) {
         prompts += it
+        openInPrompt += isOpen
         then()
     }
 
@@ -956,10 +1223,19 @@ private class FullscreenFixture {
         connection.delivered.clear()
     }
 
-    fun tick() = player.scheduler().processTick()
+    /** Confirms every teleport sent so far, as the client does on receiving them. */
+    fun confirmTeleports() = player.refreshReceivedTeleportId(player.lastSentTeleportId)
+
+    /** Runs the player's scheduled work and tick event, with every teleport confirmed. */
+    fun tick() {
+        confirmTeleports()
+        player.scheduler().processTick()
+        EventDispatcher.call(PlayerTickEvent(player))
+    }
 
     /** Clicks the menu's button, at canvas pixel (5, 5), and runs the end of the player's tick. */
     fun clickCanvas() {
+        confirmTeleports()
         receive(ClientAttackPacket(0))
         receive(ClientPlayerRotationPacket(-44f, -24.375f, 0.toByte()))
         player.scheduler().processTickEnd()
@@ -1079,13 +1355,11 @@ private fun manifest(mode: FullscreenMode): WindowManifest {
             hitMargin = 1,
             displayScale = 256.0,
             markerAlpha = 253,
-            cursor = CursorEntry(text = "C", marker = "#a7fc00", width = 8, height = 12),
+            cursor = CursorEntry(text = "C", marker = "#a7fc00"),
             backdrop = "B",
             overlayMarker = "#a3f800",
             hudHiddenWorldAge = -1_000_000_001,
             promptWorldAge = -999_795_201,
-            hudStripHeight = 56,
-            hudStripHalfWidth = 96,
             hudMaxHealth = 20,
             horse = HorseEntry(listOf(0.0, -1.75, 3.0), "window:fullscreen/horse_cursor"),
         )
@@ -1100,10 +1374,10 @@ private fun manifest(mode: FullscreenMode): WindowManifest {
             mapOf(
                 "menu" to
                     FullscreenEntry(
-                        surface = FullscreenSurfaceEntry("fullscreen", mode, listOf(480, 270)),
+                        surface = FullscreenSurfaceEntry("fullscreen", mode),
                         static = "S",
                         staticMarker = "#a00400",
-                        controls = mapOf("press" to ControlEntry(0, 5, 5, 20, 10, action = "press", hover = false)),
+                        controls = mapOf("press" to ControlEntry(5, 5, 20, 10, action = "press")),
                     ),
             ),
         fullscreenCanvas = canvas,

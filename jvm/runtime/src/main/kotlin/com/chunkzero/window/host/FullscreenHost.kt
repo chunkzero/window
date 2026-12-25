@@ -5,6 +5,7 @@ import com.chunkzero.window.FullscreenDefinition
 import net.kyori.adventure.text.Component
 
 /** The server side of full-screen windows for one player: takes over their view and input while one is open. */
+@ExperimentalFullscreenApi
 public interface FullscreenHost {
     /**
      * Shows full-screen window [definition], drawn by the glyph runs [content], to this host's player, and reports
@@ -29,7 +30,11 @@ public interface FullscreenHost {
 }
 
 /** A full-screen window a [FullscreenHost] shows to its player. */
+@ExperimentalFullscreenApi
 public interface OpenFullscreen {
+    /** Whether the window is still showing; already false when its end reports `null` to an open prompt. */
+    public val isOpen: Boolean
+
     /** The player's latency in milliseconds. */
     public val latencyMillis: Int
 
@@ -57,7 +62,6 @@ public interface OpenFullscreen {
      * [promptOpen] by the time [onDone] runs, so [onDone] may open the next prompt. On a closed window, or when the host
      * cannot show the prompt, this reports `null` at once.
      */
-    @ExperimentalFullscreenApi
     public fun promptText(
         initial: String,
         onEdit: (String) -> Unit,
@@ -67,9 +71,10 @@ public interface OpenFullscreen {
     /**
      * Shows a dialog titled [title] over the canvas with a text field holding [initial] and a Confirm and a Cancel
      * button, and reports the outcome to [onDone] exactly once, on the player's thread: the field's text on Confirm,
-     * `null` on Cancel, and `null` when another prompt replaces this one, a server container opens over the dialog, or
-     * the window ends. The dialog closes with the button, back to the canvas, and cannot be dismissed with Escape. The
-     * text holds at most 256 characters; [initial] is cut to fit. The HUD stays hidden while the dialog is open.
+     * `null` on Cancel, and `null` when another prompt replaces this one, the server takes the dialog off the client (by
+     * opening a container, showing or clearing a dialog, or closing a container under it), or the window ends. The
+     * dialog closes with the button, back to the canvas, and cannot be dismissed with Escape. The text holds at most 256
+     * characters; [initial] is cut to fit. The HUD stays hidden while the dialog is open.
      *
      * Replacement and [onDone] timing are as for [promptText].
      */
@@ -81,15 +86,19 @@ public interface OpenFullscreen {
 
     /**
      * Server-initiated close: stops listening, takes an open prompt off the client, removes the display, restores the
-     * player's game mode, abilities, position, held slot, and HUD, and only then reports `null` to the open prompt. Does
-     * not call [FullscreenListener.onClose].
+     * player's game mode, abilities, position, and HUD, keeping any game mode, position, or held slot the server set
+     * meanwhile, and only then reports `null` to the open prompt. Does not call [FullscreenListener.onClose].
      */
     public fun close()
 }
 
 /** Input from a player viewing a full-screen window. */
+@ExperimentalFullscreenApi
 public interface FullscreenListener {
-    /** The player turned to [yaw] and [pitch] degrees; yaw is not wrapped. */
+    /**
+     * The player turned to [yaw] and [pitch] degrees; yaw is not wrapped. Neither this nor clicks are reported until the
+     * client faces the canvas centre.
+     */
     public fun onLook(
         yaw: Float,
         pitch: Float,
@@ -103,13 +112,15 @@ public interface FullscreenListener {
 
     /**
      * The client's held slot moved by [steps], from -4 to 4 and never 0, taken the shortest way around the hotbar;
-     * positive steps move right. The scroll wheel and the number keys both move it, at most once per tick.
+     * positive steps move right. The scroll wheel and the number keys both move it, at most once per tick. Reported in
+     * order with the clicks of the same tick.
      */
     public fun onScroll(steps: Int)
 
     /**
-     * The player left the window, by sneaking or disconnecting. Listening has stopped, the player is restored unless
-     * they disconnected, and an open prompt has been reported `null`.
+     * The window ended without [OpenFullscreen.close]: the player sneaked, died, or disconnected, or the server moved
+     * them elsewhere. Listening has stopped, the player is restored (only on the server if they disconnected), and an
+     * open prompt has been reported `null`.
      */
     public fun onClose()
 }

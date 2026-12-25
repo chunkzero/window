@@ -34,7 +34,7 @@
 use std::fmt::Write as _;
 
 use crate::compose::Texture;
-use crate::geometry::{Point, Rect, Size};
+use crate::geometry::{Point, Size};
 use crate::ir::Rgb;
 
 pub mod horse;
@@ -238,16 +238,11 @@ pub(crate) fn backdrop_texture() -> Texture {
     texture
 }
 
-/// The include: the contract's constants, the color table `colors`, the control rects `controls` in canvas pixels,
-/// and the functions decoding markers and mapping rotation to the cursor.
-pub(crate) fn include(colors: &[(Rgb, u8)], controls: &[Rect], cursor_size: Size) -> String {
+/// The include: the contract's constants, the color table `colors`, and the functions decoding markers and mapping
+/// rotation to the cursor.
+pub(crate) fn include(colors: &[(Rgb, u8)], cursor_size: Size) -> String {
     let rgba = |(color, alpha): &(Rgb, u8)| format!("vec4({}.0, {}.0, {}.0, {alpha}.0)", color.r, color.g, color.b);
     let colors_glsl = colors.iter().map(rgba).collect::<Vec<_>>().join(", ");
-    let rects: Vec<String> = controls
-        .iter()
-        .map(|rect| format!("vec4({}.0, {}.0, {}.0, {}.0)", rect.x, rect.y, rect.width, rect.height))
-        .collect();
-    let rects = if rects.is_empty() { "vec4(0.0)".to_string() } else { rects.join(", ") };
     let mut out = String::new();
     let _ = write!(
         out,
@@ -280,10 +275,6 @@ const vec2 WINDOW_FS_HUD_STRIP = vec2({strip_half_width}.0, {strip_height}.0);
 // Marker colors with their alpha, 0-255 per channel; index 0 is white. Only backdrops are translucent.
 const int WINDOW_FS_COLOR_COUNT = {color_count};
 const vec4 WINDOW_FS_COLORS[{color_count}] = vec4[]({colors_glsl});
-
-// Every full-screen control rect (x, y, width, height) in canvas pixels, by the control's manifest index.
-const int WINDOW_FS_CONTROL_COUNT = {control_count};
-const vec4 WINDOW_FS_CONTROLS[{control_slots}] = vec4[]({rects});
 
 int window_fs_payload(vec4 color) {{
     ivec3 rgb = ivec3(round(color.rgb * 255.0));
@@ -337,8 +328,6 @@ vec2 window_fs_cursor_at(float yaw, float pitch) {{
         strip_half_width = HUD_STRIP_HALF_WIDTH,
         strip_height = HUD_STRIP_HEIGHT,
         color_count = colors.len(),
-        control_count = controls.len(),
-        control_slots = controls.len().max(1),
     );
     out
 }

@@ -53,13 +53,16 @@ pub(super) fn render(
     w.doc(format_args!("Typed view for the `{name}` {}. Implement the abstract members.", base.noun));
     let empty = handles.iter().all(|handle| handle.member.is_empty());
     let keyword = if empty { "open" } else { "abstract" };
+    let fullscreen = base.host == ViewHost::Fullscreen;
+    if fullscreen {
+        w.line("@ExperimentalFullscreenApi");
+    }
     w.open(format_args!(
         "public {keyword} class {class_name}{type_params}{params} : {prefix}View{type_args}({definition}{host}) {{"
     ));
     for handle in handles {
         handle.declare(&mut w, item);
     }
-    let fullscreen = base.host == ViewHost::Fullscreen;
     if fullscreen {
         w.doc("Handle a scroll of the wheel, as the signed steps the hotbar selection moved.");
         w.line("protected open fun onScroll(steps: Int) {}");
@@ -99,6 +102,7 @@ fn imports(base: &ViewBase, target: KotlinTarget, handles: &[HandleMember]) -> V
     let mut imports: Vec<String> = [
         (base.host == ViewHost::Window && host.is_none(), "com.chunkzero.window.host.WindowHost"),
         (base.host == ViewHost::Fullscreen && host.is_none(), "com.chunkzero.window.host.FullscreenHost"),
+        (base.host == ViewHost::Fullscreen, naming::EXPERIMENTAL_FULLSCREEN),
         (base.host == ViewHost::Fullscreen, "com.chunkzero.window.FullscreenClick"),
         (host.is_some(), "net.minestom.server.entity.Player"),
         (host.is_some() && base.host == ViewHost::Window, "net.minestom.server.item.ItemStack"),

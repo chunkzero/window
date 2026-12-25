@@ -1,5 +1,6 @@
 package com.chunkzero.window.minestom
 
+import com.chunkzero.window.ExperimentalFullscreenApi
 import com.chunkzero.window.FullscreenDefinition
 import com.chunkzero.window.host.FullscreenHost
 import com.chunkzero.window.host.FullscreenListener
@@ -14,7 +15,11 @@ import net.minestom.server.entity.Player
  * While a full-screen window is open, the server keeps the player in spectator mode and tells only their client it is
  * in survival, so clicks and the scroll wheel reach the server. The player listens on a child of their event node, and
  * scheduled work runs on their scheduler, so change Window state for this player from the thread that ticks them.
+ *
+ * A player who disconnects gets their game mode, abilities, and position back during `PlayerDisconnectEvent`. Listeners
+ * added directly to the global event handler run before that, so save players from a listener on a child node of it.
  */
+@ExperimentalFullscreenApi
 public class MinestomFullscreenHost(
     public val player: Player,
 ) : FullscreenHost {

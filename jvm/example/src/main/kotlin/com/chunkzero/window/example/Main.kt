@@ -1,5 +1,6 @@
 package com.chunkzero.window.example
 
+import com.chunkzero.window.ExperimentalFullscreenApi
 import com.chunkzero.window.HudChannel
 import com.chunkzero.window.HudStack
 import com.chunkzero.window.HudView
@@ -130,7 +131,8 @@ private fun registerShopAccess(market: Market) {
     }
 }
 
-/** `/lobby` opens the full-screen lobby, `/lookout` the horse-mode lookout, and `/store` the horse-mode storefront; sneak to leave. */
+/** `/lobby` opens the full-screen lobby, `/lookout` the locked-mode lookout, and `/store` the locked-mode storefront; sneak to leave. */
+@OptIn(ExperimentalFullscreenApi::class)
 private fun registerFullscreens(market: Market) {
     val lobby = Command("lobby")
     lobby.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyLobby(it).open() } }

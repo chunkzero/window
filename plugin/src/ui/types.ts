@@ -12,9 +12,9 @@ export type ContainerKind =
 export type HudChannel = "actionbar" | "bossbar" | "sidebar";
 /**
  * How a full-screen window's cursor follows the mouse. `"unlocked"` keeps the camera on the player, so the world turns
- * behind the UI as they aim; `"horse"` locks the view.
+ * behind the UI as they aim; `"locked"` locks the view.
  */
-export type FullscreenMode = "unlocked" | "horse";
+export type FullscreenMode = "unlocked" | "locked";
 export type SlotArea = "container" | "player";
 export type SlotSection = "container" | "player" | "hotbar";
 export type SlotRectClaim = "none" | "all" | "unowned";

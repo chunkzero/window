@@ -20,6 +20,7 @@ import net.kyori.adventure.text.Component
  *
  * @throws IllegalArgumentException if [manifest] has no full-screen window [name] (listing the known names).
  */
+@ExperimentalFullscreenApi
 public class FullscreenDefinition(
     internal val manifest: WindowManifest,
     /** The full-screen window name. */

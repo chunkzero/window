@@ -52,15 +52,11 @@ pub struct FullscreenSurfaceEntry {
     pub kind: String,
     /// How the cursor follows the mouse.
     pub mode: FullscreenMode,
-    /// Canvas size `[width, height]`.
-    pub size: [u32; 2],
 }
 
 /// A clickable or hoverable rect of a full-screen window.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ControlEntry {
-    /// The control's index in the shader include's `WINDOW_FS_CONTROLS`, unique across the pack.
-    pub index: u32,
     /// Left edge (canvas pixels).
     pub x: i32,
     /// Top edge (canvas pixels).
@@ -75,10 +71,8 @@ pub struct ControlEntry {
     /// The runtime action, such as `window:close`, run when no handler is bound to [`Self::action`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_action: Option<String>,
-    /// Whether the control is outlined while the cursor is over it.
-    pub hover: bool,
     /// The control's hover outline, net-zero from the line origin, which the runtime sends in the overlay marker
-    /// while the cursor is over the control. Present when [`Self::hover`] is set.
+    /// while the cursor is over the control. Absent for a control that is not outlined.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<String>,
     /// The control's tooltip, which the runtime sends while the cursor is over the control.
@@ -132,10 +126,6 @@ pub struct FullscreenCanvasEntry {
     pub hud_hidden_world_age: i64,
     /// The world age the server sends while the keyboard text prompt's anvil is open, which also hides the anvil.
     pub prompt_world_age: i64,
-    /// The HUD strip's height in GUI pixels, from the bottom of the screen.
-    pub hud_strip_height: u32,
-    /// Half the HUD strip's width in GUI pixels, either side of the screen's center.
-    pub hud_strip_half_width: u32,
     /// The most max health the client is told while the HUD is hidden.
     pub hud_max_health: u32,
     /// The horse of horse-mode windows, present when the pack has one.
@@ -159,8 +149,4 @@ pub struct CursorEntry {
     pub text: String,
     /// The marker color [`Self::text`] is sent in.
     pub marker: String,
-    /// Width in canvas pixels.
-    pub width: u32,
-    /// Height in canvas pixels.
-    pub height: u32,
 }

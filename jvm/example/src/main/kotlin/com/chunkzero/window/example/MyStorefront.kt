@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFullscreenApi::class)
+
 package com.chunkzero.window.example
 
 import com.chunkzero.window.ExperimentalFullscreenApi
@@ -25,6 +27,9 @@ class MyStorefront(
     private var sort by state(Sort.FEATURED)
     private var amount by state(1)
 
+    /** The product [amount] is for. */
+    private var amountFor: Product? = null
+
     /** Quantities by product id, in the order they were first added. */
     private var cart by state(mapOf<String, Int>())
     private var wheelOnCatalog by state(true)
@@ -40,6 +45,7 @@ class MyStorefront(
 
     override fun onOpen() {
         coins = market.balanceOf(player)
+        resetAmount()
     }
 
     override fun onClose() {
@@ -54,7 +60,6 @@ class MyStorefront(
     override fun storeHasSearch(): Boolean = searching || query.isNotEmpty()
 
     /** Lets the player type the query in place; the grid filters as they type, until they press Escape. */
-    @OptIn(ExperimentalFullscreenApi::class)
     override fun onStoreFind(click: FullscreenClick) {
         searching = true
         promptText(query, onEdit = ::search) { text ->
@@ -114,7 +119,7 @@ class MyStorefront(
     ) {
         wheelOnCatalog = true
         if (catalog.selectAt(index) == null) return
-        amount = 1
+        resetAmount()
         storePane = StorePane.DETAILS
     }
 
@@ -307,10 +312,16 @@ class MyStorefront(
         catalogChanged()
     }
 
-    /** Shows the top of the grid; the selection stays while it survives the change. */
+    /** Shows the top of the grid; the selection and its quantity stay while the product survives the change. */
     private fun catalogChanged() {
         catalog.first()
         wheelOnCatalog = true
+        if (selected != amountFor) resetAmount()
+    }
+
+    private fun resetAmount() {
+        amount = 1
+        amountFor = selected
     }
 
     /** Pays [price] from the wallet, or explains the shortfall. */

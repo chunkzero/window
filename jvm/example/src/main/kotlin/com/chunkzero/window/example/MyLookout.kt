@@ -1,10 +1,12 @@
 package com.chunkzero.window.example
 
+import com.chunkzero.window.ExperimentalFullscreenApi
 import com.chunkzero.window.FullscreenClick
 import com.chunkzero.window.example.generated.LookoutFullscreen
 import net.minestom.server.entity.Player
 
-/** The horse-mode lookout: each Charge click fills a quarter of the signal bar, and a full bar starts over. */
+/** The locked-mode lookout: each Charge click fills a quarter of the signal bar, and a full bar starts over. */
+@OptIn(ExperimentalFullscreenApi::class)
 class MyLookout(
     player: Player,
 ) : LookoutFullscreen(player) {

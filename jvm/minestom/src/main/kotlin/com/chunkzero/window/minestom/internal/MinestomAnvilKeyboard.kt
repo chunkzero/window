@@ -151,9 +151,9 @@ internal class MinestomAnvilKeyboard(
     }
 
     private fun edit(name: String) {
-        val typed = name.filter { it >= ' ' && it != '\u007f' && it != '§' }.take(MAX_LENGTH)
-        if (typed == field) return
-        field = typed
+        val text = typed(name, MAX_LENGTH)
+        if (text == field) return
+        field = text
         events.onEdit(field)
     }
 

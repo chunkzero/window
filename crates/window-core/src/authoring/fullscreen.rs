@@ -28,10 +28,10 @@ impl FullscreenDto {
         let handles = collect_handles(&mut children, &owner, false)?;
         let mode = match self.mode.as_deref() {
             None | Some("unlocked") => FullscreenMode::Unlocked,
-            Some("horse") => FullscreenMode::Horse,
+            Some("locked") => FullscreenMode::Horse,
             Some(other) => {
                 return Err(Error::Validation(format!(
-                    "{owner} has unknown mode `{other}`; valid modes: unlocked, horse"
+                    "{owner} has unknown mode `{other}`; valid modes: unlocked, locked"
                 )));
             }
         };

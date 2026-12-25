@@ -5,7 +5,7 @@
 //! Only what the anvil draws is hidden, so chat, titles, the action bar, and HUD panes overlapping its rect stay:
 //!
 //! - GUI sprites (`core/position_tex_color`) anywhere inside the anvil's rect, since none of those overlays use
-//!   sprites;
+//!   sprites, except ones covering the whole GUI, such as the vignette;
 //! - GUI fills (`core/gui`): the screen's dimming gradient, quick-craft highlights over the anvil's slots, and
 //!   anything in the rename field's band, where the caret and selection draw;
 //! - GUI text (`core/text`): the rename field's band and the label bands.
@@ -202,9 +202,10 @@ pub(super) const PROMPT_TEXT_FRAGMENT_CLIP: &str = "
     }
 #endif";
 
-/// Runs first in the sprite fragment `main`: hides GUI sprites anywhere in the anvil's rect.
+/// Runs in the sprite fragment `main`, once `overlay` tells whether the quad covers the whole GUI: hides any other GUI
+/// sprite anywhere in the anvil's rect.
 pub(super) const PROMPT_SPRITE_FRAGMENT_CLIP: &str = "
-    if (window_prompt_in(vec4(vec2(0.0), WINDOW_PROMPT_ANVIL))) {
+    if (!overlay && window_prompt_in(vec4(vec2(0.0), WINDOW_PROMPT_ANVIL))) {
         discard;
     }";
 

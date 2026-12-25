@@ -11,6 +11,7 @@ import kotlin.math.abs
  * The full-screen lobby: a paged world list moved by the arrows or the scroll wheel, a foundry name edited in place on
  * its plate, and a ready flag flipped by right clicking anywhere.
  */
+@OptIn(ExperimentalFullscreenApi::class)
 class MyLobby(
     player: Player,
 ) : LobbyFullscreen(player) {
@@ -60,7 +61,6 @@ class MyLobby(
     }
 
     /** Edits the name in place: the plate shows the text as it is typed, until the player presses Escape. */
-    @OptIn(ExperimentalFullscreenApi::class)
     override fun onRename(click: FullscreenClick) {
         draft = name
         promptText(name, onEdit = { draft = it }) { text ->

@@ -34,7 +34,7 @@ class FullscreenMappingTest :
         }
 
         "a hit grows the control by the margin" {
-            val control = ControlEntry(index = 0, x = 10, y = 20, width = 4, height = 2, hover = true)
+            val control = ControlEntry(x = 10, y = 20, width = 4, height = 2)
             mapping.hits(control, CanvasPoint(13, 21)) shouldBe true
             mapping.hits(control, CanvasPoint(14, 21)) shouldBe false
             mapping.hits(control, CanvasPoint(14, 22), canvas.hitMargin) shouldBe true
