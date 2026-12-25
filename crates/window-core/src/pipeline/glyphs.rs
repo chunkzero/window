@@ -78,13 +78,14 @@ fn layers(
 
 /// Allocate codepoints across the whole build: one key per static, case, or art layer composite
 /// with content, one per glyph of a bar's fill, one per runtime sprite when any window uses sprites, the hover
-/// outline keys `hover`, and the built-in full-screen glyphs and control outlines and tooltip panels when there are
+/// outline keys `hover`, and the built-in full-screen glyphs and control hovers and tooltip panels when there are
 /// full-screen windows.
 pub(super) fn allocate_codepoints(
     windows: &[&LaidOutWindow],
     huds: &[&LaidOutHud],
     fullscreens: &[&LaidOutFullscreen],
     composites: &Composites,
+    textures: &BTreeMap<String, Texture>,
     runtime_sprites: Option<&BTreeMap<String, RuntimeSpriteAsset>>,
     hover: impl Iterator<Item = String>,
 ) -> Result<BTreeMap<String, u32>> {
@@ -97,8 +98,8 @@ pub(super) fn allocate_codepoints(
     }
     for (f, layers) in fullscreens.iter().zip(&composites.fullscreens) {
         layer_keys(&mut keys, &fullscreen_key_prefix(&f.name), &f.switches, &f.art, layers, true);
-        for (_, key, outline) in super::fullscreen::outlines(f) {
-            composite_keys(&mut keys, key, &outline, true);
+        for (_, key, hover) in super::fullscreen::hovers(f, textures)? {
+            composite_keys(&mut keys, key, &hover, true);
         }
         for (key, panel) in super::fullscreen::tooltip_panels(f) {
             composite_keys(&mut keys, key, &panel, true);

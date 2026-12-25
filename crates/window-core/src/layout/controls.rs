@@ -70,6 +70,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
             None => format!("region `{name}`"),
         };
         self.check_inside_bounds(rect, &source)?;
+        let hover = region.hover.as_ref().map(|hover| self.hover_ir(hover, rect, &source)).transpose()?;
         if self.target.container_kind().is_none() && region.item_model.is_some() {
             return Err(self.target.layout_err(format!(
                 "{source} sets `item_model`, which draws the hitbox item of inventory slots, and a {} has none",
@@ -86,7 +87,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
             unowned: false,
             default_action: region.default_action.clone(),
             hitbox,
-            hover: region.hover,
+            hover,
             source,
         });
         Ok(())

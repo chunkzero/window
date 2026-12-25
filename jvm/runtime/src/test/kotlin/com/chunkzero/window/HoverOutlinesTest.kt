@@ -12,7 +12,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 
 class HoverOutlinesTest :
     StringSpec({
-        val hover = HoverEntry(text = "󰀊", x = -80, y = -66)
+        val hover = HoverEntry(text = "󰀊")
 
         fun shadowOf(tooltip: TooltipEntry): ShadowColor {
             val manifest =
@@ -57,7 +57,7 @@ class HoverOutlinesTest :
             return host.container.items
         }
 
-        "the outline leads the tooltip title and its shadow color places it and sizes the tooltip" {
+        "the outline leads the tooltip title and its shadow color holds the tooltip's size" {
             val item = hitboxes().getValue(SlotRef(SlotArea.CONTAINER, 0)) as WindowItem.Hitbox
             val tooltip = item.tooltip!!
             val glyph = tooltip.title.children().first() as TextComponent
@@ -65,7 +65,7 @@ class HoverOutlinesTest :
             glyph.content() shouldBe hover.text
             glyph.font()!!.asString() shouldBe "window:ui"
             // 50 letters of 6 px are 300 px wide: 44 in blue, 1 in the top bits of alpha over 2 lines plus 1.
-            glyph.shadowColor() shouldBe ShadowColor.shadowColor(48, 62, 44, 35)
+            glyph.shadowColor() shouldBe ShadowColor.shadowColor(0, 0, 44, 35)
             PlainTextComponentSerializer.plainText().serialize(tooltip.title) shouldBe hover.text + "Buy"
             tooltip.lines.size shouldBe 1
             item.tooltipStyle shouldBe null
@@ -77,19 +77,19 @@ class HoverOutlinesTest :
             val glyph = item.tooltip!!.title as TextComponent
 
             glyph.content() shouldBe hover.text
-            glyph.shadowColor() shouldBe ShadowColor.shadowColor(48, 62, 0, 1)
+            glyph.shadowColor() shouldBe ShadowColor.shadowColor(0, 0, 0, 1)
             item.tooltip.lines shouldBe emptyList()
             item.tooltipStyle!!.asString() shouldBe "window:hover"
             items.containsKey(SlotRef(SlotArea.CONTAINER, 2)) shouldBe false
         }
 
         "a tooltip the server cannot measure or that overflows the encoding gets size zero, so nothing is cut out" {
-            val zero = ShadowColor.shadowColor(48, 62, 0, 1)
+            val zero = ShadowColor.shadowColor(0, 0, 0, 1)
 
             shadowOf(TooltipEntry(title = "<lang:item.minecraft.paper>")) shouldBe zero
             shadowOf(TooltipEntry(title = "Loot", lines = List(29) { "line" })) shouldBe zero
             // The widest and longest tooltip that is cut out: 1800 px over 29 lines, alpha 254.
             shadowOf(TooltipEntry(title = "a".repeat(300), lines = List(28) { "line" })) shouldBe
-                ShadowColor.shadowColor(48, 62, 8, 254)
+                ShadowColor.shadowColor(0, 0, 8, 254)
         }
     })

@@ -13,6 +13,8 @@ export type {
     GridFlow,
     GridLine,
     FullscreenMode,
+    Hover,
+    HoverArt,
     HudChannel,
     HudShader,
     HudShaderPoint,

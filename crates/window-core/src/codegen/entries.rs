@@ -263,7 +263,7 @@ pub(super) fn region_entry_expr(region: &RegionEntry, level: usize) -> String {
 }
 
 fn hover_entry_expr(hover: &HoverEntry, level: usize) -> String {
-    Call::new("HoverEntry", level).arg("text", kt_string(&hover.text)).arg("x", hover.x).arg("y", hover.y).finish()
+    Call::new("HoverEntry", level).arg("text", kt_string(&hover.text)).finish()
 }
 
 fn optional_hitbox_expr(hitbox: Option<&Hitbox>, level: usize) -> String {
