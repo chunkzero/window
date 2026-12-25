@@ -11,6 +11,7 @@ use crate::surface::ContainerKind;
 mod flex;
 mod generated;
 
+pub(crate) use flex::box_style;
 pub use flex::{FlexBox, ItemLayout, LayoutChild, Region, SlotSection, Switch, SwitchCase};
 pub use generated::{GeneratedKind, GeneratedStyle};
 

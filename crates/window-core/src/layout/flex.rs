@@ -17,7 +17,7 @@ use super::{Solver, debug_name_of, pos_of};
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::{SlotGridPattern, SlotPattern, SlotRectClaim, SlotRectPattern};
 use crate::ir::{Layer, SwitchCaseIr, SwitchIr};
-use crate::model::{Element, FlexBox, ItemLayout, SlotSection, Switch};
+use crate::model::{Element, FlexBox, ItemLayout, SlotSection, Switch, box_style};
 use crate::{Error, Result};
 
 /// A leaf's context is its content width: the text width of a static label without a `width`.
@@ -137,7 +137,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
 
     fn add_switch_node(&self, tree: &mut Tree, switch: &Switch, item: Option<&ItemLayout>) -> Result<NodeId> {
         self.check_switch(switch)?;
-        let mut style = taffy::Style { display: taffy::Display::Grid, ..Default::default() };
+        let mut style = taffy::Style { display: taffy::Display::Grid, ..box_style() };
         if let Some(item) = item {
             if let Some(pos) = switch.pos {
                 absolute_at(&mut style, pos);
@@ -169,7 +169,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     /// and grows along a horizontal parent, and static text keeps its text width in a horizontal parent and
     /// otherwise stretches with that width as its content. Other leaves keep their measured size.
     fn add_leaf(&self, tree: &mut Tree, el: &Element, item: &ItemLayout, horizontal: bool) -> Result<NodeId> {
-        let mut style = taffy::Style { flex_shrink: 0.0, ..Default::default() };
+        let mut style = taffy::Style { flex_shrink: 0.0, ..box_style() };
         let mut content_width = None;
         match el {
             _ if fills_box(el) => {
