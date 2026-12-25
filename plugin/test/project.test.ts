@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { flag, selection, text } from "../src/bind/index.ts";
+import { collection, flag, items, selection, text } from "../src/bind/index.ts";
 import { defineWindows, preview, texture } from "../src/ui/index.ts";
 import * as raw from "../src/raw/index.ts";
 import type { WindowDocument } from "../src/ui/document.ts";
@@ -13,7 +13,16 @@ import {
     generate,
     resourceTexturePath,
 } from "../src/project.ts";
-import type { CompileOutput, KotlinOptions, SourceFile, WindowContext, WindowOptions } from "../src/project.ts";
+import type {
+    CompileOutput,
+    KotlinOptions,
+    Previewer,
+    ReadClientAssets,
+    RenderPreviews,
+    SourceFile,
+    WindowContext,
+    WindowOptions,
+} from "../src/project.ts";
 
 const encoder = new TextEncoder();
 const bytes = (text: string): Uint8Array => encoder.encode(text);
@@ -49,6 +58,11 @@ function fake(
         emitOutput: (root, path) => outputs.push([root, path]),
     };
     return { ctx, emitted, outputs, removed };
+}
+
+/** Previews through `render`, reading the client through `read` when one is given. */
+function previewer(render: RenderPreviews, read?: ReadClientAssets, itemFiles: Previewer["itemFiles"] = () => []) {
+    return { render, itemFiles, openClient: () => read ?? assert.fail("the client must not be read") };
 }
 
 const shop = raw.ui({ name: "shop", container: "generic_9x6" });
@@ -302,7 +316,7 @@ test("previews are rendered into the previews output only when it is configured"
     };
 
     const configured = fake(entry(true), {}, { previews: { output: "build/previews" } });
-    generate(configured.ctx, () => output, render);
+    generate(configured.ctx, () => output, previewer(render));
     assert.deepEqual(configured.outputs, [["previews", "shop.png"]]);
     assert.deepEqual(configured.emitted.size, 0);
     assert.deepEqual(JSON.parse(rendered[0]!), [
@@ -325,10 +339,10 @@ test("previews are rendered into the previews output only when it is configured"
     ]);
 
     const never = () => assert.fail("previews must not render");
-    generate(fake(entry(false), {}, { previews: { output: "build/previews" } }).ctx, () => output, never);
+    generate(fake(entry(false), {}, { previews: { output: "build/previews" } }).ctx, () => output, previewer(never));
     assert.equal(warn.mock.callCount(), 0);
     const unconfigured = fake(entry(true));
-    generate(unconfigured.ctx, () => output, never);
+    generate(unconfigured.ctx, () => output, previewer(never));
     assert.deepEqual(unconfigured.outputs, []);
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /2 previews are declared, but `previews.output` is not set/);
 
@@ -349,7 +363,7 @@ test("previews get the client's font files, or none and a warning when they cann
             received.push(client);
             return [];
         };
-        generate(fake(entry, {}, { previews }).ctx, () => assert.fail("nothing is compiled"), render, read);
+        generate(fake(entry, {}, { previews }).ctx, () => assert.fail("nothing is compiled"), previewer(render, read));
     };
 
     build(undefined, () => assert.fail("nothing is read without `previews.assets`"));
@@ -360,6 +374,52 @@ test("previews get the client's font files, or none and a warning when they cann
     });
     assert.deepEqual(received, [[], [font], []]);
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /`previews.assets` cannot be read: no such file/);
+});
+
+test("previewed items are fetched until none names another file, from the pack before the client", (t) => {
+    t.mock.method(console, "warn", () => assert.fail("nothing warns"));
+    const [icon, stock] = [items("icon"), collection("stock")];
+    const entry = {
+        "window/index.ts": defineWindows({
+            previews: [
+                preview(shop, [
+                    [icon, "diamond"],
+                    [stock, { items: ["minecraft:stone"] }],
+                ]),
+            ],
+        }),
+    };
+    const { ctx, emitted } = fake(entry, {}, { previews: { output: "build/previews", assets: "minecraft/client" } });
+    emitted.set("model.json", bytes("pack"));
+    const paths = (files: SourceFile[]) => files.map((file) => file.path);
+    const reads: string[][] = [];
+    const read = (_source: string, wanted: string[]) => {
+        reads.push(wanted);
+        return wanted.filter((path) => path !== "absent.png").map((path) => ({ path, contents: bytes("client") }));
+    };
+    const itemFiles = (files: SourceFile[], previews: string) => {
+        assert.deepEqual(JSON.parse(previews)[0].state, [
+            { handle: "icon", value: { item: "diamond" } },
+            { handle: "stock", value: { items: ["minecraft:stone"] } },
+        ]);
+        const named = paths(files).includes("model.json") ? ["texture.png", "absent.png"] : ["model.json"];
+        return named.filter((path) => !paths(files).includes(path));
+    };
+    let received: SourceFile[] = [];
+    const render = (_json: string, _files: SourceFile[], client: SourceFile[]) => {
+        received = client;
+        return [];
+    };
+    generate(ctx, () => assert.fail("nothing is compiled"), previewer(render, read, itemFiles));
+
+    assert.deepEqual(reads.slice(1), [[], ["texture.png", "absent.png"]]);
+    assert.deepEqual(
+        received.slice(-2).map((file) => [file.path, new TextDecoder().decode(file.contents)]),
+        [
+            ["model.json", "pack"],
+            ["texture.png", "client"],
+        ],
+    );
 });
 
 test("the plugin reads a client directory itself, but the directory around a jar", () => {
@@ -378,13 +438,13 @@ test("previews of a target no document lists are rendered against an empty proje
         return [];
     };
 
-    generate(fake(entry, {}, { previews: { output: "build/previews" } }).ctx, compile, render);
+    generate(fake(entry, {}, { previews: { output: "build/previews" } }).ctx, compile, previewer(render));
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0]!.previews, [{ name: "shop", target: { kind: "window", name: "shop" }, state: [] }]);
     assert.deepEqual(calls[0]!.project.windows ?? [], []);
     assert.deepEqual(calls[0]!.project.huds ?? [], []);
 
-    generate(fake(entry).ctx, compile, render);
+    generate(fake(entry).ctx, compile, previewer(render));
     assert.equal(calls.length, 1);
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /1 previews are declared, but `previews.output` is not set/);
 });

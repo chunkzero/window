@@ -195,8 +195,8 @@ Each entry's value is typed by its handle, and a handle the entry omits takes it
 | `tint`       | one of its palette entry names       | its first palette entry                    |
 | `fraction`   | a number from 0 to 1                 | `1`: the bar is full                       |
 | `sprite`     | a catalog sprite name, of its `only` | no sprite                                  |
-| `items`      | whether the slot holds an item       | `true`                                     |
-| `collection` | `{ count?, selected? }`              | every cell holds an item; none is selected |
+| `items`      | an item id, or whether it holds one  | `true`: some item                          |
+| `collection` | `{ count?, items?, selected? }`      | every cell holds an item; none is selected |
 | `input`      | the typed string                     | the input's `initial`                      |
 
 An [indexed handle](#indexed-handles-and-repeaters) takes a list with one value per member, nested once per dimension
@@ -217,9 +217,9 @@ that bleeds outside it, on a transparent background. What it shows:
   Mojang's glyph bitmaps, so each character is drawn as its `small_caps` glyph, centered in and clipped to the real
   glyph's width, or as a box when `small_caps` has no glyph for it. Advances are the real ones for the characters Window
   knows the width of, so that text occupies exactly the box it does in game, but the lettering differs. With
-  [`previews.assets`](#the-real-minecraft-font) the glyphs are the real ones, at their real spacing.
-- **As a placeholder**: inventory items. The compiler has no item models, so each item slot, filled collection cell, and
-  anvil input slot is a thin magenta outline.
+  [`previews.assets`](#the-real-minecraft-font-and-items) the glyphs are the real ones, at their real spacing.
+- **As a placeholder**: inventory items, unless [`previews.assets`](#the-real-minecraft-font-and-items) is set and the
+  state names them. Each other item slot, filled collection cell, and anvil input slot is a thin magenta outline.
 - **Not at all**: vanilla's own textures (an anvil's background, the inventory behind a window), italic, underline,
   strikethrough and obfuscation (their `§` codes are consumed but draw nothing), and anything the server decides at
   runtime, such as a text component carrying its own color, or a tooltip.
@@ -228,13 +228,33 @@ Previews are not pack output: they are written outside the pack and do not count
 [size report or budget](#what-things-cost). Without `previews.output`, declared previews are not rendered and the build
 warns that nothing is written. A build that declares none does no preview work.
 
-### The real Minecraft font
+### The real Minecraft font and items
 
-Point `previews.assets` at your own copy of the Minecraft client to draw default-font text with its glyphs:
+Point `previews.assets` at your own copy of the Minecraft client to draw default-font text with its glyphs, and items
+with their models:
 
 ```ts
 window({ previews: { output: "build/previews", assets: "minecraft/client.jar" } });
 ```
+
+Name the items in the preview's state:
+
+```ts
+preview(shop, [
+  [featured, "diamond"],
+  [products, { items: ["minecraft:gold_ingot", "mypack:ruby"], selected: 0 }],
+]);
+```
+
+`items` fills the collection's leading cells and sets its `count` unless you give one. An item id is the name of an item
+definition (`assets/<namespace>/items/<name>.json`), in the `minecraft` namespace when it names none. The pack's own
+definitions, models and textures come first, so custom items work too. An id that neither has fails the build. Items are
+drawn at the preview's `scale`, as the client draws a plain, unused one at that GUI scale, except that:
+
+- items the client draws in code keep the outline: chests, shulker boxes, banners, shields, heads, decorated pots,
+  conduits, and copper golem statues;
+- animated textures show their first frame, compasses and clocks point one fixed way, and there is no enchantment glint,
+  durability bar, or stack count.
 
 It takes a client jar, or a directory extracted from one that holds its `assets` directory, as a path relative to the
 project root (`..` is allowed). Window never downloads or writes these files. They belong to Mojang, so keep them out of

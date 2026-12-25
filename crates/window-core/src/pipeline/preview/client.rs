@@ -173,7 +173,7 @@ fn advance(sheet: &Texture, source: &Rect, height: u32) -> i32 {
 }
 
 /// The jar path of the resource `id`, whose namespace defaults to `minecraft`.
-fn asset_path(id: &str, directory: &str, extension: &str) -> String {
+pub(super) fn asset_path(id: &str, directory: &str, extension: &str) -> String {
     let (namespace, path) = id.split_once(':').unwrap_or(("minecraft", id));
     format!("assets/{namespace}/{directory}/{path}{extension}")
 }

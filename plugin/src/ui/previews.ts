@@ -3,8 +3,10 @@ import type { Ref, Sprite } from "../bind/handles.ts";
 
 /** A collection's previewed cells. */
 export interface CollectionState {
-    /** How many leading cells hold an item. Defaults to every cell. */
+    /** How many leading cells hold an item. Defaults to the length of `items`, or to every cell without it. */
     count?: number;
+    /** The ids of the items in the leading cells, such as `"minecraft:diamond"`. */
+    items?: readonly string[];
     /** The cell drawing the collection's `selected` sprite. Defaults to none. */
     selected?: number;
 }
@@ -31,17 +33,19 @@ export type StateOf<H> = H extends { at(...index: infer I): infer M }
         : readonly (readonly StateOf<M>[])[]
     : H extends Ref<"text" | "input">
       ? string
-      : H extends Ref<"flag" | "toggle" | "items">
+      : H extends Ref<"flag" | "toggle">
         ? boolean
-        : H extends Ref<"fraction">
-          ? number
-          : H extends Ref<"value" | "selection" | "tint", infer V>
-            ? V
-            : H extends Sprite<infer O>
-              ? O
-              : H extends Ref<"collection">
-                ? CollectionState
-                : never;
+        : H extends Ref<"items">
+          ? boolean | string
+          : H extends Ref<"fraction">
+            ? number
+            : H extends Ref<"value" | "selection" | "tint", infer V>
+              ? V
+              : H extends Sprite<infer O>
+                ? O
+                : H extends Ref<"collection">
+                  ? CollectionState
+                  : never;
 
 /** One handle and its previewed value, such as `[category, "gear"]` or `[label.at(1), "Gear"]`. */
 export type StateEntry = readonly [handle: Stateful | { at(...index: never[]): Stateful }, value: unknown];
@@ -118,7 +122,8 @@ function members(id: string, shape: readonly number[], values: unknown, at: read
  * A PNG of `target`, a window, HUD, or full-screen window, drawn with the handle values of `state`. List it in `defineWindows({ previews })`;
  * a build writes `<name>.png` into the plugin's `previews.output` directory. A handle without a value takes its
  * default: a toggle's or selection's `initial`, the first value of a `value`, the first palette entry of a `tint`,
- * `false` for a flag, 1 for a fraction, no text, and no sprite. Item slots draw as outlined placeholders.
+ * `false` for a flag, 1 for a fraction, no text, and no sprite. An item slot draws the item its value names, such as
+ * `"minecraft:diamond"`, when the plugin's `previews.assets` is set, and is otherwise an outlined placeholder.
  */
 export function preview<const T extends readonly StateEntry[]>(
     target_: unknown,
@@ -131,9 +136,15 @@ export function preview<const T extends readonly StateEntry[]>(
         if (typeof ref !== "object" || ref === null || typeof ref.id !== "string") {
             throw new Error(`preview of \`${surface.name}\`: each state entry is \`[handle, value]\``);
         }
-        return typeof (handle as { at?: unknown }).at === "function"
-            ? members(ref.id, ref.shape ?? [], value, [])
-            : [{ handle: ref.id, ...(ref.at === undefined ? {} : { at: ref.at }), value }];
+        const state =
+            typeof (handle as { at?: unknown }).at === "function"
+                ? members(ref.id, ref.shape ?? [], value, [])
+                : [{ handle: ref.id, ...(ref.at === undefined ? {} : { at: ref.at }), value }];
+        return ref.kind === "items"
+            ? state.map((entry) =>
+                  typeof entry.value === "string" ? { ...entry, value: { item: entry.value } } : entry,
+              )
+            : state;
     });
     return {
         name: options.name ?? surface.name,

@@ -59,8 +59,9 @@ export interface PreviewsOptions {
     /** Directory the `defineWindows({ previews })` PNGs are written to, relative to the project root. */
     output: string;
     /**
-     * A Minecraft client jar, or a directory extracted from one, whose own glyphs previews draw default-font text
-     * with. Relative to the project root. Without it, or when it cannot be read, that text draws in stand-in glyphs.
+     * A Minecraft client jar, or a directory extracted from one, whose own files previews draw default-font text
+     * and items with. Relative to the project root. Without it, or when it cannot be read, that text draws in stand-in
+     * glyphs and items as outlines.
      */
     assets?: string;
 }
@@ -227,8 +228,18 @@ export type RenderPreviews = (
     previewsJson: string,
 ) => OutputFile[];
 
-/** Reads the files under each of `directories` in the client jar or directory `source`. */
-export type ReadClientAssets = (source: string, directories: string[]) => SourceFile[];
+/** The paths of the files `clientFiles` lacks to draw the items in the JSON list of previews. */
+export type PreviewItemFiles = (clientFiles: SourceFile[], previewsJson: string) => string[];
+
+/** Reads the files at `paths` in the client jar or directory `source`; a path ending in `/` reads all under it. */
+export type ReadClientAssets = (source: string, paths: string[]) => SourceFile[];
+
+/** What draws previews. */
+export interface Previewer {
+    render: RenderPreviews;
+    itemFiles: PreviewItemFiles;
+    openClient(): ReadClientAssets;
+}
 
 const CLIENT_FONT_DIRECTORIES = ["assets/minecraft/font/", "assets/minecraft/textures/font/"];
 
@@ -545,12 +556,7 @@ function replacesVanillaTextures(vanilla: VanillaOptions | undefined): boolean {
  * Compile the project's definitions and write the pack files, warnings, Kotlin bindings, and previews. Previews are
  * rendered only with `previews.output` set; declared without it, they warn and write nothing.
  */
-export function generate(
-    ctx: WindowContext,
-    compile: Compile,
-    renderPreviews?: RenderPreviews,
-    readClientAssets?: ReadClientAssets,
-): void {
+export function generate(ctx: WindowContext, compile: Compile, previewer?: Previewer): void {
     const { documents, previews, files, warnings } = collectInputs(ctx);
     for (const warning of warnings) {
         console.warn(warning);
@@ -560,7 +566,7 @@ export function generate(
     if (documents.length === 0 && !replacesVanillaTextures(options.vanilla)) {
         if (previews.length > 0) {
             const project = buildProject(documents, options, packFormat(ctx.pack.format));
-            emitPreviews(ctx, renderPreviews, readClientAssets, JSON.stringify(project), files, previews);
+            emitPreviews(ctx, previewer, JSON.stringify(project), files, previews);
         }
         return;
     }
@@ -585,14 +591,13 @@ export function generate(
     if (output.sizeReport !== undefined) {
         console.log(output.sizeReport);
     }
-    emitPreviews(ctx, renderPreviews, readClientAssets, projectJson, files, previews);
+    emitPreviews(ctx, previewer, projectJson, files, previews);
 }
 
 /** Render the declared previews, or warn that none is rendered when `previews.output` is unset. */
 function emitPreviews(
     ctx: WindowContext,
-    renderPreviews: RenderPreviews | undefined,
-    readClientAssets: ReadClientAssets | undefined,
+    previewer: Previewer | undefined,
     projectJson: string,
     files: SourceFile[],
     previews: readonly unknown[],
@@ -606,25 +611,53 @@ function emitPreviews(
         );
         return;
     }
-    if (renderPreviews === undefined) {
-        throw new Error("Window: the compiler component cannot render previews; rebuild plugin/window.wasm");
+    if (previewer === undefined) {
+        throw new Error("Window: nothing renders previews");
     }
-    const clientFiles = clientFontFiles(ctx.options.previews.assets, readClientAssets);
-    for (const file of renderPreviews(projectJson, files, clientFiles, JSON.stringify(previews))) {
+    const previewsJson = JSON.stringify(previews);
+    const clientFiles = readClientFiles(ctx, previewer, previewsJson);
+    for (const file of previewer.render(projectJson, files, clientFiles, previewsJson)) {
         ctx.emitOutput("previews", file.path, file.contents.val);
     }
 }
 
-/** The font files of the client at `assets`, or none, with a warning, when it cannot be read. */
-function clientFontFiles(assets: string | undefined, read: ReadClientAssets | undefined): SourceFile[] {
-    if (assets === undefined || read === undefined) {
+/**
+ * The files of the client at `previews.assets` the previews draw with, or none, with a warning, when it cannot be
+ * read. The pack's own item definitions, models and textures replace the client's.
+ */
+function readClientFiles(ctx: WindowContext, previewer: Previewer, previewsJson: string): SourceFile[] {
+    const assets = ctx.options.previews?.assets;
+    if (assets === undefined) {
         return [];
     }
+    let read: ReadClientAssets;
+    let files: SourceFile[];
     try {
-        return read(assets, CLIENT_FONT_DIRECTORIES);
+        read = previewer.openClient();
+        files = read(assets, CLIENT_FONT_DIRECTORIES);
     } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        console.warn(`Window: previews draw stand-in text because \`previews.assets\` cannot be read: ${reason}`);
+        console.warn(
+            `Window: previews draw stand-in text and items because \`previews.assets\` cannot be read: ${reason}`,
+        );
         return [];
+    }
+    const requested = new Set<string>();
+    for (;;) {
+        const paths = previewer.itemFiles(files, previewsJson).filter((path) => !requested.has(path));
+        if (paths.length === 0) {
+            return files;
+        }
+        const inClient: string[] = [];
+        for (const path of paths) {
+            requested.add(path);
+            const contents = ctx.read(path);
+            if (contents === undefined) {
+                inClient.push(path);
+            } else {
+                files.push({ path, contents });
+            }
+        }
+        files.push(...read(assets, inClient));
     }
 }

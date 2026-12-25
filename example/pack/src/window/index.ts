@@ -32,6 +32,37 @@ const upgradesPreview = (options: PreviewOptions) =>
         options,
     );
 
+/** The first page of the market, drawn as items when `previews.assets` is set. */
+const marketItems = [
+    "amethyst_shard",
+    "emerald",
+    "diamond",
+    "heart_of_the_sea",
+    "trident",
+    "elytra",
+    "nether_star",
+    "coal",
+    "copper_ingot",
+    "iron_ingot",
+    "redstone",
+    "lapis_lazuli",
+    "name_tag",
+    "quartz",
+    "firework_rocket",
+    "spyglass",
+    "gold_ingot",
+    "experience_bottle",
+    "compass",
+    "prismarine_shard",
+    "ender_pearl",
+    "clock",
+    "blaze_rod",
+    "saddle",
+    "enchanted_book",
+    "ghast_tear",
+    "golden_apple",
+];
+
 /** The storefront browsing Gear, with a card selected and two lines in the cart. */
 const storefrontState = (pane: "details" | "cart") =>
     [
@@ -95,7 +126,7 @@ export default defineWindows({
         preview(shop, [
             [handles.categoryLabel, ["All", "Gear", "Magic"]],
             [handles.sortLabel, ["Top", "Price", "Name"]],
-            [handles.products, { selected: 0 }],
+            [handles.products, { items: marketItems, selected: 0 }],
             [handles.previousLabel, "Prev"],
             [handles.nextLabel, "Next"],
             [handles.canNext, true],

@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use window_client_assets::read_assets;
+use window_client_assets::ClientAssets;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -34,10 +34,13 @@ fn a_jar_and_a_directory_extracted_from_it_read_alike() {
     }
     writer.finish().unwrap();
 
-    let fonts = ["assets/minecraft/font/".to_string()];
-    let expected: Vec<_> = FILES[..2].iter().map(|(path, text)| (path.to_string(), text.as_bytes().to_vec())).collect();
-    assert_eq!(read_assets(&jar, &fonts).unwrap(), expected);
-    assert_eq!(read_assets(&dir.join("extracted"), &fonts).unwrap(), expected);
+    let expected: Vec<_> = FILES.iter().map(|(path, text)| (path.to_string(), text.as_bytes().to_vec())).collect();
+    for source in [jar, dir.join("extracted")] {
+        let mut assets = ClientAssets::open(&source).unwrap();
+        assert_eq!(assets.read(&["assets/minecraft/font/".to_string()]).unwrap(), expected[..2]);
+        let files = ["assets/minecraft/lang/en_us.json", "assets/minecraft/lang/absent.json"].map(String::from);
+        assert_eq!(assets.read(&files).unwrap(), expected[2..]);
+    }
 }
 
 #[test]
@@ -45,8 +48,8 @@ fn a_missing_source_or_directory_is_named() {
     let dir = scratch("missing");
     let fonts = ["assets/minecraft/font/".to_string()];
 
-    let error = read_assets(&dir, &fonts).unwrap_err();
+    let error = ClientAssets::open(&dir).unwrap().read(&fonts).unwrap_err();
     assert!(error.contains("has no files in `assets/minecraft/font/`"), "{error}");
-    let error = read_assets(&dir.join("client.jar"), &fonts).unwrap_err();
+    let error = ClientAssets::open(&dir.join("client.jar")).err().unwrap();
     assert!(error.contains("client.jar"), "{error}");
 }

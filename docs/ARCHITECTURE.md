@@ -26,6 +26,10 @@ The TypeScript package discovers UI sources, collects asset bytes, removes autho
 and invokes the component. Pack assets use rpp's pack output; Kotlin sources use a declared external output. The plugin
 cannot write arbitrary server project files.
 
+Previews with `previews.assets` set also load a second component, `crates/client-assets`, which reads the Minecraft
+client's files. It is separate because rpp refuses a component that can open files unless the project grants it a
+directory. The compiler names the files an item needs, and the TypeScript package fetches them from the pack or client.
+
 The JVM runtime consumes generated definitions, composes Adventure components, runs window sessions, and renders HUDs.
 It has no server dependency: every window operation goes through a [host](#hosts), and HUDs only return components (see
 [HUDs](#huds)). Generated pack data (`WindowPackData` and its entry, font, sprite, and spacer tables) is `internal` to
