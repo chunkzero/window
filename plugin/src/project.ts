@@ -537,7 +537,7 @@ export function collectInputs(ctx: WindowContext): {
 function packFormat(format: unknown): number {
     const max = isFields(format) ? format["max"] : undefined;
     if (typeof max !== "number") {
-        throw new Error("Window requires rpp 0.1.0-nightly.20261004 or newer; upgrade rpp and set pack.format.");
+        throw new Error("Window requires rpp 0.1.0-alpha.1 or newer; upgrade rpp and set pack.format.");
     }
     return max;
 }

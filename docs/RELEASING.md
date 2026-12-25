@@ -12,7 +12,7 @@ version is the upcoming release; bump it after each release.
 
 | Channel | Version                                               | Maven repository                        |
 | ------- | ----------------------------------------------------- | --------------------------------------- |
-| Release | the workspace version, e.g. `0.1.0-alpha.0`           | `https://maven.chunkzero.com`           |
+| Release | the workspace version, e.g. `0.1.0-alpha.1`           | `https://maven.chunkzero.com`           |
 | Nightly | `0.1.0-nightly.<UTC commit time>.g<12-character sha>` | `https://maven.chunkzero.com/nightlies` |
 
 A commit always gets the same nightly version, published releases never change and none are deleted, so pinned versions
@@ -36,7 +36,7 @@ Kotlin against the packaged Maven repository.
 After its registry PR merges:
 
 ```sh
-rpp add window@0.1.0-nightly.20261005021334.g0123456789ab
+rpp add window@0.1.0-alpha.1
 rpp build
 ```
 

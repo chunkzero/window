@@ -8,7 +8,7 @@ plugins {
 
 group = "com.chunkzero.window"
 
-version = "0.1.0-alpha.0"
+version = "0.1.0-alpha.1"
 
 val withValidation =
     providers

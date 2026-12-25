@@ -12,7 +12,7 @@ windows are drawn over the whole screen with no screen open, and the player aims
 
 > [!WARNING]
 >
-> Window is early alpha software (`0.1.0-alpha.0`). There are known bugs, and the TypeScript API, generated Kotlin, and
+> Window is early alpha software (`0.1.0-alpha.1`). There are known bugs, and the TypeScript API, generated Kotlin, and
 > runtime will change in breaking ways between releases. Pin a version and expect to update your UIs when you upgrade.
 
 ## How it works
@@ -81,11 +81,14 @@ Window views are single-use: create a new one each time you `open()` a window. H
 
 ## Getting started
 
-Add the plugin to an rpp project and configure where the generated Kotlin goes:
+With [rpp](https://github.com/chunkzero/rpp) `0.1.0-alpha.1` or newer, add the plugin to an rpp project. Name the
+version, since `rpp add` does not pick prereleases by itself:
 
 ```bash
-rpp add window
+rpp add window@0.1.0-alpha.1
 ```
+
+Then configure where the generated Kotlin goes:
 
 ```ts
 // rpp.config.ts
@@ -111,7 +114,7 @@ repositories {
     maven("https://maven.chunkzero.com")
     mavenCentral()
 }
-dependencies { implementation("com.chunkzero.window:window-minestom:0.1.0-alpha.0") }
+dependencies { implementation("com.chunkzero.window:window-minestom:0.1.0-alpha.1") }
 ```
 
 Nightly versions come from `https://maven.chunkzero.com/nightlies`; see [Releasing](docs/RELEASING.md).
@@ -312,7 +315,7 @@ just ready           # everything CI runs
 ```
 
 Mise 2026.10.0 or newer is required; `mise install` also provides the pinned [rpp](https://github.com/chunkzero/rpp)
-nightly used by the example pack, golden cases, and TypeScript checks. Commits and pull request titles follow
+used by the example pack, golden cases, and TypeScript checks. Commits and pull request titles follow
 [Conventional Commits](https://www.conventionalcommits.org).
 
 `just bench` times `rpp build` for the same UI written with JSX and with the function-style `raw` API
