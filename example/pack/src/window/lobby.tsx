@@ -49,7 +49,7 @@ export default (
             </Row>
             <Box height={9}>
                 <Switch bind={ready}>
-                    <Case value="true" direction="row" gap={2} align="center">
+                    <Case value="true" direction="row" gap={2} align="center" justify="center">
                         <Image art={icons.check} />
                         <Text color="#3ddc84">Ready</Text>
                     </Case>

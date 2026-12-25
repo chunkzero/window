@@ -133,7 +133,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_3" to SlotEntry(
-                    x = 196,
+                    x = 232,
                     y = 157,
                     width = 29,
                     align = Align.LEFT,
@@ -500,7 +500,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0E\uDB80\uDC0B\uF0CB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0E\uDB80\uDC0D\uDB80\uDC0B\uF0CB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = listOf("label_3"),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
