@@ -7,6 +7,8 @@ import com.chunkzero.window.manifest.CollectionEntry
 import com.chunkzero.window.manifest.FontMetricsEntry
 import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.HoverEntry
+import com.chunkzero.window.manifest.HoverFontsEntry
+import com.chunkzero.window.manifest.HoverGlyphsEntry
 import com.chunkzero.window.manifest.HudEntry
 import com.chunkzero.window.manifest.HudShaderEntry
 import com.chunkzero.window.manifest.HudSurfaceEntry
@@ -94,7 +96,7 @@ object TestManifests {
     val sampleJson: String =
         """
         {
-          "version": 9,
+          "version": 10,
           "namespace": "window",
           "font": "window:ui",
           "spacers": { "983040": -1024, "983061": 1024, "983050": -1, "983051": 1 },
@@ -176,7 +178,7 @@ object TestManifests {
     /**
      * Builds a tiny in-memory manifest with a single window and the given entries, using the
      * canonical spacer/advance tables. Title origin defaults to (8, 6). [layers] defaults to
-     * switches, selectable collections, sprite slots, slots, then art layers, each in map order.
+     * switches, selectable collections, sprite slots, slots, then art layers, each in map order, without those of hovers.
      */
     fun manifest(
         windowName: String = "w",
@@ -196,16 +198,18 @@ object TestManifests {
         art: Map<String, ArtEntry> = emptyMap(),
         tints: Map<String, Map<String, String>> = emptyMap(),
         layers: List<LayerEntry> =
-            switches.keys.map { LayerEntry(LayerKind.SWITCH, it) } +
-                collections.filterValues { it.selection.isNotEmpty() }.keys.map {
-                    LayerEntry(LayerKind.COLLECTION, it)
-                } +
-                spriteSlots.keys.map { LayerEntry(LayerKind.SPRITE_SLOT, it) } +
-                slots.keys.map { LayerEntry(LayerKind.SLOT, it) } +
-                art.keys.map { LayerEntry(LayerKind.ART, it) },
+            (
+                switches.keys.map { LayerEntry(LayerKind.SWITCH, it) } +
+                    collections.filterValues { it.selection.isNotEmpty() }.keys.map {
+                        LayerEntry(LayerKind.COLLECTION, it)
+                    } +
+                    spriteSlots.keys.map { LayerEntry(LayerKind.SPRITE_SLOT, it) } +
+                    slots.keys.map { LayerEntry(LayerKind.SLOT, it) } +
+                    art.keys.map { LayerEntry(LayerKind.ART, it) }
+            ) - regions.values.flatMapTo(HashSet()) { it.hover?.layers.orEmpty() },
     ): WindowManifest =
         WindowManifest(
-            version = 9,
+            version = 10,
             namespace = "window",
             font = "window:ui",
             spacers = spacerTable(),
@@ -238,6 +242,28 @@ object TestManifests {
                         ),
                 ),
             huds = huds,
+            hoverFonts = if (regions.values.any { it.hover != null }) HOVER_FONTS else null,
+        )
+
+    /** Hover fonts of the test characters, "é" from a tall cell, and Hangul, with a tooltip box. */
+    private val HOVER_FONTS: HoverFontsEntry =
+        HoverFontsEntry(
+            boxFont = "window:hover/box",
+            boxAdvances =
+                (0 until 72).filter { it !in 47..53 }.associate { index ->
+                    val column = index % 9
+                    val width = if (column < 2) 4 else 1 shl (column - 2)
+                    (0xE000 + index).toChar().toString() to width + 1
+                },
+            fonts =
+                mapOf(
+                    "window:hover/default" to
+                        advances().filterKeys { it != " " }.entries.groupBy({ it.value }, { it.key }).map {
+                            HoverGlyphsEntry(cell = 0, advance = it.key, chars = it.value.joinToString(""))
+                        } +
+                        HoverGlyphsEntry(cell = 1, advance = 6, chars = "é") +
+                        HoverGlyphsEntry(cell = 2, advance = 8, ranges = listOf(listOf(0xAC00, 0xD7A3))),
+                ),
         )
 
     fun hudManifest(
@@ -258,7 +284,7 @@ object TestManifests {
                 art.keys.map { LayerEntry(LayerKind.ART, it) },
     ): WindowManifest =
         WindowManifest(
-            version = 9,
+            version = 10,
             namespace = "window",
             font = "window:ui",
             spacers = spacerTable(),

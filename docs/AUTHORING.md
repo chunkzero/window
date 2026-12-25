@@ -67,8 +67,8 @@ window({
 - `namespace`: namespace of the generated assets. Defaults to `window`.
 - `coreShaders.hud`: emit the core text shaders that place [`<Hud anchor>`](#roots) HUDs. Opt-in, and sensitive to the
   client version.
-- `coreShaders.hover`: emit the core text shaders that draw [hover outlines](#hover-outlines). Opt-in, and sensitive to
-  the client version.
+- `coreShaders.hover`: emit the core text shaders that draw region [hovers](#hover). Opt-in, and sensitive to the client
+  version.
 - `experimental.anvilUpdates`: lets [anvil input windows](#native-anvil-search) change their title at runtime.
 - `size.report`: print a breakdown of the compiler's output after a successful build; see
   [What things cost](#what-things-cost).
@@ -176,6 +176,10 @@ document, not a bare definition), a list of `[handle, value]` entries, and:
 - `scale`: an integer from 1 to 16 that upscales the image with nearest-neighbour sampling. Defaults to 1, one image
   pixel per GUI pixel.
 - `outlines`: outline the active [regions](#primitives), which otherwise draw nothing.
+- `hovers`: draw the [hover](#hover) of every active region at once, each where and as the pack draws it in game,
+  without tooltips. A region that draws no hover in game draws none, a hover outside the pack's size and reach limits
+  fails the preview, and nothing is drawn unless the pack sets `coreShaders.hover`. A full-screen window's hovers need
+  no option and have no limits.
 
 A full-screen window's preview is its canvas, one image pixel per canvas pixel, filled with its `backdrop` if it has
 one; it draws no cursor.
@@ -414,35 +418,100 @@ A tab group built from primitives:
 
 A section cell spans its slots' 18x18 boxes, while a control's face covers their 16x16 interiors, hence the `padding`.
 
-### Hover outlines
+### Hover
 
-With the plugin option `coreShaders: { hover: true }`, the client draws a 1px white outline around a region's rectangle
-while the cursor is over one of its slots. Vanilla highlights only the single hovered slot, which
+With the plugin option `coreShaders: { hover: true }`, the client draws an outline or authored art over a region while
+the cursor is over one of its slots. Vanilla highlights only the single hovered slot, which
 `vanilla: { slotHighlight: false }` removes. This option is for container windows:
 [full-screen windows](#full-screen-windows) outline their controls without it, with the same `hover` prop and default
 but none of the limits below.
 
 ```tsx
-<Button onClick={buy} span={6}>Buy</Button> // outlined: it takes clicks
-<Button onClick={sort} span={3} hover={false}>Sort</Button> // never outlined
+const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
+
+<Button onClick={buy} span={6}>Buy</Button> // a 1px white outline: it takes clicks
+<Button onClick={sort} span={3} hover={false}>Sort</Button> // nothing
 <Hotspot tooltip="Balance" span={3} hover /> // outlined although it takes no clicks
+<Button onClick={close} hover={ring}>X</Button> // the ring stretched over the button
+<Button onClick={sell} hover={{ art: ring, tint: "#ffd731" }}>Sell</Button> // the same ring in gold
+<Button onClick={help} hover={{ art: texture("ui/glow.png"), fit: "center" }}>?</Button> // art at its own size
 ```
 
-- A region is outlined by default when it has an `onClick`. `hover` overrides that either way, on `<Region>` and on the
-  industrial controls built on one (`Button`, `Toggle`, `Choice`, `Tabs`, `Repeater`, `Hotspot`); a control passes it
-  only to the states that take clicks. Setting `hover` in a container window while `coreShaders.hover` is off is a build
-  error.
-- The outline is drawn with the region's hitbox item, so an outlined region without a tooltip still fills its slots; its
+- A region draws the white outline of its rectangle by default when it has an `onClick`. `hover` overrides that on
+  `<Region>` and on the industrial controls built on one (`Button`, `Toggle`, `Choice`, `Tabs`, `Repeater`, `Hotspot`):
+  `true` for the outline, `false` for nothing, [inline art](#inline-art), `{ art, fit, tint }`, or
+  [elements](#live-hovers). Its type is exported as `Hover`. A control passes it only to the states that take clicks.
+  Setting `hover` while `coreShaders.hover` is off is a build error.
+- Hover art is drawn in its own colors and alpha, over everything else in the window. Pixels under 10% alpha are not
+  drawn, and a texture id from another pack cannot be hover art.
+- `fit` places the art. `"stretch"`, the default and what `hover={art}` means, stretches it over the region's rectangle
+  exactly as `frame={art}` would: a texture's `insets` nine-slice it, and the art's own `width` and `height` do not
+  apply. `"center"` draws the art at its own size, centered on the region; when the sizes differ by an odd amount the
+  art sits the odd pixel toward the top-left. A texture's own size is its image's unless it sets `width` and `height`; a
+  shape has none without them, so centering one is a build error naming the region.
+- To draw a hover around a control instead of over it, center art larger than the control: art 4px wider and taller than
+  the region overhangs it by 2px on every side. Centered art may extend past the region and the window.
+- `tint` multiplies the art's colors by a `#rrggbb` color or a [var](#vars-and-themes) resolving to one, so one white
+  texture serves hovers of several colors. The color is baked into the pack at build time; a `tint(...)` handle is a
+  type error and a build error. The white outline takes no tint; tint art instead.
+- The hover is drawn with the region's hitbox item, so a region with a hover and no tooltip still fills its slots; its
   tooltip box is hidden. Slots where an `<Items>` or `<Collection>` shows a stack show that stack's tooltip and no
-  outline.
-- An outlined region is 4 to 256 px wide, at most 256 px tall, and starts within 128 px of the GUI's center; a region
-  outside those limits fails the build until its `hover` is `false`.
-- The outline's color and thickness are fixed, and [previews](#previews) do not draw it.
+  hover.
+- An outline or hover art is at most 256 px wide and 254 px tall, and starts within 2048 px of the GUI's center; a
+  region outside those limits fails the build until its art is resized or its `hover` is `false`.
+- The outline's color and thickness are fixed; use art for anything else. A [preview](#previews) draws hovers with
+  `hovers: true`.
 - It needs pack format 85 through 88 (Minecraft 26.2 is 88), shares `core/text` with `coreShaders.hud`, and like it
-  depends on the client version. Where the outline crosses the region's own tooltip it is cut out, using the tooltip
-  size the server measures; advanced tooltips (F3+H) add lines the server cannot see, so the outline may show through
-  them. A tooltip the server cannot measure exactly (such as a translatable component) or that is wider than 2047 px or
-  longer than 29 lines gets no cut-out, so the whole outline is drawn and may show through the tooltip.
+  depends on the client version.
+- The region's tooltip is drawn over its hover, on a copy of vanilla's tooltip box. Advanced tooltips (F3+H) add lines
+  the server cannot see, so the hover shows through those. A tooltip with text the server cannot measure gets no copy of
+  the box, so the hover shows through all of it. A resource pack that restyles vanilla's tooltip box does not restyle
+  the copy.
+- An item in the player's selected hotbar slot shows its name over the hotbar for a moment, so a region over that slot
+  shows its tooltip title there, in its box, behind the window.
+
+#### Live hovers
+
+A function as `hover` returns elements, laid out like the children of a `<Box>` covering the region. They may overhang
+the region and the window, and what they bind stays live while the player hovers:
+
+```tsx
+<Region
+  onClick={buy}
+  tooltip="Buy"
+  hover={() => (
+    <Column frame={card} absolute bottom={20} width={90} padding={4} gap={2}>
+      <Text bind={stock} color={tone} />
+      <Bar bind={progress} width={80} height={4} fill={fill} />
+    </Column>
+  )}
+/>
+```
+
+- Text, images, bars, boxes, tints, and switches work as in a window, and text inherits the `text` styles around the
+  region. A `<Repeater>` passes the cell's index: `hover={(i) => <Card index={i} />}`. Regions, items, collections,
+  inputs, and `<Image bind>` cannot be in a hover; show one of several images with a switch.
+- Text keeps its color, font, and bold; italic, underlined, and strikethrough text is drawn plain, and obfuscated text
+  is a build error. Colors have 6 bits per channel. Characters outside vanilla's bitmap fonts, CJK, and Hangul are left
+  out.
+- Text starts within 512 px of the GUI's center across and 256 px down.
+- Text is translated on the server, which has to know how wide it is. Window renders translatable text in hovers and
+  their tooltips with Adventure's `GlobalTranslator` in the player's language, and again when they change it. Add
+  translations once at startup:
+
+  ```kotlin
+  GlobalTranslator.translator().addSource(LanguageFiles.read(Path.of("pack.zip")))
+  ```
+
+  `LanguageFiles` reads the `assets/<namespace>/lang/*.json` of folders and zip files. Window does not include
+  Minecraft's own translations: a client jar has `en_us`, and the other languages are in the client's downloaded assets.
+  Hover text that stays untranslated is left out, and if the tooltip does, so is all text of the hover. Both log a
+  warning.
+
+- A change sends the region's item again, once per slot the region covers, whether or not the player hovers it. The
+  example's upgrade card, with a ring and a line of text, is about 1.5 KB per slot, or 0.5 KB compressed. Hovers whose
+  content did not change are not sent.
+- [Full-screen windows](#full-screen-windows) take only an outline or art.
 
 ### Inline art
 
@@ -663,10 +732,10 @@ the core shaders that draw it, with no `coreShaders` option, and needs pack form
 It takes the same elements as a window, except those that need a container:
 
 - **Supported**: art, static and bound text, switches and conditions, tints, bars, regions and the industrial controls
-  built on them (with hover outlines), `toggle` and `selection` state, and indexed handles. A `<Repeater>`'s cells are
-  separate controls: each is hit-tested and outlined on its own, and a click calls the indexed action's handler with the
-  cell's index, such as `onPickEntry(index, click)`. Page a list through the cells with `FullscreenView.list(...)`,
-  which works like `WindowView.list(...)`.
+  built on them (with their [hovers](#hover)), `toggle` and `selection` state, and indexed handles. A `<Repeater>`'s
+  cells are separate controls: each is hit-tested and outlined on its own, and a click calls the indexed action's
+  handler with the cell's index, such as `onPickEntry(index, click)`. Page a list through the cells with
+  `FullscreenView.list(...)`, which works like `WindowView.list(...)`.
 - **Tooltips**: the server sends a control's tooltip while the cursor is over it, as a vanilla-styled panel centered
   below the control, or above it where the canvas ends first. The title is white and the lines gray, in plain text: a
   MiniMessage tag is a build error. Each line is a [text row](#what-things-cost), and panels with the same size and

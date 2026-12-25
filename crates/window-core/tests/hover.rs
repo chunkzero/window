@@ -1,4 +1,4 @@
-//! Hover outlines: which regions get one, what the pack gains for them, and the vanilla slot highlight override.
+//! Hovers: which regions draw an outline or art, what the pack gains for them, and the vanilla slot highlight override.
 
 use std::collections::BTreeMap;
 
@@ -11,7 +11,9 @@ use window_core::pipeline::{CompileInput, CompileOutput, compile_project_json};
 fn compile(children: Value, options: Value, pack_format: u32) -> window_core::Result<CompileOutput> {
     let window = json!({ "name": "shop", "container": "generic_9x3", "children": children });
     let project = json!({ "windows": [window], "options": options, "target": { "pack_format": pack_format } });
-    compile_project_json(project.to_string().as_bytes(), &CompileInput::new(BTreeMap::new()))
+    let white = Texture { width: 4, height: 4, rgba: vec![0xff; 64] }.encode_png().unwrap();
+    let files = BTreeMap::from([("white.png".to_string(), white)]);
+    compile_project_json(project.to_string().as_bytes(), &CompileInput::new(files))
 }
 
 /// A 16x16 region over the container slot in column `column` of the first row, with `fields` added.
@@ -45,16 +47,14 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     window_core::validation::validate_compile_output(&output).assert_valid();
     let regions = &output.manifest.windows["shop"].regions;
 
-    // generic_9x3 is 176x168, so the region at (8, 18) starts 80 px left of and 66 px above the GUI center.
     let buy = regions["buy"].hover.as_ref().expect("a clickable region is outlined");
-    assert_eq!((buy.x, buy.y), (-80, -66));
     let glyph = buy.text.chars().next().unwrap();
     assert_eq!(buy.text, format!("{glyph}{}", spacers_for(-17)));
     assert!(regions["buy"].hitbox.as_ref().unwrap().tooltip.is_some());
 
     // Without a tooltip or item model the region has no hitbox entry; its hover entry alone makes the runtime fill it.
     let sell = regions["sell"].hover.as_ref().expect("a tooltip-less clickable region is outlined");
-    assert_eq!((sell.x, sell.text.as_str()), (-62, buy.text.as_str()));
+    assert_ne!(sell.text, buy.text, "a glyph holds its place, so the same outline elsewhere is another glyph");
     assert_eq!(regions["sell"].hitbox, None);
 
     assert_eq!(regions["quiet"].hover, None);
@@ -71,8 +71,17 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     assert_eq!(
         hover_files,
         [
-            "assets/window/textures/font/hover/16x16.png",
-            "assets/window/textures/font/hover/34x16.png",
+            "assets/window/font/hover/box.json",
+            "assets/window/font/hover/default.json",
+            // generic_9x3 is 176x168, so the region at (8, 18) starts 80 px left of and 66 px above the GUI center.
+            "assets/window/textures/font/hover/16x16/-62_-66.png",
+            "assets/window/textures/font/hover/16x16/-80_-66.png",
+            "assets/window/textures/font/hover/16x16/-8_-66.png",
+            "assets/window/textures/font/hover/34x16/-80_-48.png",
+            "assets/window/textures/font/hover/box_first.png",
+            "assets/window/textures/font/hover/box_last.png",
+            "assets/window/textures/font/hover/box_middle.png",
+            "assets/window/textures/font/hover/box_single.png",
             "assets/window/textures/gui/sprites/tooltip/hover_background.png",
             "assets/window/textures/gui/sprites/tooltip/hover_frame.png",
         ]
@@ -81,7 +90,7 @@ fn clickable_regions_are_outlined_unless_they_opt_out() {
     assert_eq!(shaders, ["assets/minecraft/shaders/core/text.fsh", "assets/minecraft/shaders/core/text.vsh"]);
     let font = output.files.iter().find(|file| file.path == "assets/window/font/ui.json").unwrap();
     let font = String::from_utf8(font.contents.as_bytes().to_vec()).unwrap();
-    assert!(font.contains(r#""file":"window:font/hover/16x16.png","height":16,"type":"bitmap""#), "{font}");
+    assert!(font.contains(r#""file":"window:font/hover/16x16/-80_-66.png","height":18,"type":"bitmap""#), "{font}");
 
     let kotlin = generate_kotlin(&output.manifest, "demo", KotlinTarget::Agnostic).unwrap();
     let entries = kotlin.iter().find(|file| file.path == "WindowEntries.kt").unwrap();
@@ -112,8 +121,115 @@ fn hover_needs_its_core_shader_option_and_a_supported_pack_format() {
     let narrow = json!([{ "type": "flex", "x": 8, "y": 18, "children": [
         { "type": "region", "on_click": click("thin"), "width": 3, "height": 16 }
     ] }]);
-    let err = compile(narrow, json!({ "core_shaders": { "hover": true } }), 88).unwrap_err().to_string();
-    assert!(err.contains("region `thin` is 3x16 px, but a hover outline is 4 to 256 px wide"), "{err}");
+    let thin = compile(narrow, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
+    let text = &thin.manifest.windows["shop"].regions["thin"].hover.as_ref().unwrap().text;
+    assert!(text.ends_with(&spacers_for(-7)), "an outline narrower than the glyph's data rows is padded to 6 px");
+}
+
+/// A flat `fill` shape, `size` px square when it has a size of its own.
+fn shape(fill: &str, size: Option<u32>) -> Value {
+    let mut shape =
+        json!({ "art": "shape", "kind": "panel", "fill": fill, "border_width": 0, "radius": 0, "inset_depth": 0 });
+    if let Some(size) = size {
+        shape.as_object_mut().unwrap().extend([("width".into(), json!(size)), ("height".into(), json!(size))]);
+    }
+    shape
+}
+
+#[test]
+fn hover_art_stretches_over_its_region_unless_it_is_centered() {
+    let children = json!([
+        region(0, json!({ "on_click": click("frame"), "hover": shape("#ff0000", None) })),
+        region(1, json!({ "on_click": click("sized"), "hover": shape("#ff0000", Some(19)) })),
+        region(2, json!({ "on_click": click("texture"), "hover": { "art": "texture", "texture": "white.png" } })),
+        region(
+            3,
+            json!({ "on_click": click("center"), "hover": { "art": shape("#00ff00", Some(19)), "fit": "center" } })
+        ),
+        region(5, json!({ "on_click": click("plain") })),
+    ]);
+    let output = compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
+    window_core::validation::validate_compile_output(&output).assert_valid();
+    let regions = &output.manifest.windows["shop"].regions;
+    let hover = |name: &str| regions[name].hover.as_ref().unwrap();
+
+    let glyph = hover("center").text.chars().next().unwrap();
+    assert_eq!(hover("center").text, format!("{glyph}{}", spacers_for(-20)));
+
+    let glyphs: Vec<&str> = paths(&output)
+        .into_iter()
+        .filter(|path| path.contains("/textures/font/hover/") && !path.contains("/box_"))
+        .collect();
+    let glyph = |kind: &str, end: &str| {
+        let start = format!("assets/window/textures/font/hover/{kind}");
+        let found = glyphs.iter().find(|path| path.starts_with(&start) && path.ends_with(end));
+        *found.unwrap_or_else(|| panic!("no {kind} glyph at {end}: {glyphs:?}"))
+    };
+    assert_eq!(glyphs.len(), 5);
+    glyph("16x16", "/10_-66.png");
+    // Stretched art covers its region, whatever size of its own it has.
+    let frame = glyph("frame/art/", "/16x16/-80_-66.png");
+    glyph("frame/art/", "/16x16/-62_-66.png");
+    glyph("frame/art/", "/16x16/-44_-66.png");
+    // The 19x19 art is centered on its 16x16 region, the odd pixel toward the top-left.
+    glyph("image/art/", "/19x19/-28_-68.png");
+
+    let file = output.files.iter().find(|file| file.path == frame).unwrap();
+    let texture = Texture::decode_png(file.contents.as_bytes()).unwrap();
+    assert_eq!((texture.width, texture.height), (16, 18), "the art sits between two data rows");
+    let pixel = |x: usize, y: usize| &texture.rgba[(y * 16 + x) * 4..][..4];
+    assert_eq!(pixel(0, 1), [0xff, 0, 0, 0xff]);
+    assert_eq!(pixel(15, 16), [0xff, 0, 0, 0xff]);
+    assert_eq!(pixel(1, 0), [15, 15, 0xa9, 0xff], "a data row holds the art's size minus one");
+    assert_eq!(pixel(8, 17)[3], 0);
+}
+
+#[test]
+fn hover_tint_is_baked_into_the_glyph_and_told_apart_by_color() {
+    let white = json!({ "art": "texture", "texture": "white.png" });
+    let tinted = |name: &str, column: i32, tint: &str| {
+        region(column, json!({ "on_click": click(name), "hover": { "art": white, "tint": tint } }))
+    };
+    let children = json!([
+        region(0, json!({ "on_click": click("white"), "hover": white })),
+        tinted("gold", 1, "#ffcc00"),
+        tinted("red", 3, "#ff0000"),
+    ]);
+    let output = compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
+    let regions = &output.manifest.windows["shop"].regions;
+    let glyph = |name: &str| regions[name].hover.as_ref().unwrap().text.clone();
+    assert_ne!(glyph("gold"), glyph("red"));
+    assert_ne!(glyph("gold"), glyph("white"));
+
+    let gold = output.files.iter().find(|file| file.path.contains("/ffcc00/16x16/")).expect("a gold glyph");
+    let texture = Texture::decode_png(gold.contents.as_bytes()).unwrap();
+    assert_eq!(texture.rgba[16 * 4..][..4], [0xff, 0xcc, 0, 0xff], "the art's white is multiplied by the tint");
+}
+
+#[test]
+fn invalid_hovers_fail_naming_what_is_wrong() {
+    let options = || json!({ "core_shaders": { "hover": true } });
+    let err = |hover: Value| {
+        let children = json!([region(0, json!({ "on_click": click("bad"), "hover": hover }))]);
+        compile(children, options(), 88).unwrap_err().to_string()
+    };
+
+    let large = err(json!({ "art": shape("#ff0000", Some(260)), "fit": "center" }));
+    assert!(large.contains("the hover art of region `bad` is 260x260 px, and may be at most 256x254 px"), "{large}");
+    let unsized_art = err(json!({ "art": shape("#ff0000", None), "fit": "center" }));
+    assert!(
+        unsized_art.contains("region `bad` `hover`: `fit: \"center\"` draws the art at its own size"),
+        "{unsized_art}"
+    );
+    let handle = err(json!({ "art": shape("#ff0000", None), "tint": { "id": "tone", "kind": "tint" } }));
+    assert!(handle.contains("a `tint(...)` handle is not supported on a hover"), "{handle}");
+    let fit = err(json!({ "art": shape("#ff0000", None), "fit": "cover" }));
+    assert!(fit.contains("`hover` has unknown `fit` `cover`"), "{fit}");
+    let color = err(json!("#ffffff"));
+    assert!(
+        color.contains("`hover` must be a boolean, an art value, `{ art, fit, tint }`, or a list of elements"),
+        "{color}"
+    );
 }
 
 #[test]
@@ -149,4 +265,106 @@ fn slot_highlight_is_blanked_or_replaced_by_a_catalog_sprite() {
     assert!(!paths(&project(json!(true), 88).unwrap()).iter().any(|path| path.contains("slot_highlight")));
     let err = project(json!(false), 34).unwrap_err().to_string();
     assert!(err.contains("`vanilla.slotHighlight` replaces GUI sprites that need pack format 42"), "{err}");
+}
+
+/// The elements of a hover with a label, dynamic text, a bar, and a switch over a flat frame.
+fn live_content() -> Value {
+    json!([{ "type": "flex", "frame": shape("#101010", None), "children": [
+        { "type": "label", "text": "Café 金", "color": "#ffffff" },
+        { "type": "slot", "handle": { "kind": "text", "id": "stock" }, "width": 30, "font": "small_caps" },
+        { "type": "bar", "handle": { "kind": "fraction", "id": "progress" }, "width": 20, "height": 4,
+          "fill": shape("#00ff00", None) },
+        { "type": "switch", "handle": { "kind": "flag", "id": "owned" }, "children": [
+            { "type": "case", "value": "false" },
+            { "type": "case", "value": "true", "children": [{ "type": "sprite", "art": shape("#ff0000", Some(4)) }] },
+        ] },
+    ] }])
+}
+
+#[test]
+fn hover_elements_are_drawn_by_their_region_and_not_by_the_window() {
+    let children = json!([
+        { "type": "label", "text": "Shop", "x": 8, "y": 6 },
+        region(0, json!({ "on_click": click("buy"), "tooltip": "Buy", "hover": live_content() })),
+    ]);
+    let output = compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap();
+    window_core::validation::validate_compile_output(&output).assert_valid();
+    let window = &output.manifest.windows["shop"];
+    let hover = window.regions["buy"].hover.as_ref().unwrap();
+    assert_eq!(window.layers.len(), 1, "the window draws only its own label: {:?}", window.layers);
+    let drawn = serde_json::to_value(&hover.layers).unwrap();
+    assert_eq!(
+        drawn,
+        json!([
+            { "kind": "slot", "name": "label_1" },
+            { "kind": "slot", "name": "stock" },
+            { "kind": "art", "name": "art/0" },
+            { "kind": "switch", "name": "owned" },
+        ])
+    );
+    assert!(hover.text.ends_with(&spacers_for(-17)), "the frame under the elements is one 16 px glyph");
+
+    // Hover text has its own fonts, whose glyphs the runtime places one by one.
+    assert_eq!(window.slots["label_1"].font, "window:hover/default");
+    assert_eq!(window.slots["label_1"].width, 6 + 6 + 5 + 6 + 4 + 8, "every character of a hover label is measured");
+    assert_eq!(window.slots["stock"].font, "window:hover/text/small_caps");
+    let fonts = output.manifest.hover_fonts.as_ref().unwrap();
+    assert!(fonts.fonts.contains_key("window:hover/text/small_caps"));
+    assert!(!paths(&output).iter().any(|path| path.contains("font/small_caps/y")), "no shifted font is emitted");
+    assert!(paths(&output).contains(&"assets/window/textures/font/text/small_caps.png"));
+
+    // Bars and switch cases are glyphs that hold their place, so a bar is one glyph and has no clips.
+    let bar = window.art["art/0"].bar.as_ref().unwrap();
+    assert_eq!((bar.width, bar.levels.len()), (20, 0));
+    assert!(window.art["art/0"].static_text.ends_with(&spacers_for(-21)));
+    assert!(window.switches["owned"].cases[1].static_text.ends_with(&spacers_for(-7)));
+
+    let kotlin = generate_kotlin(&output.manifest, "demo", KotlinTarget::Agnostic).unwrap();
+    let file = |name: &str| {
+        let file = kotlin.iter().find(|file| file.path == name).unwrap();
+        String::from_utf8(file.contents.as_bytes().to_vec()).unwrap()
+    };
+    assert!(file("WindowEntries.kt").contains("LayerEntry(LayerKind.SLOT, \"stock\")"));
+    assert!(file("WindowPackData.kt").contains("hoverFonts = WindowFonts.hover"));
+}
+
+#[test]
+fn hover_elements_may_only_draw() {
+    let error = |hover: Value| {
+        let children = json!([region(0, json!({ "on_click": click("buy"), "hover": hover }))]);
+        compile(children, json!({ "core_shaders": { "hover": true } }), 88).unwrap_err().to_string()
+    };
+    let nested = error(json!([{ "type": "flex", "children": [{ "type": "region", "on_click": click("inner") }] }]));
+    assert!(nested.contains("region `buy` `hover`: region `inner` cannot be inside a hover"), "{nested}");
+    let sprite =
+        json!({ "type": "sprite_slot", "handle": { "kind": "sprite", "id": "icon" }, "width": 8, "height": 8 });
+    let sprite = error(json!([sprite]));
+    assert!(sprite.contains("show one of several images with a switch"), "{sprite}");
+    let far = error(json!([{ "type": "label", "text": "Far", "x": 0, "y": 400 }]));
+    assert!(far.contains("too far from the middle of the window"), "{far}");
+}
+
+#[test]
+fn hover_elements_do_not_count_as_title_changes_of_an_anvil_window() {
+    let compile = |children: Value| {
+        let window = json!({ "name": "rename", "container": "anvil", "children": children });
+        let options = json!({ "core_shaders": { "hover": true } });
+        let project = json!({ "windows": [window], "options": options, "target": { "pack_format": 88 } });
+        compile_project_json(project.to_string().as_bytes(), &CompileInput::new(BTreeMap::new()))
+    };
+    let input = json!({ "type": "anvil_input", "handle": { "kind": "input", "id": "query" } });
+    let result = json!({ "type": "flex", "x": 134, "y": 47, "children": [
+        { "type": "region", "width": 16, "height": 16, "on_click": click("done"), "hover": live_content() }
+    ] });
+    let output = compile(json!([input, result])).unwrap();
+    assert_eq!(output.manifest.windows["rename"].regions["done"].hover.as_ref().unwrap().layers.len(), 4);
+
+    let ready = json!({ "type": "switch", "handle": { "kind": "flag", "id": "ready" }, "children": [
+        { "type": "case", "value": "false" },
+        { "type": "case", "value": "true", "children": [result] },
+    ] });
+    compile(json!([input, ready])).unwrap();
+
+    let err = compile(json!([input, live_content()[0]])).unwrap_err().to_string();
+    assert!(err.contains("`stock` changes the title of an anvil input window"), "{err}");
 }

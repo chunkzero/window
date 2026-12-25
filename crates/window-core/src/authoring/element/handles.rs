@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use super::ElementDto;
+use crate::authoring::art::HoverDto;
 use crate::authoring::parse::{sprite_key, validate_name};
 use crate::ir::{CLOSE_ACTION, Handle, HandleKind, HandleRole, HandleUse, Rgb, indexed_entry};
 use crate::{Error, Result};
@@ -98,7 +99,11 @@ impl Collector<'_> {
                 self.tint(tint)?;
             }
         }
-        for child in &mut dto.children {
+        let hover = match &mut dto.hover {
+            Some(HoverDto::Content(children)) => children.as_mut_slice(),
+            _ => &mut [],
+        };
+        for child in hover.iter_mut().chain(&mut dto.children) {
             self.visit(child)?;
         }
         Ok(())

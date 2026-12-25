@@ -17,6 +17,9 @@
 //! one glyph wrong causes each net-zero title segment to leak cursor movement
 //! into every segment after it.
 
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
 /// The advance table: `(char, advance)` pairs covering printable ASCII,
 /// sorted ascending by codepoint. `advance == glyph_width + 1`.
 ///
@@ -333,6 +336,61 @@ pub fn advances() -> impl Iterator<Item = (char, u32)> {
 /// Yields every `(char, glyph_width)` pair, sorted ascending by character.
 pub fn glyph_widths() -> impl Iterator<Item = (char, u32)> {
     advances().map(|(c, _)| (c, glyph_width(c).expect("advance table entry has a glyph width")))
+}
+
+/// Characters of `minecraft:default` drawn from one kind of glyph cell, all with the same advance.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GlyphGroup {
+    /// The cell's index in [`GLYPH_CELLS`].
+    pub cell: usize,
+    pub advance: u32,
+    pub chars: String,
+    /// Inclusive codepoint ranges drawn alike, besides `chars`.
+    pub ranges: Vec<(u32, u32)>,
+}
+
+/// The size in pixels of the glyph cells of `minecraft:default`: `ascii.png` and `nonlatin_european.png`, then
+/// `accented.png`, whose cells start 3 px higher, then the Hangul syllables of Unifont.
+pub const GLYPH_CELLS: [(f32, f32); 3] = [(8.0, 8.0), (9.0, 12.0), (7.5, 8.0)];
+
+/// Every glyph of `minecraft:default`'s bitmap sheets in Minecraft 26.2, as lines of cell, advance, and characters.
+const GLYPH_TABLE: &str = include_str!("vanilla/hover_glyphs.txt");
+
+/// The Unifont blocks whose glyphs `minecraft:default` draws at a fixed width, without Hangul syllables.
+const FULL_WIDTH_RANGES: [(u32, u32); 8] = [
+    (0x1100, 0x11ff),
+    (0x3001, 0x30ff),
+    (0x3130, 0x318f),
+    (0x3200, 0x9fff),
+    (0xa960, 0xa97f),
+    (0xd7b0, 0xd7ff),
+    (0xf900, 0xfaff),
+    (0xff01, 0xff5e),
+];
+
+/// The characters of `minecraft:default` whose glyph cell and advance are known, which hover text can place one by
+/// one. The shifted fonts provide only those of [`advances`]. Spaces are not listed.
+pub fn glyph_groups() -> Vec<GlyphGroup> {
+    let sheets = GLYPH_TABLE.lines().map(|line| {
+        let mut fields = line.splitn(3, ' ');
+        let mut number = || fields.next().and_then(|field| field.parse::<u32>().ok()).expect("a number");
+        let (cell, advance) = (number() as usize, number());
+        GlyphGroup { cell, advance, chars: fields.next().expect("characters").into(), ranges: Vec::new() }
+    });
+    let unifont = [(0, 9, FULL_WIDTH_RANGES.to_vec()), (2, 8, vec![(0xac00, 0xd7af)])];
+    let unifont = unifont.map(|(cell, advance, ranges)| GlyphGroup { cell, advance, chars: String::new(), ranges });
+    sheets.chain(unifont).collect()
+}
+
+/// Cursor advance of `c` in `minecraft:default`, or `None` when its glyph's size is not known.
+pub fn default_advance(c: char) -> Option<u32> {
+    static ADVANCES: LazyLock<BTreeMap<char, u32>> = LazyLock::new(|| {
+        glyph_groups().iter().flat_map(|group| group.chars.chars().map(|c| (c, group.advance))).collect()
+    });
+    advance(c).or_else(|| ADVANCES.get(&c).copied()).or_else(|| match u32::from(c) {
+        0xac00..=0xd7af => Some(8),
+        c => FULL_WIDTH_RANGES.iter().any(|&(first, last)| (first..=last).contains(&c)).then_some(9),
+    })
 }
 
 #[cfg(test)]

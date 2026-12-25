@@ -12,7 +12,7 @@ mod flex;
 mod generated;
 
 pub(crate) use flex::box_style;
-pub use flex::{FlexBox, ItemLayout, LayoutChild, Region, SlotSection, Switch, SwitchCase};
+pub use flex::{FlexBox, Hover, HoverArt, HoverFit, ItemLayout, LayoutChild, Region, SlotSection, Switch, SwitchCase};
 pub use generated::{GeneratedKind, GeneratedStyle};
 
 /// The art a project draws, by interned name: inline art values and the runtime sprite catalog.

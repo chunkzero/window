@@ -63,14 +63,14 @@ fn maps_pack_formats_to_profiles() {
 fn rejects_shader_huds_without_a_shader_profile() {
     let hud = shader_hud("status", "coins");
 
-    assert!(emit(None, &[&hud], &[0], false, false).is_err());
-    assert!(emit(Some(89), &[&hud], &[0], false, false).is_err());
+    assert!(emit(None, &[&hud], &[0], None, false).is_err());
+    assert!(emit(Some(89), &[&hud], &[0], None, false).is_err());
 }
 
 #[test]
 fn define_variant_profile_overrides_core_text_programs() {
     let hud = shader_hud("status", "coins");
-    let output = emit(Some(88), &[&hud], &[0], false, false).unwrap();
+    let output = emit(Some(88), &[&hud], &[0], None, false).unwrap();
     let paths = output.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
 
     assert_eq!(
@@ -88,29 +88,32 @@ fn define_variant_profile_overrides_core_text_programs() {
     assert!(output.files[1].contents.contains("if (windowHudTextureMode != 1) {\n        texColor = texColor.rrrr;"));
 }
 
+/// Two glyph cell sizes of hover text.
+const CELLS: &[(f32, f32)] = &[(8.0, 8.0), (7.5, 8.0)];
+
 #[test]
-fn hover_outlines_join_the_define_variant_shaders_with_or_without_huds() {
+fn hovers_join_the_define_variant_vertex_shader_with_or_without_huds() {
     let hud = shader_hud("status", "coins");
     let names = |output: &super::ShaderOutput| {
         output.files.iter().map(|file| file.path.rsplit('/').next().unwrap().to_string()).collect::<Vec<_>>()
     };
 
-    let both = emit(Some(88), &[&hud], &[0], true, false).unwrap();
+    let both = emit(Some(88), &[&hud], &[0], Some(CELLS), false).unwrap();
     assert_eq!(names(&both), ["text.vsh", "text.fsh", "text_background.vsh"]);
     assert!(both.files[0].contents.contains("const int WINDOW_HUD_RULES = 1;"));
     assert!(both.files[0].contents.contains("#endif\n#ifdef IS_GUI\n    window_hover_apply();\n#endif\n}"));
     assert!(both.files[1].contents.contains("if (windowHudTextureMode != 1) {"));
-    assert!(both.files[1].contents.contains("if (windowHover == 1) {"));
+    assert!(both.files[0].contents.contains("WINDOW_HOVER_CELLS[2] = vec2[](vec2(8.0, 8.0), vec2(7.5, 8.0));"));
 
     // Without a shader-placed HUD there are no rule tables and no text background to relocate.
-    let alone = emit(Some(88), &[], &[], true, false).unwrap();
+    let alone = emit(Some(88), &[], &[], Some(CELLS), false).unwrap();
     assert_eq!(names(&alone), ["text.vsh", "text.fsh"]);
     assert!(!alone.files[0].contents.contains("WINDOW_HUD_RULES"));
     assert!(alone.files[0].contents.contains("window_hover_apply();"));
     assert_eq!(alone.files[1].contents, both.files[1].contents);
 
-    assert!(emit(Some(88), &[], &[], false, false).unwrap().files.is_empty());
-    let err = emit(Some(84), &[&hud], &[0], true, false).unwrap_err().to_string();
+    assert!(emit(Some(88), &[], &[], None, false).unwrap().files.is_empty());
+    let err = emit(Some(84), &[&hud], &[0], Some(CELLS), false).unwrap_err().to_string();
     assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88"), "{err}");
 }
 
@@ -121,7 +124,7 @@ fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
         output.files.iter().map(|file| file.path.rsplit('/').next().unwrap().to_string()).collect::<Vec<_>>()
     };
 
-    let all = emit(Some(88), &[&hud], &[0], true, true).unwrap();
+    let all = emit(Some(88), &[&hud], &[0], Some(CELLS), true).unwrap();
     assert_eq!(
         names(&all),
         [
@@ -140,10 +143,10 @@ fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
     let main = &vertex[vertex.find("void main()").unwrap()..];
     assert!(main.starts_with("void main() {\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n    if (window_fs_is_marker(Color)) {\n        window_fs_apply();\n        return;\n    }\n#endif\n    vec3 pos = Position;\n    window_hud_apply(pos, Color);"), "{main}");
     assert!(main.contains("window_hover_apply();"));
-    let without = emit(Some(88), &[&hud], &[0], true, false).unwrap();
+    let without = emit(Some(88), &[&hud], &[0], Some(CELLS), false).unwrap();
     assert_eq!(all.files[2], without.files[2]);
 
-    let alone = emit(Some(88), &[], &[], false, true).unwrap();
+    let alone = emit(Some(88), &[], &[], None, true).unwrap();
     assert_eq!(
         names(&alone),
         ["text.vsh", "text.fsh", "position_tex_color.vsh", "position_tex_color.fsh", "gui.vsh", "gui.fsh"]
@@ -173,14 +176,14 @@ fn fullscreen_branch_joins_the_text_shader_and_hides_the_hud_strip() {
     assert!(gui.contains("rgba == ivec4(255, 255, 255, 128) && window_prompt_slot_corner(windowPromptPos)"), "{gui}");
 
     for pack_format in [None, Some(84), Some(89)] {
-        let err = emit(pack_format, &[], &[], false, true).unwrap_err().to_string();
+        let err = emit(pack_format, &[], &[], None, true).unwrap_err().to_string();
         assert!(err.contains("full-screen windows"), "{err}");
     }
 }
 
 #[test]
 fn overlays_covering_the_gui_skip_the_hud_strip_and_prompt_clips() {
-    let output = emit(Some(88), &[], &[], false, true).unwrap();
+    let output = emit(Some(88), &[], &[], None, true).unwrap();
     let vertex = &output.files[2].contents;
     assert!(vertex.contains("window_fs_on_corner(windowHudGui, vec4(vec2(0.0), gui), false, false)"), "{vertex}");
     let fragment = &output.files[3].contents;
@@ -192,7 +195,7 @@ fn overlays_covering_the_gui_skip_the_hud_strip_and_prompt_clips() {
 fn varyings_take_one_location_each() {
     // Vulkan gives each varying a single location by its index, so an array or matrix would overlap the next ones.
     let hud = shader_hud("status", "coins");
-    let mut files = emit(Some(88), &[&hud], &[0], true, true).unwrap().files;
+    let mut files = emit(Some(88), &[&hud], &[0], Some(CELLS), true).unwrap().files;
     files.push(super::horse_entity_shader());
     for file in &files {
         for line in file.contents.lines().map(str::trim) {
@@ -206,7 +209,7 @@ fn varyings_take_one_location_each() {
 
 #[test]
 fn fullscreen_depth_ignores_the_camera_projection() {
-    let alone = emit(Some(88), &[], &[], false, true).unwrap();
+    let alone = emit(Some(88), &[], &[], None, true).unwrap();
     let vertex = &alone.files[0].contents;
     let depth = &vertex[vertex.find("float window_fs_depth(int layer)").unwrap()..];
     let depth = &depth[..depth.find("\n}").unwrap()];
@@ -296,7 +299,7 @@ fn generated_shader_matches_only_known_green_zero_ids() {
     let markers = segment_markers(&[&hud]).unwrap();
     let static_id = renderer::marker_id(markers.static_marker("status"));
     let slot_id = renderer::marker_id(markers.slot_marker("status", "coins"));
-    let output = emit(Some(84), &[&hud], &[0], false, false).unwrap();
+    let output = emit(Some(84), &[&hud], &[0], None, false).unwrap();
     let shader =
         output.files.iter().find(|file| file.path.ends_with("rendertype_text.vsh")).expect("text shader is emitted");
 
@@ -313,7 +316,7 @@ fn generated_shader_matches_only_known_green_zero_ids() {
 #[test]
 fn generated_shader_uses_height_independent_actionbar_source_top() {
     let hud = shader_hud("status", "coins");
-    let output = emit(Some(84), &[&hud], &[0], false, false).unwrap();
+    let output = emit(Some(84), &[&hud], &[0], None, false).unwrap();
     let shader =
         output.files.iter().find(|file| file.path.ends_with("rendertype_text.vsh")).expect("text shader is emitted");
 

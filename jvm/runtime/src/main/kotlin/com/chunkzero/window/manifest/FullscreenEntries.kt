@@ -69,8 +69,8 @@ public data class ControlEntry(
     /** The runtime action, such as `window:close`, run when no handler is bound to [action]. */
     @SerialName("default_action") val defaultAction: String? = null,
     /**
-     * The hover outline, net-zero from the line origin, sent in [FullscreenCanvasEntry.overlayMarker] while the cursor
-     * is over the control; `null` for a control that is not outlined.
+     * The hover, an outline or art, net-zero from the line origin, sent in [FullscreenCanvasEntry.overlayMarker] while
+     * the cursor is over the control; `null` for a control that draws nothing.
      */
     val outline: String? = null,
     /** The tooltip sent while the cursor is over the control. */

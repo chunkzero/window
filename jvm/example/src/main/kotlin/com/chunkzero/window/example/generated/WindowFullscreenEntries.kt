@@ -133,11 +133,11 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_3" to SlotEntry(
-                    x = 232,
-                    y = 157,
+                    x = 231,
+                    y = 156,
                     width = 29,
                     align = Align.LEFT,
-                    font = "window:y157",
+                    font = "window:y156",
                     color = "#3ddc84",
                     shadow = false,
                     bold = false,
@@ -500,7 +500,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0E\uDB80\uDC0D\uDB80\uDC0B\uF0CB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0E\uDB80\uDC0D\uF0CB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC08\uDB80\uDC09",
                             slots = listOf("label_3"),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -780,7 +780,7 @@ internal object WindowFullscreenEntries {
                     overflow = TextOverflow.ELLIPSIS,
                 ),
                 "card_name[2]" to SlotEntry(
-                    x = 191,
+                    x = 192,
                     y = 85,
                     width = 84,
                     align = Align.CENTER,
@@ -834,7 +834,7 @@ internal object WindowFullscreenEntries {
                     overflow = TextOverflow.ELLIPSIS,
                 ),
                 "card_name[5]" to SlotEntry(
-                    x = 191,
+                    x = 192,
                     y = 139,
                     width = 84,
                     align = Align.CENTER,
@@ -888,7 +888,7 @@ internal object WindowFullscreenEntries {
                     overflow = TextOverflow.ELLIPSIS,
                 ),
                 "card_name[8]" to SlotEntry(
-                    x = 191,
+                    x = 192,
                     y = 193,
                     width = 84,
                     align = Align.CENTER,
@@ -940,7 +940,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "card_price[2]" to SlotEntry(
-                    x = 223,
+                    x = 224,
                     y = 95,
                     width = 30,
                     align = Align.LEFT,
@@ -991,7 +991,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "card_price[5]" to SlotEntry(
-                    x = 223,
+                    x = 224,
                     y = 149,
                     width = 30,
                     align = Align.LEFT,
@@ -1042,7 +1042,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "card_price[8]" to SlotEntry(
-                    x = 223,
+                    x = 224,
                     y = 203,
                     width = 30,
                     align = Align.LEFT,
@@ -1451,7 +1451,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_1" to SlotEntry(
-                    x = 127,
+                    x = 126,
                     y = 13,
                     width = 11,
                     align = Align.CENTER,
@@ -1638,7 +1638,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_2" to SlotEntry(
-                    x = 127,
+                    x = 126,
                     y = 13,
                     width = 11,
                     align = Align.CENTER,
@@ -1775,10 +1775,10 @@ internal object WindowFullscreenEntries {
                 ),
                 "label_27" to SlotEntry(
                     x = 302,
-                    y = 252,
+                    y = 253,
                     width = 124,
                     align = Align.LEFT,
-                    font = "window:y252",
+                    font = "window:y253",
                     color = "#9cc4e4",
                     shadow = false,
                     bold = false,
@@ -1792,10 +1792,10 @@ internal object WindowFullscreenEntries {
                 ),
                 "label_28" to SlotEntry(
                     x = 438,
-                    y = 252,
+                    y = 253,
                     width = 26,
                     align = Align.CENTER,
-                    font = "window:y252",
+                    font = "window:y253",
                     color = "#ffffff",
                     shadow = false,
                     bold = false,
@@ -1808,7 +1808,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_3" to SlotEntry(
-                    x = 161,
+                    x = 160,
                     y = 13,
                     width = 23,
                     align = Align.CENTER,
@@ -1825,7 +1825,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_4" to SlotEntry(
-                    x = 161,
+                    x = 160,
                     y = 13,
                     width = 23,
                     align = Align.CENTER,
@@ -1842,7 +1842,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_5" to SlotEntry(
-                    x = 200,
+                    x = 199,
                     y = 13,
                     width = 25,
                     align = Align.CENTER,
@@ -1859,7 +1859,7 @@ internal object WindowFullscreenEntries {
                     shaderColor = null,
                 ),
                 "label_6" to SlotEntry(
-                    x = 200,
+                    x = 199,
                     y = 13,
                     width = 25,
                     align = Align.CENTER,
@@ -1945,10 +1945,10 @@ internal object WindowFullscreenEntries {
                 ),
                 "store_balance" to SlotEntry(
                     x = 23,
-                    y = 252,
+                    y = 253,
                     width = 44,
                     align = Align.LEFT,
-                    font = "window:y252",
+                    font = "window:y253",
                     color = "#ffd27a",
                     shadow = false,
                     bold = false,
@@ -2030,10 +2030,10 @@ internal object WindowFullscreenEntries {
                 ),
                 "store_toast" to SlotEntry(
                     x = 77,
-                    y = 252,
+                    y = 253,
                     width = 221,
                     align = Align.LEFT,
-                    font = "window:y252",
+                    font = "window:y253",
                     color = "#3ddc84",
                     shadow = false,
                     bold = false,
@@ -3141,22 +3141,22 @@ internal object WindowFullscreenEntries {
                 ),
                 "window:close" to ControlEntry(
                     x = 431,
-                    y = 250,
+                    y = 251,
                     width = 40,
                     height = 12,
                     action = "window:close",
                     defaultAction = "window:close",
                     outline = "\uDB80\uDC13\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0E\uDB80\uDC0D\uDB80\uDC0C\uDB80\uDC0B\uF332\uDB80\uDC02\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07",
                     tooltip = ControlTooltipEntry(
-                        panel = "\uDB80\uDC13\uDB80\uDC11\uDB80\uDC0E\uDB80\uDC0B\uE0CD\uDB80\uDC02\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC0A",
+                        panel = "\uDB80\uDC13\uDB80\uDC11\uDB80\uDC0E\uDB80\uDC0B\uE908\uDB80\uDC02\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC0A",
                         marker = "#a3f000",
                         lines = listOf(
                             SlotEntry(
                                 x = 333,
-                                y = 236,
+                                y = 237,
                                 width = 143,
                                 align = Align.LEFT,
-                                font = "window:y236",
+                                font = "window:y237",
                                 color = "#ffffff",
                                 shadow = false,
                                 bold = false,
@@ -3284,7 +3284,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uEF5C\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uEF5C\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -3347,7 +3347,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE146\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uE146\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -3410,7 +3410,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE480\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uE480\uDB80\uDC03\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -3494,7 +3494,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uEB49\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uEB49\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = listOf("card_price[2]"),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -3557,7 +3557,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uE253\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE253\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = listOf("card_price[5]"),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -3620,7 +3620,7 @@ internal object WindowFullscreenEntries {
                     cases = listOf(
                         SwitchCaseEntry(
                             value = "true",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0B\uE430\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC0F\uDB80\uDC0D\uDB80\uDC0C\uE430\uDB80\uDC03\uDB80\uDC04\uDB80\uDC06\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = listOf("card_price[8]"),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4155,7 +4155,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "diamond",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF521\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF521\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4163,7 +4163,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "emerald",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF34B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF34B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4171,7 +4171,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "gold",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF55F\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF55F\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4179,7 +4179,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "iron",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE67E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE67E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4187,7 +4187,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "copper",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE137\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE137\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4195,7 +4195,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "redstone",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF77D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF77D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4203,7 +4203,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "lapis",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF298\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF298\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4211,7 +4211,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "coal",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE3D1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE3D1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4219,7 +4219,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "quartz",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE292\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE292\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4227,7 +4227,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "amethyst",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEC5B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEC5B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4235,7 +4235,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ender_pearl",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF3E8\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF3E8\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4243,7 +4243,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "blaze_rod",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEED6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEED6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4251,7 +4251,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ghast_tear",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE080\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE080\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4259,7 +4259,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "prismarine",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF8AC\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF8AC\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4267,7 +4267,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "heart",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF4B6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF4B6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4275,7 +4275,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "nether_star",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF179\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF179\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4283,7 +4283,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "totem",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF5E9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF5E9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4291,7 +4291,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "trident",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEDD5\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEDD5\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4299,7 +4299,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "elytra",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE31A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE31A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4307,7 +4307,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "rocket",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF6DE\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF6DE\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4315,7 +4315,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "golden_apple",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE9B9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE9B9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4323,7 +4323,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "experience",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE780\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE780\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4331,7 +4331,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "book",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE929\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE929\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4339,7 +4339,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "spyglass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEC91\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEC91\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4347,7 +4347,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "compass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE895\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE895\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4355,7 +4355,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "clock",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE169\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE169\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4363,7 +4363,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "name_tag",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE240\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE240\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4371,7 +4371,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "saddle",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE9F4\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE9F4\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4379,7 +4379,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "shell",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF104\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF104\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4387,7 +4387,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "echo",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF58B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF58B\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4914,7 +4914,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "diamond",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEC66\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEC66\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4922,7 +4922,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "emerald",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE591\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE591\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4930,7 +4930,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "gold",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE8B2\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE8B2\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4938,7 +4938,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "iron",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE92C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE92C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4946,7 +4946,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "copper",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE149\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE149\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4954,7 +4954,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "redstone",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEC8A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEC8A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4962,7 +4962,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "lapis",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE35D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE35D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4970,7 +4970,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "coal",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEB32\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEB32\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4978,7 +4978,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "quartz",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF421\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF421\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4986,7 +4986,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "amethyst",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE597\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE597\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -4994,7 +4994,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ender_pearl",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF1DD\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF1DD\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5002,7 +5002,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "blaze_rod",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF3B0\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF3B0\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5010,7 +5010,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ghast_tear",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEE26\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEE26\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5018,7 +5018,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "prismarine",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE844\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE844\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5026,7 +5026,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "heart",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEAA9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEAA9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5034,7 +5034,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "nether_star",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE681\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE681\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5042,7 +5042,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "totem",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEBA3\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEBA3\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5050,7 +5050,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "trident",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uED1C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uED1C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5058,7 +5058,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "elytra",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEB0A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEB0A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5066,7 +5066,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "rocket",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE1E7\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE1E7\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5074,7 +5074,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "golden_apple",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF8E7\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF8E7\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5082,7 +5082,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "experience",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE369\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE369\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5090,7 +5090,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "book",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uECC1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uECC1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5098,7 +5098,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "spyglass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE2B9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE2B9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5106,7 +5106,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "compass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF1BB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF1BB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5114,7 +5114,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "clock",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uED53\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uED53\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5122,7 +5122,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "name_tag",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE4EB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE4EB\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5130,7 +5130,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "saddle",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE4C1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE4C1\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5138,7 +5138,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "shell",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF464\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF464\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5146,7 +5146,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "echo",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEEC6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEEC6\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5673,7 +5673,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "diamond",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEDC9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEDC9\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5681,7 +5681,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "emerald",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEAC2\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEAC2\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5689,7 +5689,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "gold",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE201\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE201\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5697,7 +5697,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "iron",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF115\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF115\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5705,7 +5705,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "copper",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEB9F\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEB9F\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5713,7 +5713,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "redstone",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF6ED\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF6ED\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5721,7 +5721,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "lapis",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF4D4\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF4D4\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5729,7 +5729,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "coal",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE778\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE778\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5737,7 +5737,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "quartz",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF722\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF722\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5745,7 +5745,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "amethyst",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEF7A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEF7A\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5753,7 +5753,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ender_pearl",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE08C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE08C\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5761,7 +5761,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "blaze_rod",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF519\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF519\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5769,7 +5769,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "ghast_tear",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE52E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE52E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5777,7 +5777,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "prismarine",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE637\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE637\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5785,7 +5785,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "heart",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE9B8\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE9B8\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5793,7 +5793,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "nether_star",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE900\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE900\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5801,7 +5801,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "totem",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF73E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF73E\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5809,7 +5809,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "trident",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF370\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF370\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5817,7 +5817,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "elytra",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEA79\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEA79\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5825,7 +5825,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "rocket",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF13D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF13D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5833,7 +5833,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "golden_apple",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE4AA\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE4AA\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5841,7 +5841,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "experience",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEA4D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC08\uDB80\uDC09\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEA4D\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5849,7 +5849,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "book",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE432\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE432\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5857,7 +5857,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "spyglass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uF885\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uF885\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5865,7 +5865,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "compass",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE710\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE710\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5873,7 +5873,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "clock",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uEEEA\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uEEEA\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5881,7 +5881,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "name_tag",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE802\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE802\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5889,7 +5889,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "saddle",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE818\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE818\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5897,7 +5897,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "shell",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE079\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE079\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),
@@ -5905,7 +5905,7 @@ internal object WindowFullscreenEntries {
                         ),
                         SwitchCaseEntry(
                             value = "echo",
-                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0B\uE568\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                            static = "\uDB80\uDC12\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0C\uE568\uDB80\uDC03\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC09",
                             slots = emptyList(),
                             spriteSlots = emptyList(),
                             regions = emptyList(),

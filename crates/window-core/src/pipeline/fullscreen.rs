@@ -11,7 +11,7 @@ use crate::fullscreen::{
     TOOLTIP_LAYER, TOOLTIP_TEXT_LAYER,
 };
 use crate::geometry::{Point, Rect, Size};
-use crate::ir::{FullscreenMode, LaidOutFullscreen, Layer, RegionIr, Rgb, tint_palette, tint_palettes};
+use crate::ir::{FullscreenMode, LaidOutFullscreen, Layer, Rgb, tint_palette, tint_palettes};
 use crate::manifest::{
     ControlEntry, ControlTooltipEntry, CursorEntry, FullscreenCanvasEntry, FullscreenEntry, FullscreenSurfaceEntry,
     SlotEntry,
@@ -21,7 +21,9 @@ use crate::{Error, Result, bake};
 
 use super::fonts::to_json;
 use super::glyphs::{FULLSCREEN_BACKDROP_KEY, FULLSCREEN_CURSOR_KEY, Layers, fullscreen_key_prefix};
+use super::hover::Shown;
 use super::metrics::bitmap_metrics;
+use super::switches::Surface;
 use super::window::slot_entry;
 use super::{CompileContext, OutputFile};
 
@@ -92,8 +94,9 @@ pub(super) fn compile_fullscreen(
     } else {
         bake::bake_empty()
     };
-    let switches = ctx.switch_entries(pane, &prefix, &file_base, &f.switches, &layers.cases, origin)?;
-    let mut art = ctx.art_entries(pane, &prefix, &file_base, &f.art, &layers.art, origin)?;
+    let surface = Surface { pane, key_prefix: &prefix, file_base: &file_base, origin, hovers: None };
+    let switches = ctx.switch_entries(&surface, &f.switches, &layers.cases)?;
+    let mut art = ctx.art_entries(&surface, &f.art, &layers.art)?;
     let mut slots = BTreeMap::new();
     for slot in &f.slots {
         if slot.shadow {
@@ -143,11 +146,11 @@ pub(super) fn compile_fullscreen(
         }
     }
 
-    let mut outline_texts = BTreeMap::new();
-    for (index, key, outline) in outlines(f) {
+    let mut hover_texts = BTreeMap::new();
+    for (index, key, hover) in hovers(f, ctx.textures)? {
         let file = format!("{file_base}_hover_{index}");
-        let text = ctx.bake_composite(&outline, origin, pane, &file, key, Part::Hover)?;
-        outline_texts.insert(index, text);
+        let text = ctx.bake_composite(&hover, origin, pane, &file, key, Part::Hover)?;
+        hover_texts.insert(index, text);
     }
     let mut tooltips = BTreeMap::new();
     if !f.tooltips.is_empty() {
@@ -181,7 +184,7 @@ pub(super) fn compile_fullscreen(
             height: rect.height,
             action: region.action.clone(),
             default_action: region.default_action.clone(),
-            outline: outline_texts.remove(&index).filter(|text| !text.is_empty()),
+            outline: hover_texts.remove(&index).filter(|text| !text.is_empty()),
             tooltip: tooltips.remove(&index),
             source: Some(region.source.clone()),
         };
@@ -265,11 +268,6 @@ fn builtin_glyph(ctx: &mut CompileContext<'_>, key: &str, name: &str, texture: &
     Ok(bake::bake_static_with_advance(glyph, &bounds, Point::new(0, 0), advance))
 }
 
-/// Whether `region` is outlined while hovered: as it says, else when it takes clicks.
-fn outlined(region: &RegionIr) -> bool {
-    region.hover.unwrap_or(region.action.is_some())
-}
-
 /// The tooltip panel of each tooltip of `f`, in order, with its codepoint allocation key, which panels with the same
 /// rect share: a vanilla-styled box with cut corners, a purple border, and a dark translucent fill.
 pub(super) fn tooltip_panels(f: &LaidOutFullscreen) -> impl Iterator<Item = (String, Composite)> + '_ {
@@ -301,22 +299,18 @@ pub(super) fn tooltip_panels(f: &LaidOutFullscreen) -> impl Iterator<Item = (Str
     })
 }
 
-/// The hover outline of each outlined region of `f`, with the region's index and its codepoint allocation key: a 1px
-/// white border just inside the region's rect.
-pub(super) fn outlines(f: &LaidOutFullscreen) -> impl Iterator<Item = (usize, String, Composite)> + '_ {
+/// The hover of each region of `f` that draws one, with the region's index and its codepoint allocation key.
+pub(super) fn hovers(
+    f: &LaidOutFullscreen,
+    textures: &BTreeMap<String, Texture>,
+) -> Result<Vec<(usize, String, Composite)>> {
     let prefix = fullscreen_key_prefix(&f.name);
-    f.regions.iter().enumerate().filter(|(_, region)| outlined(region)).map(move |(index, region)| {
-        let Rect { width, height, .. } = region.rect;
-        let mut texture = Texture::transparent(width, height);
-        for y in 0..height {
-            for x in 0..width {
-                if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
-                    let at = ((y * width + x) * 4) as usize;
-                    texture.rgba[at..at + 4].fill(0xff);
-                }
-            }
-        }
-        let has_content = width > 0 && height > 0;
-        (index, format!("{prefix}/hover/{index}"), Composite { texture, bounds: region.rect, has_content })
-    })
+    let shown = f.regions.iter().enumerate().filter_map(|(index, region)| Some((index, Shown::of(region)?)));
+    shown
+        .map(|(index, shown)| {
+            let texture = shown.texture(&f.name, textures)?;
+            let composite = Composite { texture, bounds: shown.rect, has_content: true };
+            Ok((index, format!("{prefix}/hover/{index}"), composite))
+        })
+        .collect()
 }

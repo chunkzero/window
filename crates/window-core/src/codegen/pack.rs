@@ -4,7 +4,7 @@ use crate::authoring::art::is_inline;
 use crate::manifest::{FontMetricsEntry, Manifest};
 use crate::pipeline::OutputFile;
 
-use super::entries::{font_metrics_expr, sprite_entry_expr};
+use super::entries::{font_metrics_expr, hover_fonts_expr, sprite_entry_expr};
 use super::literals::{char_map, kt_string, string_map};
 use super::writer::{Call, KotlinWriter, map_of};
 
@@ -13,6 +13,7 @@ pub(super) fn generate_pack_data(manifest: &Manifest, package_name: &str) -> Out
     w.doc("Compiled Window pack manifest.");
     w.open("internal object WindowPackData {");
     let fullscreens = !manifest.fullscreens.is_empty();
+    let hovers = manifest.hover_fonts.is_some();
     let manifest = Call::new("WindowManifest", 2)
         .arg("version", manifest.version)
         .arg("namespace", kt_string(&manifest.namespace))
@@ -29,8 +30,8 @@ pub(super) fn generate_pack_data(manifest: &Manifest, package_name: &str) -> Out
         manifest.arg("fullscreenCanvas", "WindowFullscreenEntries.canvas")
     } else {
         manifest
-    }
-    .finish();
+    };
+    let manifest = if hovers { manifest.arg("hoverFonts", "WindowFonts.hover") } else { manifest }.finish();
     w.property("val manifest: WindowManifest", manifest);
     w.close("}");
     OutputFile::text("WindowPackData.kt", w.finish())
@@ -70,7 +71,11 @@ pub(super) fn generate_fonts(manifest: &Manifest, package_name: &str) -> OutputF
         })
         .collect();
 
-    let mut w = KotlinWriter::file(package_name, ["com.chunkzero.window.manifest.FontMetricsEntry"]);
+    let hover_imports =
+        ["com.chunkzero.window.manifest.HoverFontsEntry", "com.chunkzero.window.manifest.HoverGlyphsEntry"];
+    let hover_imports = hover_imports.into_iter().filter(|_| manifest.hover_fonts.is_some());
+    let imports = std::iter::once("com.chunkzero.window.manifest.FontMetricsEntry").chain(hover_imports);
+    let mut w = KotlinWriter::file(package_name, imports);
     w.doc("Generated font metrics used for runtime text measurement.");
     w.open("internal object WindowFonts {");
     w.property("val advances: Map<String, Int>", char_map(&manifest.text_advances, 2));
@@ -86,6 +91,9 @@ pub(super) fn generate_fonts(manifest: &Manifest, package_name: &str) -> OutputF
         );
     }
     w.property("val metrics: Map<String, FontMetricsEntry>", map_of(metrics, 2));
+    if let Some(hover) = &manifest.hover_fonts {
+        w.property("val hover: HoverFontsEntry", hover_fonts_expr(hover, 2));
+    }
     w.close("}");
     OutputFile::text("WindowFonts.kt", w.finish())
 }

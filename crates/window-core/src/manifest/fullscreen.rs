@@ -71,8 +71,8 @@ pub struct ControlEntry {
     /// The runtime action, such as `window:close`, run when no handler is bound to [`Self::action`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_action: Option<String>,
-    /// The control's hover outline, net-zero from the line origin, which the runtime sends in the overlay marker
-    /// while the cursor is over the control. Absent for a control that is not outlined.
+    /// The control's hover, an outline or art, net-zero from the line origin, which the runtime sends in the overlay marker
+    /// while the cursor is over the control. Absent for a control that draws nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<String>,
     /// The control's tooltip, which the runtime sends while the cursor is over the control.

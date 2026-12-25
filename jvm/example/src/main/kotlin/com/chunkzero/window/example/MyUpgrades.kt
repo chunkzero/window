@@ -47,6 +47,11 @@ class MyUpgrades(
         }
     }
 
+    override fun upgradeStep(index: Int): Component {
+        val offer = offer(index) ?: return Component.empty()
+        return Component.text("Lv ${levels[index]} > ${levels[index] + offer.count}")
+    }
+
     override fun onUpgrade(click: IndexedClick) {
         val upgrade = Upgrade.entries[click.index]
         val offer = offer(click.index) ?: return

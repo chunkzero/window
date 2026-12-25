@@ -1,4 +1,3 @@
-use super::hover::{HOVER_FRAGMENT_DRAW, HOVER_FRAGMENT_INPUTS};
 use super::prompt::{PROMPT_TEXT_FRAGMENT_CLIP, render_prompt_text_fragment_helpers};
 
 const INTENSITY_SAMPLE_FUNCTION: &str = r#"
@@ -11,10 +10,9 @@ vec4 window_hud_intensity_sample(sampler2D sampler, vec2 coord) {
 }
 "#;
 
-/// Renders `core/text.fsh` for every define variant; `IS_GRAYSCALE` departs from vanilla, and with `hover` or
-/// `fullscreen` so does `IS_GUI`.
-pub(in crate::hud) fn render_v330_define_variant_text_fragment(hover: bool, fullscreen: bool) -> String {
-    let (hover_inputs, hover_draw) = if hover { (HOVER_FRAGMENT_INPUTS, HOVER_FRAGMENT_DRAW) } else { ("", "") };
+/// Renders `core/text.fsh` for every define variant; `IS_GRAYSCALE` departs from vanilla, and with `fullscreen`
+/// so does `IS_GUI`.
+pub(in crate::hud) fn render_v330_define_variant_text_fragment(fullscreen: bool) -> String {
     let (prompt_inputs, prompt_clip) = if fullscreen {
         (render_prompt_text_fragment_helpers(), PROMPT_TEXT_FRAGMENT_CLIP)
     } else {
@@ -40,7 +38,7 @@ in vec4 vertexColor;
 in vec2 texCoord0;
 #ifdef IS_GRAYSCALE
 flat in int windowHudTextureMode;
-#endif{hover_inputs}{prompt_inputs}
+#endif{prompt_inputs}
 
 out vec4 fragColor;
 
@@ -50,7 +48,7 @@ void main() {{{prompt_clip}
     if (windowHudTextureMode != 1) {{
         texColor = texColor.rrrr;
     }}
-#endif{hover_draw}
+#endif
 
 #ifdef IS_SEE_THROUGH
     vec4 color = texColor * vertexColor;

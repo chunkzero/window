@@ -5,7 +5,7 @@
 //! Everything here is fully resolved: absolute GUI-space rects and concrete
 //! texture paths.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -443,6 +443,29 @@ pub struct SpriteSlotIr {
     pub source: Option<String>,
 }
 
+/// What a region draws over itself while one of its slots is hovered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HoverIr {
+    None,
+    /// The generated 1px white outline of the region's rect.
+    Outline,
+    /// Authored art.
+    Art {
+        /// The art's interned name under `frame/` or `image/`, the table it is interned in.
+        name: String,
+        /// The art at its place in GUI space, which may extend past the region; [`Draw::Tinted`] when it is tinted.
+        draw: Draw,
+    },
+    /// Laid-out elements. The text, switches, and art layers they emit are among the window's own, and those of a
+    /// switch case that holds the region are listed in that case.
+    Content {
+        /// Static draws in paint order, below [`Self::Content::layers`].
+        draws: Vec<Draw>,
+        /// Runtime layers in authored tree order, kept out of the window's [`LaidOutWindow::layers`].
+        layers: Vec<Layer>,
+    },
+}
+
 /// An inventory region: slots it claims and fills with its hitbox item, and the action its clicks name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RegionIr {
@@ -460,8 +483,8 @@ pub struct RegionIr {
     pub default_action: Option<String>,
     /// The hitbox item filling the region's slots; `None` leaves them empty.
     pub hitbox: Option<Hitbox>,
-    /// The authored `hover`: whether the region is outlined while hovered. `None` outlines a region with an action.
-    pub hover: Option<bool>,
+    /// The authored `hover`: what the region draws while hovered. `None` outlines a region with an action.
+    pub hover: Option<HoverIr>,
     /// The authored element this region comes from, such as ``region `buy` ``.
     pub source: String,
 }
@@ -595,12 +618,21 @@ pub struct LaidOutWindow {
     pub switches: Vec<SwitchIr>,
     /// Art layers, document order.
     pub art: Vec<ArtIr>,
-    /// Runtime layers in authored tree order.
+    /// Runtime layers in authored tree order, without those of hovers.
     pub layers: Vec<Layer>,
     /// Typed handles by id.
     pub handles: BTreeMap<String, Handle>,
     /// Non-fatal findings to surface to the user (e.g. overlay overflow).
     pub warnings: Vec<String>,
+}
+
+/// The layers `regions` draw while hovered, instead of the window drawing them.
+pub fn hover_layers(regions: &[RegionIr]) -> BTreeSet<&Layer> {
+    let contents = regions.iter().filter_map(|region| match &region.hover {
+        Some(HoverIr::Content { layers, .. }) => Some(layers),
+        _ => None,
+    });
+    contents.flatten().collect()
 }
 
 /// A fully laid-out HUD, ready for the backend.

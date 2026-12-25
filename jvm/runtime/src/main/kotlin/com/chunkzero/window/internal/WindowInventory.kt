@@ -5,6 +5,7 @@ import com.chunkzero.window.Tooltip
 import com.chunkzero.window.WindowDefinition
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.manifest.AnvilInputEntry
+import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.SlotAreaEntry
 import com.chunkzero.window.manifest.SlotRefEntry
 import com.chunkzero.window.manifest.TooltipEntry
@@ -22,6 +23,7 @@ internal class WindowInventory<I : Any>(
     private val definition: WindowDefinition,
     private val bindings: WindowBindings<I>,
     private val reactivity: Reactivity,
+    private val hovers: WindowHovers,
     private val buildItem: (WindowItem) -> I,
 ) {
     private val entry = definition.entry
@@ -31,6 +33,12 @@ internal class WindowInventory<I : Any>(
     private val claimed = LinkedHashSet<String>()
     private val claimedItems = LinkedHashSet<String>()
     private val claimedCollections = LinkedHashSet<String>()
+
+    /** The slots active items and collections own. */
+    private var owned: Set<SlotRefEntry> = emptySet()
+
+    /** The hitboxes of regions with a hover, as last built. */
+    private val hoverItems = HashMap<String, HoverItem<I>>()
 
     /** Parsed manifest tooltips; components are immutable, so they are shared across renders. */
     private val tooltips = HashMap<TooltipEntry, Tooltip>()
@@ -74,9 +82,9 @@ internal class WindowInventory<I : Any>(
                 touched += entry.collections.getValue(name).slots
             }
         }
-        val owned =
+        owned =
             activeItems.flatMapTo(HashSet()) { entry.items.getValue(it).slots } +
-                activeCollections.flatMapTo(HashSet()) { entry.collections.getValue(it).slots }
+            activeCollections.flatMapTo(HashSet()) { entry.collections.getValue(it).slots }
         for (slot in touched) {
             if (slot in owned) continue
             items[slot.toApi()] =
@@ -99,6 +107,21 @@ internal class WindowInventory<I : Any>(
             }
         }
     }
+
+    /** Renders region [name]'s hitbox again after its hover changed, unless it came out the same. */
+    fun updateHover(name: String) {
+        val previous = hoverItems.remove(name)
+        if (name !in claimed) return
+        val next = hoverItem(name)
+        if (next === previous || next.source == previous?.source) return
+        for (slot in entry.regions.getValue(name).filledSlots) {
+            if (slot !in owned && claimant(slot) == name) items[slot.toApi()] = next.item
+        }
+    }
+
+    /** The active region whose hitbox fills [slot]. */
+    private fun claimant(slot: SlotRefEntry): String? =
+        claimed.firstOrNull { slot in entry.regions.getValue(it).filledSlots }
 
     /** Renders item [name] into its slots while its case is active. */
     fun writeItem(name: String) {
@@ -157,15 +180,21 @@ internal class WindowInventory<I : Any>(
     ): WindowItem.AnvilSeed =
         WindowItem.AnvilSeed(input.itemModel?.let(Key::key) ?: definition.hitboxModel, value, revision)
 
-    /** Region [name]'s hitbox item, which a region with a hover outline has even without a hitbox entry. */
+    /** Region [name]'s hitbox item, which a region with a hover has even without a hitbox entry. */
     private fun regionItem(name: String): I? {
         val region = entry.regions.getValue(name)
-        if (region.hitbox == null && region.hover == null) return null
-        val model = region.hitbox?.itemModel?.let(Key::key) ?: definition.hitboxModel
-        val tooltip = region.hitbox?.tooltip?.let(::tooltip)
-        val hover = region.hover ?: return buildItem(WindowItem.Hitbox(model, tooltip))
-        return buildItem(definition.hoverOutlines.hitbox(model, hover, tooltip))
+        if (region.hover != null) return hoverItem(name).item
+        return region.hitbox?.let { buildItem(WindowItem.Hitbox(model(it), it.tooltip?.let(::tooltip))) }
     }
+
+    private fun hoverItem(name: String): HoverItem<I> =
+        hoverItems.getOrPut(name) {
+            val hitbox = entry.regions.getValue(name).hitbox
+            val source = hovers.hitbox(name, model(hitbox), hitbox?.tooltip?.let(::tooltip))
+            HoverItem(source, buildItem(source))
+        }
+
+    private fun model(hitbox: HitboxEntry?): Key = hitbox?.itemModel?.let(Key::key) ?: definition.hitboxModel
 
     private fun writeSlots(
         slots: List<SlotRefEntry>,
@@ -186,6 +215,11 @@ internal class WindowInventory<I : Any>(
         template: String,
         defaultColor: TextColor,
     ): Component = Component.empty().withDefaults(defaultColor).append(MINI_MESSAGE.deserialize(template))
+
+    private class HoverItem<I>(
+        val source: WindowItem.Hitbox,
+        val item: I,
+    )
 
     private companion object {
         val MINI_MESSAGE: MiniMessage = MiniMessage.miniMessage()

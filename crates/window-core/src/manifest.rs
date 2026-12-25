@@ -22,7 +22,7 @@ pub use fullscreen::{
 pub use hud::{HudEntry, HudShaderEntry, HudSurfaceEntry};
 
 /// Current compiled definition schema version.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// Root compiled pack definition.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -63,6 +63,39 @@ pub struct Manifest {
     /// The full-screen canvas contract, present exactly when [`Self::fullscreens`] is not empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fullscreen_canvas: Option<FullscreenCanvasEntry>,
+    /// The fonts of region hovers, present exactly with `coreShaders.hover`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hover_fonts: Option<HoverFontsEntry>,
+}
+
+/// The fonts the runtime builds hovers with. Each also holds the spacers U+F800 + `i` of `2^i` px and U+F820 + `i` of
+/// `-2^i` px, for `i` up to 23, and U+F840 + `w` of `4095 * w` px, for `w` from 1 to 32.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoverFontsEntry {
+    /// The font drawing a copy of vanilla's tooltip box, one line of the tooltip at a time. From U+E000 it holds 9
+    /// glyphs for each of the background and then the frame of the box around a tooltip's only line, its first line, a
+    /// line between, and its last line: the 4px left edge, the 4px right edge, and middles of `2^n` px up to 64.
+    pub box_font: String,
+    /// The advance of each glyph of [`Self::box_font`] that draws anything.
+    pub box_advances: BTreeMap<char, u32>,
+    /// The glyphs of each hover text font, by font id. A font draws characters it does not list as `hover/default`
+    /// does, which lists those of `minecraft:default`.
+    pub fonts: BTreeMap<String, Vec<HoverGlyphsEntry>>,
+}
+
+/// Characters of a hover text font drawn from glyph cells of one size with one advance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoverGlyphsEntry {
+    /// The index of the cell size in the text shader. Cells of size 1 start 3 px above the text line.
+    pub cell: u32,
+    /// Cursor advance.
+    pub advance: u32,
+    /// The characters.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chars: String,
+    /// Inclusive codepoint ranges of further characters.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranges: Vec<[u32; 2]>,
 }
 
 /// Per-font text metrics.
@@ -112,8 +145,8 @@ pub struct WindowEntry {
     /// Tint palettes by tint id: each palette entry's name and its lowercase `#rrggbb` color.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tints: BTreeMap<String, BTreeMap<String, String>>,
-    /// Every slot, sprite slot, switch, selectable collection, and art layer, once each, in authored tree order: the
-    /// order the runtime composes them above the static chrome.
+    /// Every slot, sprite slot, switch, selectable collection, and art layer outside the hovers of [`Self::regions`],
+    /// once each, in authored tree order: the order the runtime composes them above the static chrome.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layers: Vec<Layer>,
     /// Typed handles by id, each with the entries that use it. Kotlin codegen declares one member per handle and
@@ -451,7 +484,7 @@ pub struct RegionEntry {
     /// The hitbox item filling [`Self::filled_slots`]; absent leaves them empty unless [`Self::hover`] is present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hitbox: Option<Hitbox>,
-    /// The outline drawn around the region while one of its filled slots is hovered. Present only with
+    /// The outline or art drawn over the region while one of its filled slots is hovered. Present only with
     /// `coreShaders.hover`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hover: Option<HoverEntry>,
@@ -460,16 +493,19 @@ pub struct RegionEntry {
     pub source: Option<String>,
 }
 
-/// A region's hover outline: what the runtime adds to its hitbox item's tooltip title, which the core text shader
-/// then moves onto the region.
+/// What a region draws while hovered, which the runtime adds to its hitbox item's tooltip title and the core text
+/// shader then moves into place.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoverEntry {
-    /// The outline glyph and the spacers returning the cursor to its start, in [`Manifest::font`].
+    /// The outline, art, or static part of the hover: a glyph that holds its own place and the spacers returning the
+    /// cursor to its start, in [`Manifest::font`]. Empty when nothing of the hover is static.
     pub text: String,
-    /// The region's left edge relative to the GUI center, in GUI pixels, within `-128..=127`.
-    pub x: i32,
-    /// The region's top edge relative to the GUI center, in GUI pixels, within `-128..=127`.
-    pub y: i32,
+    /// The slots, switches, and art layers of the window drawn in the hover above [`Self::text`], in authored tree
+    /// order. They are not in [`WindowEntry::layers`]. Their slots use fonts of [`HoverFontsEntry::fonts`], and their
+    /// switch cases and art layers are glyphs like [`Self::text`]; a bar among them has no [`BarEntry::levels`], since
+    /// the shader draws as many columns of the one glyph as its color says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<Layer>,
 }
 
 impl RegionEntry {

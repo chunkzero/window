@@ -16,6 +16,8 @@ internal class FontMetrics(
     private val advances: Map<String, Int>,
     private val glyphWidths: Map<String, Int> = emptyMap(),
     private val boldAdvance: Int = DEFAULT_BOLD_ADVANCE,
+    /** The advances of characters that are not in [advances], if known. */
+    private val otherAdvance: (codePoint: Int) -> Int? = { null },
 ) {
     private val warned: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
@@ -29,7 +31,7 @@ internal class FontMetrics(
     ): TextWidth {
         var advanceTotal = 0
         var visualWidth = 0
-        forEachRenderedCodePoint(text, bold) { codePoint, glyphBold, _ ->
+        forEachRenderedCodePoint(text, bold) { codePoint, glyphBold, _, _ ->
             val key = Character.toString(codePoint)
             val baseAdvance = advanceFor(key, codePoint)
             val baseGlyphWidth = glyphWidths[key] ?: inferredGlyphWidth(key, baseAdvance)
@@ -43,13 +45,14 @@ internal class FontMetrics(
     }
 
     /** Whether this font has an advance for [codePoint]. */
-    fun hasAdvance(codePoint: Int): Boolean = Character.toString(codePoint) in advances
+    fun hasAdvance(codePoint: Int): Boolean =
+        Character.toString(codePoint) in advances || otherAdvance(codePoint) != null
 
     private fun advanceFor(
         key: String,
         codePoint: Int,
     ): Int {
-        val advance = advances[key]
+        val advance = advances[key] ?: otherAdvance(codePoint)
         if (advance != null) return advance
 
         if (warned.add(codePoint)) {

@@ -1,0 +1,395 @@
+package com.chunkzero.window
+
+import com.chunkzero.window.host.WindowItem
+import com.chunkzero.window.internal.hasStaticTitle
+import com.chunkzero.window.manifest.Align
+import com.chunkzero.window.manifest.ArtEntry
+import com.chunkzero.window.manifest.BarEntry
+import com.chunkzero.window.manifest.HitboxEntry
+import com.chunkzero.window.manifest.HoverEntry
+import com.chunkzero.window.manifest.LayerEntry
+import com.chunkzero.window.manifest.LayerKind
+import com.chunkzero.window.manifest.SwitchCaseEntry
+import com.chunkzero.window.manifest.SwitchEntry
+import com.chunkzero.window.manifest.TooltipEntry
+import com.chunkzero.window.manifest.WindowManifest
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import net.kyori.adventure.key.Key
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TextComponent
+import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.ShadowColor
+import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.translation.GlobalTranslator
+import net.kyori.adventure.translation.TranslationStore
+import java.text.MessageFormat
+import java.util.Locale
+
+private const val FRAME = "\uE900"
+private const val FILL = "\uE901"
+private const val OWNED = "\uE902"
+private const val HOVER_FONT = "window:hover/default"
+
+/** A glyph the text shader draws: its character, the top-left it moves it to, and its color of 6 bits per channel. */
+private data class Drawn(
+    val char: String,
+    val x: Int,
+    val y: Int,
+    val color: Int = 0x3F3F3F,
+)
+
+/** What a client with the pack's shader shows for a tooltip line. */
+private class Line(
+    component: Component,
+) {
+    val text = ArrayList<Drawn>()
+
+    /** Art glyphs with their shadow colors. */
+    val art = ArrayList<Pair<String, ShadowColor>>()
+
+    /** The leftmost and rightmost edge the tooltip box copy draws, by layer. */
+    var box: Pair<Int, Int>? = null
+        private set
+
+    /** Vanilla text drawn over the hover, each run at its cursor. */
+    val plain = ArrayList<Pair<Int, String>>()
+    var cursor = 0
+        private set
+
+    init {
+        visit(component)
+    }
+
+    private fun visit(component: Component) {
+        component as TextComponent
+        val shadow = component.shadowColor()
+        val font = component.font()?.asString()
+        if (font == null) {
+            if (component.content().isNotEmpty()) plain += cursor to component.content()
+        } else {
+            component.content().codePoints().forEach { glyph(Character.toString(it), it, font, shadow!!) }
+        }
+        component.children().forEach(::visit)
+    }
+
+    private fun glyph(
+        char: String,
+        codePoint: Int,
+        font: String,
+        shadow: ShadowColor,
+    ) {
+        val advance =
+            when {
+                font == "window:ui" -> {
+                    // Test art is net-zero without spacers.
+                    (cursor shr 22) shouldBe 2
+                    art += char to shadow
+                    0
+                }
+
+                codePoint in 0xF800..0xF817 -> {
+                    1 shl (codePoint - 0xF800)
+                }
+
+                codePoint in 0xF820..0xF837 -> {
+                    -(1 shl (codePoint - 0xF820))
+                }
+
+                codePoint in 0xF841..0xF860 -> {
+                    4095 * (codePoint - 0xF840)
+                }
+
+                font == "window:hover/box" -> {
+                    val column = (codePoint - 0xE000) % 9
+                    val width = if (column < 2) 4 else 1 shl (column - 2)
+                    box = minOf(box?.first ?: cursor, cursor) to maxOf(box?.second ?: cursor, cursor + width)
+                    width + 1
+                }
+
+                else -> {
+                    font shouldBe HOVER_FONT
+                    text += decode(char, shadow)
+                    if (codePoint >= 0xAC00) 8 else TestManifests.advances()[char] ?: 6
+                }
+            }
+        cursor += advance
+    }
+
+    private fun decode(
+        char: String,
+        shadow: ShadowColor,
+    ): Drawn {
+        val place = cursor shr 12
+        (place shr 10) shouldBe 1
+        (shadow.alpha() shr 7) shouldBe 1
+        val y = (((shadow.alpha() and 7) shl 6) or (shadow.red() shr 2)) - 256
+        val red = ((shadow.red() and 3) shl 4) or (shadow.green() shr 4)
+        val green = ((shadow.green() and 15) shl 2) or (shadow.blue() shr 6)
+        return Drawn(
+            char,
+            (place and 1023) - 512,
+            y,
+            (red shl 16) or (green shl 8) or (shadow.blue() and 63),
+        )
+    }
+}
+
+/** A window whose region "buy" over slot 0 has [layers] in its hover, and whose region "sell" over slot 1 has none. */
+private fun manifest(
+    tooltip: TooltipEntry? = null,
+    layers: List<LayerEntry> = listOf(LayerEntry(LayerKind.SLOT, "stock")),
+    shadow: Boolean = false,
+): WindowManifest =
+    TestManifests.manifest(
+        container = "generic_9x1",
+        // The window is 176x144, so (88, 72) is its middle.
+        slots =
+            mapOf(
+                "stock" to TestManifests.slot(98, 40, Align.LEFT, font = HOVER_FONT, y = 62, shadow = shadow),
+            ).filterKeys { name -> layers.any { it.name == name } },
+        art =
+            mapOf("fill" to ArtEntry(FILL, bar = BarEntry("progress", 0, 20, emptyList(), emptyMap()), tint = "tone"))
+                .filterKeys { name -> layers.any { it.name == name } },
+        tints =
+            mapOf("tone" to mapOf("good" to "#00ff00", "bad" to "#ff0000"))
+                .filterKeys { layers.any { it.name == "fill" } },
+        switches =
+            mapOf("owned" to SwitchEntry(listOf(SwitchCaseEntry("no"), SwitchCaseEntry("yes", OWNED))))
+                .filterKeys { name -> layers.any { it.name == name } },
+        regions =
+            mapOf(
+                "buy" to
+                    TestManifests.region(
+                        listOf(0),
+                        hitbox = tooltip?.let { HitboxEntry(tooltip = it) },
+                        hover = HoverEntry(FRAME, layers),
+                    ),
+                "sell" to TestManifests.region(listOf(1), hover = HoverEntry(FRAME)),
+            ),
+    )
+
+private fun FakeHost.hitbox(slot: Int = 0) =
+    container.items.getValue(SlotRef(SlotArea.CONTAINER, slot)) as WindowItem.Hitbox
+
+private fun FakeHost.lines(slot: Int = 0): List<Line> =
+    hitbox(slot).tooltip!!.let { listOf(it.title) + it.lines }.map(::Line)
+
+private fun show(
+    content: Component,
+    tooltip: TooltipEntry? = null,
+    shadow: Boolean = false,
+    locale: Locale = Locale.US,
+): FakeHost {
+    val host = FakeHost()
+    host.locale = locale
+    object : TestView(manifest(tooltip, shadow = shadow), host) {
+        override fun WindowScope<Any>.bind() = slot("stock") { content }
+    }.open()
+    return host
+}
+
+private fun mini(text: String): Component = MiniMessage.miniMessage().deserialize(text)
+
+class HoverTest :
+    StringSpec({
+        "text is placed glyph by glyph from the middle of the window and takes no space in the tooltip" {
+            val line = show(mini("a i<red>é")).lines().single()
+
+            // "é" is drawn from a cell that starts 3 px above the text.
+            line.text shouldContainExactly
+                listOf(Drawn("a", 10, -10), Drawn("i", 20, -10), Drawn("é", 22, -13, 0x3F1515))
+            line.art shouldContainExactly listOf(FRAME to ShadowColor.shadowColor(255, 255, 255, 254))
+            line.cursor shouldBe 0
+        }
+
+        "a shadow is a darker copy below, and bold text is drawn twice" {
+            val line = show(Component.text("ab").decorate(TextDecoration.BOLD), shadow = true).lines().single()
+
+            line.text.map { Triple(it.char, it.x, it.y) } shouldContainExactly
+                listOf(
+                    Triple("a", 11, -9),
+                    Triple("a", 12, -9),
+                    Triple("b", 18, -9),
+                    Triple("b", 19, -9),
+                    Triple("a", 10, -10),
+                    Triple("a", 11, -10),
+                    Triple("b", 17, -10),
+                    Triple("b", 18, -10),
+                )
+            line.text.map { it.color }.distinct() shouldContainExactly listOf(0x0F0F0F, 0x3F3F3F)
+        }
+
+        "a copy of the tooltip's box covers the hover under every line of the tooltip" {
+            val lines = show(Component.text("a"), TooltipEntry("Buy", listOf("a".repeat(20), "é한"))).lines()
+
+            lines.map { it.box } shouldContainExactly List(3) { -4 to 124 }
+            lines.map { it.cursor } shouldContainExactly List(3) { 0 }
+            lines.flatMap { it.plain } shouldContainExactly listOf(0 to "Buy", 0 to "a".repeat(20), 0 to "é한")
+            lines.map { it.text.size } shouldContainExactly listOf(1, 0, 0)
+        }
+
+        "a region without a tooltip gets an item whose tooltip has no box" {
+            val host = show(Component.text("a"))
+
+            host.hitbox().tooltipStyle!!.asString() shouldBe "window:hover"
+            host.lines(slot = 1).single().let {
+                it.box shouldBe null
+                it.art.map { (glyph) -> glyph } shouldContainExactly listOf(FRAME)
+            }
+        }
+
+        "only a hover whose own content changes is sent again" {
+            val host = FakeHost()
+            val layers =
+                listOf(
+                    LayerEntry(LayerKind.SLOT, "stock"),
+                    LayerEntry(LayerKind.ART, "fill"),
+                    LayerEntry(LayerKind.SWITCH, "owned"),
+                )
+            val view =
+                object : TestView(manifest(layers = layers), host) {
+                    var stock by state(3)
+                    var progress by state(0.5f)
+
+                    override fun WindowScope<Any>.bind() {
+                        slot("stock") { Component.text(if (stock > 9) "many" else "few") }
+                        bar("progress") { progress }
+                        tint("tone") { if (progress > 0.5f) "good" else "bad" }
+                        switch("owned") { if (progress == 1f) "yes" else "no" }
+                    }
+                }
+            view.open()
+            val writes = host.container.writes
+            val titles = host.container.titles.size
+            host.lines().single().art shouldContainExactly
+                listOf(
+                    FRAME to ShadowColor.shadowColor(255, 255, 255, 254),
+                    FILL to ShadowColor.shadowColor(255, 0, 0, 10),
+                )
+            writes.clear()
+
+            view.stock = 4
+            host.scheduler.runAll()
+            writes.shouldBeEmpty()
+
+            view.stock = 10
+            host.scheduler.runAll()
+            writes shouldContainExactly listOf(SlotRef(SlotArea.CONTAINER, 0))
+            host
+                .lines()
+                .single()
+                .text
+                .joinToString("") { it.char } shouldBe "many"
+
+            view.progress = 1f
+            host.scheduler.runAll()
+            host
+                .lines()
+                .single()
+                .art
+                .drop(1) shouldContainExactly
+                listOf(
+                    FILL to ShadowColor.shadowColor(0, 255, 0, 254),
+                    OWNED to ShadowColor.shadowColor(255, 255, 255, 254),
+                )
+            host.container.titles.size shouldBe titles
+        }
+
+        "text is translated to the player's language, also after they change it" {
+            val store = TranslationStore.messageFormat(Key.key("test", "hover"))
+            store.register("hover.stock", Locale.US, MessageFormat("few"))
+            store.register("hover.stock", Locale.GERMANY, MessageFormat("wenig"))
+            GlobalTranslator.translator().addSource(store)
+            try {
+                val host = show(Component.translatable("hover.stock"), TooltipEntry("<lang:hover.stock>"))
+                host
+                    .lines()
+                    .single()
+                    .text
+                    .joinToString("") { it.char } shouldBe "few"
+
+                host.selectLanguage(Locale.GERMANY)
+                val line = host.lines().single()
+                line.text.joinToString("") { it.char } shouldBe "wenig"
+                line.plain shouldContainExactly listOf(0 to "wenig")
+                line.box shouldBe (-4 to 30)
+            } finally {
+                GlobalTranslator.translator().removeSource(store)
+            }
+        }
+
+        "a tooltip only the client can translate stays as it is, over a hover with only its art" {
+            val tooltip = show(Component.text("a"), TooltipEntry("<lang:item.minecraft.paper>")).hitbox().tooltip!!
+            val hover = Line(tooltip.title.children().first())
+
+            hover.text.shouldBeEmpty()
+            hover.art.size shouldBe 1
+            hover.box shouldBe null
+            tooltip.title.children().size shouldBe 2
+        }
+
+        "text only the client can translate is left out of the hover" {
+            show(Component.translatable("item.minecraft.paper"))
+                .lines()
+                .single()
+                .text
+                .shouldBeEmpty()
+        }
+
+        "color codes set by the content win over the slot's color" {
+            val line = show(Component.text("a", NamedTextColor.BLACK)).lines().single()
+            line.text.single().color shouldBe 0
+        }
+
+        "legacy color codes color the text after them" {
+            val line = show(Component.text("a§cb§rc", NamedTextColor.BLACK)).lines().single()
+            line.text.map { it.char to it.color } shouldContainExactly listOf("a" to 0, "b" to 0x3F1515, "c" to 0)
+        }
+
+        "a tooltip in a font the pack does not know gets no copy of its box" {
+            val tooltip = show(Component.text("a"), TooltipEntry("<font:minecraft:uniform>Buy")).hitbox().tooltip!!
+            Line(tooltip.title.children().first()).box shouldBe null
+        }
+
+        "a hover is sent although another provider throws" {
+            val layers = listOf(LayerEntry(LayerKind.SLOT, "stock"), LayerEntry(LayerKind.SWITCH, "owned"))
+            val host = FakeHost()
+            val view =
+                object : TestView(manifest(layers = layers), host) {
+                    var stock by state("few")
+                    var broken by state(false)
+
+                    override fun WindowScope<Any>.bind() {
+                        slot("stock") { Component.text(stock) }
+                        switch("owned") { if (broken) error("broken") else "no" }
+                    }
+                }
+            view.open()
+            view.stock = "many"
+            view.broken = true
+            runCatching { host.scheduler.runAll() }
+            host
+                .lines()
+                .single()
+                .text
+                .joinToString("") { it.char } shouldBe "many"
+        }
+
+        "hovers in a switch case leave the title static" {
+            val layers = listOf(LayerEntry(LayerKind.SLOT, "stock"))
+            val hovering = manifest(layers = layers).windows.values.single()
+            val case = SwitchCaseEntry("yes", slots = listOf("stock"), regions = listOf("buy"))
+            val window =
+                hovering.copy(
+                    layers = listOf(LayerEntry(LayerKind.SWITCH, "ready")),
+                    switches = mapOf("ready" to SwitchEntry(listOf(SwitchCaseEntry("no"), case))),
+                )
+
+            window.hasStaticTitle shouldBe true
+            window.copy(regions = emptyMap()).hasStaticTitle shouldBe false
+        }
+    })

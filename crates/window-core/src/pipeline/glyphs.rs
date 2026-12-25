@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::compose::{Composite, RasterCache, Texture, compose_draws_cached};
 use crate::font::{allocate, bitmap_provider};
 use crate::geometry::{Point, Rect, Size};
-use crate::ir::{ArtIr, Draw, LaidOutFullscreen, LaidOutHud, LaidOutWindow, SwitchIr};
+use crate::ir::{ArtIr, Draw, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, SwitchIr, hover_layers};
 use crate::size::{Pane, PaneKind, Part};
 use crate::{Error, Result, bake};
 
@@ -78,27 +78,37 @@ fn layers(
 
 /// Allocate codepoints across the whole build: one key per static, case, or art layer composite
 /// with content, one per glyph of a bar's fill, one per runtime sprite when any window uses sprites, the hover
-/// outline keys `hover`, and the built-in full-screen glyphs and control outlines and tooltip panels when there are
+/// keys `hover`, and the built-in full-screen glyphs and control hovers and tooltip panels when there are
 /// full-screen windows.
 pub(super) fn allocate_codepoints(
     windows: &[&LaidOutWindow],
     huds: &[&LaidOutHud],
     fullscreens: &[&LaidOutFullscreen],
     composites: &Composites,
+    textures: &BTreeMap<String, Texture>,
     runtime_sprites: Option<&BTreeMap<String, RuntimeSpriteAsset>>,
     hover: impl Iterator<Item = String>,
 ) -> Result<BTreeMap<String, u32>> {
     let mut keys: BTreeSet<String> = hover.collect();
+    let none = BTreeSet::new();
     for (w, layers) in windows.iter().zip(&composites.windows) {
-        layer_keys(&mut keys, &window_key_prefix(&w.name), &w.switches, &w.art, layers, false);
+        layer_keys(
+            &mut keys,
+            &window_key_prefix(&w.name),
+            &w.switches,
+            &w.art,
+            layers,
+            false,
+            &hover_layers(&w.regions),
+        );
     }
     for (h, layers) in huds.iter().zip(&composites.huds) {
-        layer_keys(&mut keys, &hud_key_prefix(&h.name), &h.switches, &h.art, layers, false);
+        layer_keys(&mut keys, &hud_key_prefix(&h.name), &h.switches, &h.art, layers, false, &none);
     }
     for (f, layers) in fullscreens.iter().zip(&composites.fullscreens) {
-        layer_keys(&mut keys, &fullscreen_key_prefix(&f.name), &f.switches, &f.art, layers, true);
-        for (_, key, outline) in super::fullscreen::outlines(f) {
-            composite_keys(&mut keys, key, &outline, true);
+        layer_keys(&mut keys, &fullscreen_key_prefix(&f.name), &f.switches, &f.art, layers, true, &none);
+        for (_, key, hover) in super::fullscreen::hovers(f, textures)? {
+            composite_keys(&mut keys, key, &hover, true);
         }
         for (key, panel) in super::fullscreen::tooltip_panels(f) {
             composite_keys(&mut keys, key, &panel, true);
@@ -113,7 +123,8 @@ pub(super) fn allocate_codepoints(
     allocate(&keys)
 }
 
-/// Inserts the keys of every composite with content; `tiled` composites get one key per [`tiles`] glyph.
+/// Inserts the keys of every composite with content; `tiled` composites get one key per [`tiles`] glyph. A bar among
+/// `hovers` is one glyph.
 fn layer_keys(
     keys: &mut BTreeSet<String>,
     prefix: &str,
@@ -121,6 +132,7 @@ fn layer_keys(
     art: &[ArtIr],
     layers: &Layers,
     tiled: bool,
+    hovers: &BTreeSet<&Layer>,
 ) {
     if layers.base.has_content {
         composite_keys(keys, format!("{prefix}/static"), &layers.base, tiled);
@@ -134,7 +146,7 @@ fn layer_keys(
     }
     for (art, comp) in art.iter().zip(&layers.art) {
         let key = art_key(prefix, &art.name);
-        if art.bar.is_some() {
+        if art.bar.is_some() && !hovers.contains(&Layer::Art(art.name.clone())) {
             keys.extend(clip_keys(&key, &comp.texture));
         } else if comp.has_content {
             composite_keys(keys, key, comp, tiled);

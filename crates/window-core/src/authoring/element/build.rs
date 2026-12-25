@@ -1,9 +1,9 @@
-use super::{ElementDto, convert_layout_children};
-use crate::authoring::art::ArtRefDto;
+use super::{ElementDto, convert_children, convert_layout_children};
+use crate::authoring::art::{ArtRefDto, HoverDto};
 use crate::authoring::flex::parse_auto_flow;
 use crate::authoring::parse::validate_name;
 use crate::inventory::{InventorySlotSection, SlotRectClaim};
-use crate::model::{Bar, Element, FlexBox, Region, SlotSection, Switch, SwitchCase};
+use crate::model::{Bar, Element, FlexBox, Hover, HoverArt, Region, SlotSection, Switch, SwitchCase};
 use crate::{Error, Result};
 
 /// The widest and tallest a bar may be: one font atlas page, which its largest fill glyph must fit.
@@ -199,11 +199,20 @@ impl ElementDto {
         Ok(Element::Switch(Box::new(Switch { name, pos, cases, debug_name: self.debug_name })))
     }
 
-    fn build_region(self) -> Result<Element> {
+    fn build_region(mut self) -> Result<Element> {
+        let hover = match self.hover.take() {
+            None => None,
+            Some(HoverDto::Outline(false)) => Some(Hover::None),
+            Some(HoverDto::Outline(true)) => Some(Hover::Outline),
+            Some(HoverDto::Art { art, fit, tint }) => {
+                art_name(&art)?.map(|name| Hover::Art(HoverArt { name, fit, tint }))
+            }
+            Some(HoverDto::Content(children)) => Some(Hover::Content(convert_children(children)?)),
+        };
         Ok(Element::Region(Box::new(Region {
             size: self.optional_size()?,
             tooltip: self.tooltip()?,
-            hover: self.hover,
+            hover,
             default_action: self.default_action,
             item_model: self.item_model,
             name: self.name,
