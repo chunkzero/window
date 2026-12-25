@@ -666,10 +666,10 @@ the core shaders that draw it, with no `coreShaders` option, and needs pack form
 It takes the same elements as a window, except those that need a container:
 
 - **Supported**: art, static and bound text, switches and conditions, tints, bars, regions and the industrial controls
-  built on them (with their [hovers](#hover)), `toggle` and `selection` state, and indexed handles. A `<Repeater>`'s cells are
-  separate controls: each is hit-tested and outlined on its own, and a click calls the indexed action's handler with the
-  cell's index, such as `onPickEntry(index, click)`. Page a list through the cells with `FullscreenView.list(...)`,
-  which works like `WindowView.list(...)`.
+  built on them (with their [hovers](#hover)), `toggle` and `selection` state, and indexed handles. A `<Repeater>`'s
+  cells are separate controls: each is hit-tested and outlined on its own, and a click calls the indexed action's
+  handler with the cell's index, such as `onPickEntry(index, click)`. Page a list through the cells with
+  `FullscreenView.list(...)`, which works like `WindowView.list(...)`.
 - **Tooltips**: the server sends a control's tooltip while the cursor is over it, as a vanilla-styled panel centered
   below the control, or above it where the canvas ends first. The title is white and the lines gray, in plain text: a
   MiniMessage tag is a build error. Each line is a [text row](#what-things-cost), and panels with the same size and

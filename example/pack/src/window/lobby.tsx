@@ -1,7 +1,7 @@
 import { Box, Case, Fullscreen, Image, Region, Switch, Text, create } from "plugin:window/ui";
 import { Button, Column, Repeater, Row, art } from "plugin:window/theme/industrial";
 
-import { icons } from "./art.ts";
+import { hovers, icons } from "./art.ts";
 import {
     WORLDS,
     foundryName,
@@ -62,6 +62,7 @@ export default (
                 <Button
                     onClick={play}
                     style={{ base: s.action }}
+                    hover={hovers.ring}
                     tooltip={{ title: "Play", lines: ["Joins the selected world once you are ready"] }}
                 >
                     Play
