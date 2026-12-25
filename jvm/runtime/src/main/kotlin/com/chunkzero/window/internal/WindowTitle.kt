@@ -188,8 +188,11 @@ internal fun WindowDefinition.titleBars(reactivity: Reactivity): Bars = Bars("wi
  * inventory items draw.
  */
 internal val WindowEntry.hasStaticTitle: Boolean
-    get() =
-        layers.all { (kind, name) ->
+    get() {
+        val hovers = hoverLayers
+        val hoverSlots = hovers.names(LayerKind.SLOT)
+        val hoverArt = hovers.names(LayerKind.ART)
+        return layers.all { (kind, name) ->
             when (kind) {
                 LayerKind.SLOT -> {
                     slots.getValue(name).let { it.text != null && it.tint == null }
@@ -209,8 +212,10 @@ internal val WindowEntry.hasStaticTitle: Boolean
 
                 LayerKind.SWITCH -> {
                     switches.getValue(name).cases.all {
-                        it.static.isEmpty() && it.slots.isEmpty() && it.spriteSlots.isEmpty() && it.art.isEmpty()
+                        it.static.isEmpty() && it.spriteSlots.isEmpty() &&
+                            hoverSlots.containsAll(it.slots) && hoverArt.containsAll(it.art)
                     }
                 }
             }
         }
+    }

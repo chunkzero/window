@@ -105,13 +105,15 @@ internal class HoverRenderer(
     /** Whether the server knows how [component] is drawn. */
     private fun isMeasurable(
         component: Component,
-        parent: Key = fonts.default,
+        parent: Key = Key.key(VANILLA_FONT),
     ): Boolean {
         if (component !is TextComponent) return false
-        val font = component.font()?.let(fonts::textFont) ?: parent
+        val font = component.font() ?: parent
+        if (!measuring.hasMetrics(font)) return false
+        val metrics = measuring.metricsFor(font)
         var known = true
-        forEachRenderedCodePoint(component.content(), false) { codePoint, _, _ ->
-            if (fonts.advance(font, codePoint) == null) known = false
+        forEachRenderedCodePoint(component.content(), false) { codePoint, _, _, _ ->
+            if (!metrics.hasAdvance(codePoint)) known = false
         }
         return known && component.children().all { isMeasurable(it, font) }
     }
@@ -148,9 +150,11 @@ internal class HoverRenderer(
         ) {
             val style = component.style().merge(parent, Style.Merge.Strategy.IF_ABSENT_ON_TARGET)
             val font = fonts.textFont(style.font())
-            val color = style.color()?.value() ?: 0xFFFFFF
+            val baseColor = style.color()?.value() ?: 0xFFFFFF
             val shadow = (style.shadowColor()?.alpha() ?: 0) != 0
-            forEachRenderedCodePoint((component as TextComponent).content(), style.isBold()) { codePoint, bold, _ ->
+            val text = (component as TextComponent).content()
+            forEachRenderedCodePoint(text, style.isBold()) { codePoint, bold, _, legacy ->
+                val color = legacy?.value() ?: baseColor
                 val glyph = fonts.glyph(font, codePoint)
                 if (glyph != null) {
                     chars += Char(font, codePoint, glyph, color, shadow, x)

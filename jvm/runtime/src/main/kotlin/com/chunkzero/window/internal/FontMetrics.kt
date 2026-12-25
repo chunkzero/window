@@ -31,7 +31,7 @@ internal class FontMetrics(
     ): TextWidth {
         var advanceTotal = 0
         var visualWidth = 0
-        forEachRenderedCodePoint(text, bold) { codePoint, glyphBold, _ ->
+        forEachRenderedCodePoint(text, bold) { codePoint, glyphBold, _, _ ->
             val key = Character.toString(codePoint)
             val baseAdvance = advanceFor(key, codePoint)
             val baseGlyphWidth = glyphWidths[key] ?: inferredGlyphWidth(key, baseAdvance)

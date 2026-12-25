@@ -359,6 +359,12 @@ fn hover_elements_do_not_count_as_title_changes_of_an_anvil_window() {
     let output = compile(json!([input, result])).unwrap();
     assert_eq!(output.manifest.windows["rename"].regions["done"].hover.as_ref().unwrap().layers.len(), 4);
 
+    let ready = json!({ "type": "switch", "handle": { "kind": "flag", "id": "ready" }, "children": [
+        { "type": "case", "value": "false" },
+        { "type": "case", "value": "true", "children": [result] },
+    ] });
+    compile(json!([input, ready])).unwrap();
+
     let err = compile(json!([input, live_content()[0]])).unwrap_err().to_string();
     assert!(err.contains("`stock` changes the title of an anvil input window"), "{err}");
 }

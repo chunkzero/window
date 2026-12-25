@@ -1,6 +1,7 @@
 package com.chunkzero.window
 
 import com.chunkzero.window.host.WindowItem
+import com.chunkzero.window.internal.hasStaticTitle
 import com.chunkzero.window.manifest.Align
 import com.chunkzero.window.manifest.ArtEntry
 import com.chunkzero.window.manifest.BarEntry
@@ -342,5 +343,53 @@ class HoverTest :
         "color codes set by the content win over the slot's color" {
             val line = show(Component.text("a", NamedTextColor.BLACK)).lines().single()
             line.text.single().color shouldBe 0
+        }
+
+        "legacy color codes color the text after them" {
+            val line = show(Component.text("a§cb§rc", NamedTextColor.BLACK)).lines().single()
+            line.text.map { it.char to it.color } shouldContainExactly listOf("a" to 0, "b" to 0x3F1515, "c" to 0)
+        }
+
+        "a tooltip in a font the pack does not know gets no copy of its box" {
+            val tooltip = show(Component.text("a"), TooltipEntry("<font:minecraft:uniform>Buy")).hitbox().tooltip!!
+            Line(tooltip.title.children().first()).box shouldBe null
+        }
+
+        "a hover is sent although another provider throws" {
+            val layers = listOf(LayerEntry(LayerKind.SLOT, "stock"), LayerEntry(LayerKind.SWITCH, "owned"))
+            val host = FakeHost()
+            val view =
+                object : TestView(manifest(layers = layers), host) {
+                    var stock by state("few")
+                    var broken by state(false)
+
+                    override fun WindowScope<Any>.bind() {
+                        slot("stock") { Component.text(stock) }
+                        switch("owned") { if (broken) error("broken") else "no" }
+                    }
+                }
+            view.open()
+            view.stock = "many"
+            view.broken = true
+            runCatching { host.scheduler.runAll() }
+            host
+                .lines()
+                .single()
+                .text
+                .joinToString("") { it.char } shouldBe "many"
+        }
+
+        "hovers in a switch case leave the title static" {
+            val layers = listOf(LayerEntry(LayerKind.SLOT, "stock"))
+            val hovering = manifest(layers = layers).windows.values.single()
+            val case = SwitchCaseEntry("yes", slots = listOf("stock"), regions = listOf("buy"))
+            val window =
+                hovering.copy(
+                    layers = listOf(LayerEntry(LayerKind.SWITCH, "ready")),
+                    switches = mapOf("ready" to SwitchEntry(listOf(SwitchCaseEntry("no"), case))),
+                )
+
+            window.hasStaticTitle shouldBe true
+            window.copy(regions = emptyMap()).hasStaticTitle shouldBe false
         }
     })

@@ -83,18 +83,24 @@ public class LanguageFiles private constructor(
         val parts = ArrayList<Component>()
         var end = 0
         var next = 0
+
+        /** Adds the text up to [until], in which the client allows no `%`. */
+        fun literal(until: Int): Boolean {
+            if (until > end) parts += Component.text(text.substring(end, until))
+            return '%' !in text.substring(end, until)
+        }
         for (match in PLACEHOLDER.findAll(text)) {
-            if (match.range.first > end) parts += Component.text(text.substring(end, match.range.first))
+            if (!literal(match.range.first)) return null
             end = match.range.last + 1
             val (position, format) = match.destructured
             parts +=
-                when (format) {
-                    "%" if position.isEmpty() -> {
+                when {
+                    match.value == "%%" -> {
                         Component.text("%")
                     }
 
-                    "s", "d", "f" -> {
-                        val index = if (position.isEmpty()) next++ else position.toInt() - 1
+                    format == "s" -> {
+                        val index = if (position.isEmpty()) next++ else (position.toIntOrNull() ?: return null) - 1
                         arguments.getOrNull(index) ?: return null
                     }
 
@@ -103,13 +109,15 @@ public class LanguageFiles private constructor(
                     }
                 }
         }
-        if (end < text.length) parts += Component.text(text.substring(end))
-        return parts
+        return parts.takeIf { literal(text.length) }
     }
 
     public companion object {
-        /** A placeholder's argument position, counted from 1, and its format. The client draws numbers like `%s` too. */
-        private val PLACEHOLDER = Regex("""%(?:(\d+)\$)?[\d.]*([A-Za-z%]|$)""")
+        /** A placeholder's argument position, counted from 1, and its format. */
+        private val PLACEHOLDER = Regex("""%(?:(\d+)\$)?([A-Za-z%]|$)""")
+
+        /** A placeholder for a number, which the client reads as `%s`. */
+        private val NUMBER = Regex("""%(\d+\$)?[\d.]*[df]""")
 
         /**
          * Reads every `assets/<namespace>/lang/<language>.json` of [packs], each a folder or a zip file. Later packs
@@ -144,7 +152,7 @@ public class LanguageFiles private constructor(
                     val locale = Translator.parseLocale(file.nameWithoutExtension) ?: continue
                     val texts = languages.getOrPut(locale, ::HashMap)
                     for ((key, value) in Json.parseToJsonElement(file.readText()).jsonObject) {
-                        if (value is JsonPrimitive && value.isString) texts[key] = value.content
+                        if (value is JsonPrimitive && value.isString) texts[key] = value.content.replace(NUMBER, "%$1s")
                     }
                 }
             }

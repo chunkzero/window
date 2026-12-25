@@ -56,43 +56,47 @@ internal class WindowRenderer<I : Any>(
     /** Re-renders the [dirty] keys. */
     fun render(dirty: Set<RenderKey>): WindowFrame<I> {
         val changedHovers = LinkedHashSet<String>()
-        for (key in dirty) {
-            when (key) {
-                is RenderKey.Slot -> {
-                    updateSlot(key.name)
-                }
+        try {
+            for (key in dirty) {
+                changedHovers += hovers.regions(key)
+                when (key) {
+                    is RenderKey.Slot -> {
+                        updateSlot(key.name)
+                    }
 
-                is RenderKey.Sprite -> {
-                    title.updateSprite(key.name)
-                }
+                    is RenderKey.Sprite -> {
+                        title.updateSprite(key.name)
+                    }
 
-                is RenderKey.Item -> {
-                    inventory.writeItem(key.name)
-                }
+                    is RenderKey.Item -> {
+                        inventory.writeItem(key.name)
+                    }
 
-                is RenderKey.CollectionCell -> {
-                    inventory.writeCollectionCell(key.name, key.index)
-                }
+                    is RenderKey.CollectionCell -> {
+                        inventory.writeCollectionCell(key.name, key.index)
+                    }
 
-                is RenderKey.CollectionSelection -> {
-                    title.updateCollectionSelection(key.name)
-                }
+                    is RenderKey.CollectionSelection -> {
+                        title.updateCollectionSelection(key.name)
+                    }
 
-                is RenderKey.Switch -> {
-                    if (switches.update(key.name)) updateCases()
-                }
+                    is RenderKey.Switch -> {
+                        if (switches.update(key.name)) updateCases()
+                    }
 
-                is RenderKey.Tint -> {
-                    if (tints.update(key.name)) title.updateTint(key.name)
-                }
+                    is RenderKey.Tint -> {
+                        if (tints.update(key.name)) title.updateTint(key.name)
+                    }
 
-                is RenderKey.Bar -> {
-                    if (bars.update(key.name)) title.updateBars()
+                    is RenderKey.Bar -> {
+                        if (bars.update(key.name)) title.updateBars()
+                    }
                 }
             }
-            changedHovers += hovers.regions(key)
+        } finally {
+            // A provider that throws must not hold back the hovers rendered before it.
+            for (region in changedHovers) inventory.updateHover(region)
         }
-        for (region in changedHovers) inventory.updateHover(region)
         return frame()
     }
 

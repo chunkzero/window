@@ -114,10 +114,10 @@ pub(super) fn check_title(w: &LaidOutWindow, experimental: bool, warnings: &mut 
     let drawing = w.switches.iter().filter(|switch| in_title(Layer::Switch(switch.name.clone()))).filter(|switch| {
         switch.cases.iter().any(|case| {
             !case.draws.is_empty()
-                || !case.slots.is_empty()
                 || !case.sprite_slots.is_empty()
-                || !case.switches.is_empty()
-                || !case.art.is_empty()
+                || case.slots.iter().any(|name| in_title(Layer::Slot(name.clone())))
+                || case.switches.iter().any(|name| in_title(Layer::Switch(name.clone())))
+                || case.art.iter().any(|name| in_title(Layer::Art(name.clone())))
         })
     });
     let tints: BTreeSet<&String> = title_slots()

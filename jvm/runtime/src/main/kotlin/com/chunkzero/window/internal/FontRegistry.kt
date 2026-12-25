@@ -62,6 +62,8 @@ internal class FontRegistry(
         return width
     }
 
+    fun hasMetrics(font: Key): Boolean = font.asString() in metricsByFont
+
     /** The metrics of [font], or the default metrics when it is `null` or has none. */
     fun metricsFor(font: Key?): FontMetrics {
         val id = font?.asString() ?: return defaultMetrics

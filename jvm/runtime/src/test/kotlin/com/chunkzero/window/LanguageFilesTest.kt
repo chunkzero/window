@@ -56,7 +56,8 @@ class LanguageFilesTest :
                 LanguageFiles.read(
                     folder(
                         "assets/shop/lang/en_us.json" to
-                            """{ "in_order": "%s of %s (100%%)", "by_position": "%2${'$'}s, %1${'$'}s", "number": "%d" }""",
+                            """{ "in_order": "%s of %s (100%%)", "by_position": "%2${'$'}s, %1${'$'}s", "number": "%.2f",
+                            "stray": "%s is 100% done", "padded": "%5s", "far": "%99999999999${'$'}s" }""",
                     ),
                 )
             val arguments = listOf(Component.text("1"), Component.translatable("number", Component.text("9")))
@@ -66,6 +67,10 @@ class LanguageFilesTest :
             files.render(Component.translatable("by_position", arguments)) shouldBe "9, 1"
             // The client shows a text whose arguments are missing as it is written.
             files.render(Component.translatable("in_order")) shouldBe "%s of %s (100%%)"
+            // So it does with placeholders it does not know.
+            files.render(Component.translatable("stray", arguments)) shouldBe "%s is 100% done"
+            files.render(Component.translatable("padded", arguments)) shouldBe "%5s"
+            files.render(Component.translatable("far", arguments)) shouldBe "%99999999999${'$'}s"
         }
 
         "later packs override earlier ones, from zip files too, and the style is kept" {
