@@ -116,7 +116,7 @@ inspector-validation-build:
 # Run the opt-in real Minecraft scenario (requires MC Validation and a display).
 mc-validation: validation-resources inspector-validation-build
     MC_VALIDATION_ROOT="{{ mc_validation }}" "{{ gradlew }}" -p jvm :validation-server:shadowJar
-    "{{ mc_validation }}/mc-validation" agent "{{ justfile_directory() }}/validation/scenarios/window-smoke.json" --server-jar "{{ justfile_directory() }}/jvm/validation-server/build/libs/window-validation-server.jar" --mod "{{ justfile_directory() }}/inspector/build/libs/window-inspector-0.1.0-alpha.1-validation.jar" --resource-pack "{{ justfile_directory() }}/build/generated/windowTestResources" --define "MANIFEST={{ justfile_directory() }}/build/generated/windowTestResources/window-test/manifest.json" --define "DESCRIPTOR={{ justfile_directory() }}/build/generated/windowTestResources/assets/window/window/debug.json" --output "{{ justfile_directory() }}/build/reports/mc-validation"
+    "{{ mc_validation }}/mc-validation" agent "{{ justfile_directory() }}/validation/scenarios/window-smoke.json" --server-jar "{{ justfile_directory() }}/jvm/validation-server/build/libs/window-validation-server.jar" --mod "{{ justfile_directory() }}/inspector/build/libs/window-inspector-0.1.0-alpha.2-validation.jar" --resource-pack "{{ justfile_directory() }}/build/generated/windowTestResources" --define "MANIFEST={{ justfile_directory() }}/build/generated/windowTestResources/window-test/manifest.json" --define "DESCRIPTOR={{ justfile_directory() }}/build/generated/windowTestResources/assets/window/window/debug.json" --output "{{ justfile_directory() }}/build/reports/mc-validation"
 
 # Format sources, configuration, and documentation.
 fmt: fmt-rust fmt-jvm fmt-inspector fmt-docs fmt-just

@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "window-client-assets"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "flate2",
  "wit-bindgen",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "window-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "image",
  "serde",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "window-rpp-plugin"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "serde",
  "serde_json",

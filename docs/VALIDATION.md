@@ -76,7 +76,7 @@ property takes precedence). Without either setting, the JVM build omits `validat
 extension and its entry point. Normal checks need no external checkout.
 
 `just inspector-validation-build` produces the optional extension build as
-`inspector/build/libs/window-inspector-0.1.0-alpha.1-validation.jar`. The standalone inspector JAR remains the artifact
+`inspector/build/libs/window-inspector-0.1.0-alpha.2-validation.jar`. The standalone inspector JAR remains the artifact
 to install for normal debugging.
 
 On headless Linux, run the recipe under `xvfb-run --auto-servernum`.
