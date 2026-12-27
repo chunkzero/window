@@ -7,7 +7,7 @@ rpp := env_var_or_default("RPP", "rpp")
 blood := env_var_or_default("BLOOD", "blood")
 
 # The commit of chunkzero/bloodyhell that the Blood packages are built against.
-bloodyhell := "fb36e80a19c875fd8efa8be82c27dffe517e7477"
+bloodyhell := "95500a06387161de1daeccc851f1e909fb15ee55"
 
 _default:
     @just --list
