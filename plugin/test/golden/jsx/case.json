@@ -2,5 +2,6 @@
   "packFormat": 84,
   "window": { "coreShaders": { "hud": true } },
   "kotlinPackage": "golden.jsx",
-  "kotlinTarget": "agnostic"
+  "kotlinTarget": "agnostic",
+  "bloodNamespace": "gen_jsx"
 }

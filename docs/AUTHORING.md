@@ -76,6 +76,8 @@ window({
   overage, and the breakdown. Omitted means no limit.
 - `previews.output`: the directory, relative to the project root, that [previews](#previews) are written to.
 - `kotlin`: generate Kotlin bindings into `output`; `target` is `minestom` or `agnostic`.
+- `blood: { namespace, output }`: generate Blood for bloodyhell servers into `output`; see
+  [Blood and bloodyhell](BLOOD.md). It can be set together with `kotlin`.
 
 ### Vanilla textures
 
@@ -929,6 +931,8 @@ export const title = text("title");
 | `action(id)`                          | `onClick` of a region or control                         | `protected abstract fun onBuy(click: Click)`                            |
 | `input(id)`                           | `<Input bind>`                                           | `protected abstract fun onQueryChanged(value: String)`                  |
 | `builtin("window:close")`             | `onClick`; `Button close` is shorthand                   | none; the runtime closes the window                                     |
+
+For what handles generate in Blood, see [Blood and bloodyhell](BLOOD.md#windows).
 
 - A view declares one member per handle its window or HUD uses and binds every use to it, so one handle may drive many
   elements and windows. Handles sharing an id must agree on kind, values, initial value, and shape; anything else is a

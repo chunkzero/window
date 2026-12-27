@@ -4,6 +4,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 gradlew := justfile_directory() / "jvm" / "gradlew"
 mc_validation := absolute_path(env_var_or_default("MC_VALIDATION_ROOT", justfile_directory() / "../mc-validation"))
 rpp := env_var_or_default("RPP", "rpp")
+blood := env_var_or_default("BLOOD", "blood")
+
+# The commit of chunkzero/bloodyhell that the Blood packages are built against.
+bloodyhell := "5813864177ca26a76967151065024d0d88656fbd"
 
 _default:
     @just --list
@@ -45,6 +49,32 @@ example-pack: plugin
 # Run the example server after building its pack.
 example-run:
     "{{ gradlew }}" -p jvm :example:run
+
+# Check out bloodyhell for the Blood packages and generate its code, which needs Java and downloads from Mojang.
+blood-setup:
+    [ -d blood/bloodyhell ] || git clone https://github.com/chunkzero/bloodyhell blood/bloodyhell
+    git -C blood/bloodyhell fetch origin {{ bloodyhell }}
+    git -C blood/bloodyhell checkout --detach {{ bloodyhell }}
+    BLOOD="{{ blood }}" just --justfile blood/bloodyhell/justfile gen
+
+# Build the Blood example's pack and regenerate its code.
+blood-pack: plugin
+    cd blood/example/pack && {{ rpp }} codegen && {{ rpp }} build
+
+# Run the Blood example for Java on :25610 and Bedrock on :25611, with its pack on :25612, all on this machine only.
+blood-example:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd blood
+    zip=$(ls example/pack/dist/*.zip)
+    {{ blood }} build example -o .cache/example
+    python3 -m http.server 25612 --bind 127.0.0.1 --directory example/pack/dist &
+    trap 'kill $!' EXIT
+    PACK_URL="http://127.0.0.1:25612/$(basename "$zip")" PACK_SHA1=$(sha1sum "$zip" | cut -d' ' -f1) .cache/example
+
+# Lint and test the Blood packages. Needs `just blood-setup`.
+test-blood:
+    cd blood && {{ blood }} lint window example && {{ blood }} test window example
 
 # Run a Gradle task, e.g. `just gradle :runtime:test --tests '*WindowPagerTest'`.
 gradle *ARGS:

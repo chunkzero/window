@@ -1,0 +1,61 @@
+/// What generated code tells about its resource pack.
+namespace window
+
+/// Characters in a row that a font draws equally wide.
+@derive(Copy)
+pub struct Span {
+    pub from: u32
+    pub to: u32
+    /// How far the cursor moves.
+    pub advance: i32
+    /// How far the ink reaches. 0 draws nothing.
+    pub width: i32
+    /// The size of the glyph's cell in the text shader. Only of fonts for hovers.
+    pub cell: u32 = 0
+}
+
+/// Generated for each resource pack.
+pub trait Pack {
+    /// The font that holds the art, and spacers.
+    fn font(p: Self) -> str
+    /// Text that moves the cursor in `font`.
+    fn space(p: Self, by: i32) -> str
+    /// The model of an item that can't be seen.
+    fn hitbox(p: Self) -> str
+    /// Which of its tables measures a font. Unknown fonts are measured like `minecraft:default`.
+    fn table(p: Self, font: str) -> u32
+    fn glyph(p: Self, table: u32, c: u32) -> Option<Span>
+    /// The tooltip style without a box.
+    fn hover_style(p: Self) -> str
+    /// The font that draws a font's text in a hover.
+    fn hover_font(p: Self, font: str) -> str
+    /// The font that draws the box of a tooltip.
+    fn hover_box(p: Self) -> str
+}
+
+/// The span of a character in a sorted table.
+pub fn find(spans: [Span], c: u32) -> Option<Span> {
+    let (from, to) = (0u64, spans.len())
+    while from < to {
+        let at = (from + to) / 2
+        if c < spans[at].from { to = at } else if c > spans[at].to { from = at + 1 } else { return .Some(spans[at]) }
+    }
+    .None
+}
+
+/// Text that moves the cursor `by` pixels. The table holds advances and their characters, the farthest first.
+pub fn space(table: [(i32, u32)], by: i32) -> str {
+    let (left, out) = (by, std.bytes.Bytes.new())
+    for (advance, c) in table {
+        while (advance > 0 && left >= advance) || (advance < 0 && left <= advance) {
+            let _ = out.push_scalar(c)
+            left -= advance
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// The entry of a table of rows, if there is one.
+pub fn at<T: std.Clone>(rows: Vec<Vec<T>>, row: u64, column: u64) -> Option<T> {
+    if row < rows.len() && column < rows[row].len() { .Some(rows[row][column].clone()) } else { .None }
+}

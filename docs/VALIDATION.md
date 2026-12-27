@@ -27,6 +27,9 @@ reactivity, bindings, click routing, and paging against an in-memory host. Each 
 conformance suite (slot normalization, player-slot leases, anvil reopens, ping ordering) against its real server through
 a recording connection.
 
+The Blood packages are not part of `just ready`, since they need a checkout of bloodyhell with its generated code. After
+`just blood-setup`, run `just test-blood` when changing them or the Blood generator. CI does both in a job of its own.
+
 ## Real Minecraft validation
 
 ```bash

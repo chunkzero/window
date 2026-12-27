@@ -6,13 +6,18 @@ import type { KotlinTarget, WindowOptions } from "./project.ts";
 
 export type { KotlinTarget } from "./project.ts";
 
-export type WindowConfig = Omit<WindowOptions, "kotlin"> & {
+export type WindowConfig = Omit<WindowOptions, "kotlin" | "blood"> & {
     /**
      * Generate Kotlin bindings into the `output` directory, relative to the project root. `target` picks the server
      * API window views bind to: `minestom` views take a `Player`; `agnostic` views take any
      * `WindowHost`. HUD views are the same for every target.
      */
     kotlin?: { package: string; output: string; target: KotlinTarget };
+    /**
+     * Generate Blood code for bloodyhell servers in `namespace` into the `output` directory, relative to the project
+     * root. Full-screen windows are left out with a warning.
+     */
+    blood?: { namespace: string; output: string };
 };
 
 const configure: (options: WindowOptions, access?: Access) => PluginEntry = definePluginConfig<WindowOptions>("window");
@@ -20,9 +25,10 @@ const configure: (options: WindowOptions, access?: Access) => PluginEntry = defi
 /** Configure the Window plugin in `rpp.config.ts`. */
 const window: (config?: WindowConfig, access?: Access) => PluginEntry = (config = {}, access) => {
     checkOptions(config);
-    const { kotlin, ...rest } = config;
+    const { kotlin, blood, ...rest } = config;
     const outputs = {
         ...(kotlin === undefined ? {} : { kotlin: kotlin.output }),
+        ...(blood === undefined ? {} : { blood: blood.output }),
         ...(rest.previews === undefined ? {} : { previews: rest.previews.output }),
     };
     const options: WindowOptions = {
@@ -30,6 +36,7 @@ const window: (config?: WindowConfig, access?: Access) => PluginEntry = (config 
         ...(kotlin === undefined
             ? {}
             : { kotlin: { packageName: kotlin.package, target: kotlinTarget(kotlin.target) } }),
+        ...(blood === undefined ? {} : { blood: { namespace: blood.namespace } }),
     };
     const assets = rest.previews?.assets;
     return configure(options, {

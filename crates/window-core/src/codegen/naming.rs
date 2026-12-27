@@ -62,7 +62,7 @@ pub(super) fn button_member(button: &str) -> String {
     format!("on{}", pascal(button))
 }
 
-fn pascal(name: &str) -> String {
+pub(super) fn pascal(name: &str) -> String {
     name.split('_').filter(|part| !part.is_empty()).map(capitalize).collect()
 }
 

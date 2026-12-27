@@ -1,0 +1,65 @@
+/// The player's own slots while a window draws over them. They really hold what the window shows, and what the player
+/// had waits here.
+namespace window
+
+const OWN: u32 = 36
+
+/// It takes all 36 slots, so that none of a player's items show under a window.
+struct Lease { theirs: Vec<bloodyhell.Stack>, shown: Vec<bloodyhell.Stack> }
+
+/// Makes a player's slots show what a window draws there. Without a window that does, they get back what they had.
+fn lay(mut s: bloodyhell.Server, player: bloodyhell.EntityId, lease: Option<Lease>, items: Map<bloodyhell.Slot, bloodyhell.Stack>) -> Option<Lease> {
+    let shown = [items.get_cloned(.Own(i)) ?? bloodyhell.Stack {} for i in 0..OWN]
+    if !items.keys().any({ at => at is .Own(_) }) {
+        if lease is .Some(l) { l.give_back(mut s, player) }
+        return .None
+    }
+    let old: Vec<bloodyhell.Stack> = if lease is .Some(l) {
+        l.lift(mut s, player)
+        l.shown.clone()
+    } else { slots(s, player) }
+    let theirs = slots(s, player)
+    swap(mut s, player, old)
+    for i in 0..OWN { if shown[i] != old[i] { s.set_slot(player, i, shown[i]) } }
+    .Some(Lease { theirs, shown })
+}
+
+/// Puts back what a player had, along with what they got meanwhile.
+fn Lease.give_back(l: Lease, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    l.lift(mut s, player)
+    let theirs = slots(s, player)
+    swap(mut s, player, l.shown)
+    for i in 0..OWN { if theirs[i] != l.shown[i] { s.set_slot(player, i, theirs[i]) } }
+}
+
+/// Has the player's own items in their slots until `lower`, without telling their client. What something else put into
+/// the slots of the window, such as an item they picked up, joins them, or lies at their feet if there is no room.
+fn Lease.lift(l: Lease, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    let now = slots(s, player)
+    if now.is_empty() { return }
+    swap(mut s, player, l.theirs)
+    for i in 0..OWN {
+        let (x, shown) = (now[i].clone(), l.shown[i].clone())
+        if x == shown { continue }
+        // The client saw it there.
+        s.set_slot(player, i, l.theirs[i])
+        if x.matches(shown) { x = x.counted(if x.count > shown.count { x.count - shown.count } else { 0 }) }
+        if x.is_empty() { continue }
+        let left = x.count.to_u32() - s.give(.Player(player), x, x.count.to_u32())
+        if left > 0 && s.entities.get_cloned(player) is .Some(e) { s.drop_item(e.world, e.pos.at, x.counted(left.to_u8())) }
+    }
+}
+
+/// Keeps what the player has now, and has the window's in their slots again.
+fn Lease.lower(mut l: Lease, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    l.theirs = slots(s, player)
+    swap(mut s, player, l.shown)
+}
+
+priv fn slots(s: bloodyhell.Server, player: bloodyhell.EntityId) -> Vec<bloodyhell.Stack> {
+    if s.players.get_view(player) is .Some(p) { [p.slots[i].clone() for i in 0..OWN] } else { [] }
+}
+
+priv fn swap(mut s: bloodyhell.Server, player: bloodyhell.EntityId, all: Vec<bloodyhell.Stack>) {
+    let _ = s.players.modify(player) { p => for i in 0..all.len() { p.slots[i] = all[i].clone() } }
+}

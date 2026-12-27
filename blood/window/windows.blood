@@ -1,0 +1,169 @@
+/// Windows that are open. The game keeps what they are about, and shows a window again whenever that changes.
+namespace window
+
+/// Implemented by the code Window generates for each window.
+pub trait View {
+    fn name() -> str
+    fn paint(v: Self) -> Painted
+}
+
+/// Implemented by the generated enum of everything players can do in windows.
+pub trait Act {
+    /// None if there is no such thing any more, for a window that was open while the game was reloaded.
+    fn read(window: str, action: str, at: u32, text: str) -> Option<Self>
+}
+
+/// What came of an event.
+pub enum Heard<A> {
+    /// It wasn't about a window of these.
+    Other
+    /// It was, but nothing the game has to know. Deny it.
+    Quiet
+    /// A player did something. Deny the event. `click` is how they clicked, if they did.
+    Act { player: bloodyhell.EntityId, act: A, click: Option<bloodyhell.Click> }
+}
+
+/// Which windows are open. Keep it in the game's state: it is plain data and survives a reload.
+pub struct Windows { open: Map<bloodyhell.EntityId, Open> = Map.new() }
+
+priv struct Open {
+    name: str
+    inventory: bloodyhell.InventoryId
+    presses: Map<bloodyhell.Slot, Press>
+    field: Option<Field>
+    /// What the text field says, as far as known.
+    typed: str = ""
+    /// How often the text field was filled.
+    seed: u32 = 0
+    lease: Option<Lease>
+}
+
+/// Whether a player can see Window's UIs. They come with a resource pack for Java, so Bedrock players can't: give them
+/// something else, such as a form.
+pub fn can_see(s: bloodyhell.Server, player: bloodyhell.EntityId) -> bool { s.players.get_view(player) is .Some(p) && p.edition is .Java }
+
+/// Shows a window in place of what the player has open. If it is the same window, only what differs is sent, so call
+/// this whenever something in it may have changed. False if they can't see it.
+pub fn Windows.show<V: View>(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, view: V) -> bool {
+    if !can_see(s, player) { return false }
+    let p = view.paint()
+    if w.find(s, player) is .Some(old) && old.name == p.name && s.inventories.get_view(old.inventory) is .Some(i) && i.kind == p.kind {
+        w.update(mut s, player, p, old, i.title != p.title)
+        return true
+    }
+    let inventory = s.add_inventory(p.kind, p.title)
+    let slots = if s.inventories.get_view(inventory) is .Some(i) { i.slots.len().to_u32() } else { 0 }
+    for i in 0..slots { if p.items.get_view(.Window(i)) is .Some(x) { s.set_item(inventory, i, x) } }
+    if p.field is .Some(f) { s.set_item(inventory, f.slot, f.item(f.text, 0)) }
+    let old = w.open.remove(player)
+    s.open(player, inventory)
+    if old is .Some(o) { s.remove_inventory(o.inventory) }
+    let lease = lay(mut s, player, if old is .Some(o) { o.lease.clone() } else { .None }, p.items)
+    w.open.insert(player, Open { name: p.name.clone(), inventory, lease, presses: p.presses.clone(), field: p.field.clone(), typed: if p.field is .Some(f) { f.text.clone() } else { "" } })
+    true
+}
+
+priv fn Windows.update(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted, old: Open, retitled: bool) {
+    let had: Vec<bloodyhell.Stack> = if s.inventories.get_view(old.inventory) is .Some(i) { i.slots.clone() } else { [] }
+    for i in 0..had.len() {
+        if p.field is .Some(f) && f.slot.to_u64() == i { continue }
+        let now = p.items.get_cloned(.Window(i.to_u32())) ?? bloodyhell.Stack {}
+        if now != had[i] { s.set_item(old.inventory, i.to_u32(), now) }
+    }
+    let lease = lay(mut s, player, old.lease, p.items)
+    let (seed, typed) = (old.seed, old.typed.clone())
+    if p.field is .Some(f) {
+        let refilled = old.field != p.field && f.text != typed
+        if refilled { typed = f.text.clone() }
+        // A new title opens it again, which empties the field.
+        if refilled || retitled {
+            seed += 1
+            s.set_item(old.inventory, f.slot, f.item(typed, seed))
+        }
+    }
+    if retitled { s.set_title(old.inventory, p.title) }
+    w.open.insert(player, Open { name: old.name.clone(), inventory: old.inventory, presses: p.presses.clone(), field: p.field.clone(), typed, seed, lease })
+}
+
+/// The window a player has open, unless something else took its place.
+priv fn Windows.find(w: Windows, s: bloodyhell.Server, player: bloodyhell.EntityId) -> Option<Open> {
+    let o = w.open.get_cloned(player)?
+    if s.players.get_view(player) is .Some(p) && p.open == .Some(o.inventory) { .Some(o) } else { .None }
+}
+
+/// Whether this window is open: `g.windows.is_showing<ui.Shop>(s, player)`.
+pub fn Windows.is_showing<V: View>(w: Windows, s: bloodyhell.Server, player: bloodyhell.EntityId) -> bool {
+    w.find(s, player) is .Some(o) && o.name == V.name()
+}
+
+/// Closes the window a player has open. The game isn't told.
+pub fn Windows.close(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    let .Some(o) = w.open.remove(player) else { return }
+    s.remove_inventory(o.inventory)
+    if o.lease is .Some(l) { l.give_back(mut s, player) }
+}
+
+/// Runs `body` while the player's own items are in their slots. A window may have its buttons there instead, so whatever
+/// gives, takes, counts or saves a player's items goes in here. Without a window it just runs.
+pub fn Windows.with_items<R>(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, body: (mut bloodyhell.Server) -> R) -> R {
+    let lease: Option<Lease> = if w.open.get_view(player) is .Some(o) { o.lease.clone() } else { .None }
+    let .Some(l) = lease else { return body(mut s) }
+    l.lift(mut s, player)
+    let r = body(mut s)
+    l.lower(mut s, player)
+    let _ = w.open.modify(player) { o => o.lease = .Some(l.clone()) }
+    r
+}
+
+/// Closes a window that something else took the place of, or whose player left.
+priv fn Windows.tidy(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId) { if w.find(s, player).is_none() { w.close(mut s, player) } }
+
+/// Call it with every event, first of all. Players can't move items while a window is open.
+pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyhell.Event) -> Heard<A> {
+    match e {
+        .Click { player, click, at } => {
+            w.tidy(mut s, player)
+            let .Some(o) = w.find(s, player) else { return .Other }
+            // Keys that drop or swap items also come from players who haven't seen the window yet.
+            if !(click is .Left { .. } || click is .Right { .. } || click is .Shift { .. }) { return .Quiet }
+            let .Some(p) = o.presses.get_view(at) else { return .Quiet }
+            if p.action != "window:close" { return heard(player, A.read(o.name, p.action, p.at, ""), .Some(click.clone())) }
+            w.close(mut s, player)
+            heard(player, A.read(o.name, "window:closed", 0, ""), .None)
+        }
+        .Input { player, input, .. } => {
+            w.tidy(mut s, player)
+            let .Some(o) = w.find(s, player) else { return .Other }
+            let .Some(f) = o.field.clone() else { return .Quiet }
+            let .Rename { name } = input else { return .Quiet }
+            // The client also says so when the field was filled for it.
+            if o.typed == name { return .Quiet }
+            let _ = w.open.modify(player) { o => o.typed = name.clone() }
+            heard(player, A.read(o.name, f.action, 0, name), .None)
+        }
+        .Close { player, inventory } => {
+            let .Some(o) = w.open.get_cloned(player) else { return .Other }
+            if o.inventory != inventory { return .Other }
+            w.close(mut s, player)
+            heard(player, A.read(o.name, "window:closed", 0, ""), .None)
+        }
+        .Tick => {
+            for id in w.open.keys() { w.tidy(mut s, id) }
+            .Other
+        }
+        // The game may save them now.
+        .Quit { player } => {
+            w.close(mut s, player)
+            .Other
+        }
+        // Only a client that cheats uses what a window shows in the player's hand.
+        .Use { player, .. } | .UseItem { player, .. } | .Place { player, .. } | .Consume { player, .. } => {
+            if w.open.get_view(player) is .Some(o) && o.lease.is_some() { .Quiet } else { .Other }
+        }
+        _ => .Other,
+    }
+}
+
+priv fn heard<A>(player: bloodyhell.EntityId, move act: Option<A>, move click: Option<bloodyhell.Click>) -> Heard<A> {
+    match move act { .Some(act) => .Act { player, act, click }, .None => .Quiet }
+}

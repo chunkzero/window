@@ -1,0 +1,10 @@
+/// `bloodyhell/` is a checkout of the server library, which `just blood-setup` makes: Blood takes packages only from
+/// inside a workspace, and part of the library is generated on your machine.
+Workspace {
+    members: [
+        "window", "example", "example/ui",
+        "bloodyhell/pkg/mc", "bloodyhell/pkg/mc/data", "bloodyhell/pkg/bloodyhell", "bloodyhell/pkg/bloodyhell/kit", "bloodyhell/pkg/bloodyhell/run",
+        "bloodyhell/pkg/java", "bloodyhell/pkg/java/wire", "bloodyhell/pkg/bedrock", "bloodyhell/pkg/bedrock/wire", "bloodyhell/pkg/bedrock/net",
+    ]
+    toolchain: "0.0.25"
+}

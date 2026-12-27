@@ -1,0 +1,6 @@
+/// `ui`: what Window generates from `pack/`. The other files here are rewritten whenever the pack is built.
+Package {
+    name: "ui",
+    caps: [],
+    deps: [Dep { name: "mc" }, Dep { name: "mc.data" }, Dep { name: "bloodyhell" }, Dep { name: "window" }],
+}

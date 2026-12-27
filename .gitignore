@@ -8,6 +8,8 @@ node_modules/
 /inspector/run/
 /example/pack/dist/
 /example/pack/.rpp/
+/blood/bloodyhell/
+/blood/.cache/
 *.class
 *.jar
 *.zip

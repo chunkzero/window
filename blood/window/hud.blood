@@ -1,0 +1,59 @@
+/// Draws HUDs. One is a piece of text for the action bar, a boss bar or a board, whichever it was made for.
+namespace window
+
+pub struct HudDraw<P> {
+    pack: P
+    /// Where the static art leaves the cursor, and where every HUD has to.
+    end: i32
+    cursor: i32
+    /// Whether the pack's text shader moves it. The colors of its parts then say what they are, so text can't have others.
+    placed: bool
+    strip: Strip
+}
+
+/// `marker` is the color of the static art of a HUD that the shader moves.
+pub fn HudDraw.new<P: Pack>(move pack: P, width: i32, marker: Option<u32>, art: str) -> HudDraw<P> {
+    let end = if marker.is_some() { 0 } else { width }
+    let strip = Strip { base: ink(pack.font(), marker ?? 0xffffff) }
+    strip.push(art, strip.base.clone())
+    HudDraw { pack, end, cursor: end, placed: marker.is_some(), strip }
+}
+
+pub fn HudDraw.done<P: Pack>(move d: HudDraw<P>) -> mc.Text {
+    d.move_to(d.end)
+    d.strip.text()
+}
+
+priv fn HudDraw.move_to<P: Pack>(mut d: HudDraw<P>, x: i32) {
+    d.strip.push(d.pack.space(x - d.cursor), d.strip.base.clone())
+    d.cursor = x
+}
+
+/// Art that starts at the left edge and leaves the cursor there. Without a color it is drawn like the static art.
+pub fn HudDraw.art<P: Pack>(mut d: HudDraw<P>, text: str, color: Option<u32> = .None) {
+    d.move_to(0)
+    d.strip.push(text, ink(d.pack.font(), color ?? d.strip.base.color))
+}
+
+pub fn HudDraw.bar<P: Pack>(mut d: HudDraw<P>, bar: Bar, levels: [str], advances: [(u32, i32)], share: f64, color: Option<u32> = .None) {
+    d.art(fill(d.pack, bar, levels, advances, share), color)
+}
+
+pub fn HudDraw.text<P: Pack>(mut d: HudDraw<P>, slot: TextSlot, color: u32, text: mc.Text, fonts: [str] = []) {
+    let look = slot.look(color, if d.placed { SHADOW | color } else { SHADOW })
+    for line in slot.lay_out(d.pack, look, fonts, text) {
+        d.move_to(line.x)
+        for r in line.runs { d.strip.push(r.text, if d.placed { Look { color: look.color, shadow: look.shadow, ..r.look.clone() } } else { r.look.clone() }) }
+        d.cursor = line.x + line.width.advance
+    }
+    if d.placed { d.move_to(0) }
+}
+
+/// Several HUDs of the same place as one text, the lowest first.
+pub fn stack(huds: Vec<mc.Text>) -> mc.Text { mc.Text { extra: huds.clone() } }
+
+/// Shows HUDs made for the action bar to those of these players who can see them. Clients hide it after three seconds,
+/// so show it again before.
+pub fn show_action_bar(mut s: bloodyhell.Server, to: [bloodyhell.EntityId], huds: Vec<mc.Text>) {
+    s.show_action_bar([id for id in to if can_see(s, id)], stack(huds))
+}

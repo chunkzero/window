@@ -1,6 +1,7 @@
 # Window
 
-Custom Minecraft UIs for [Minestom](https://minestom.net)-based servers, with no client mods.
+Custom Minecraft UIs for [Minestom](https://minestom.net) and [bloodyhell](https://github.com/chunkzero/bloodyhell)
+servers, with no client mods.
 
 You describe a UI in TypeScript. Window compiles it into resource-pack fonts and shaders that vanilla clients draw
 through the inventory title and HUD, and generates a typed Kotlin view for each window. You implement the view on the
@@ -144,6 +145,10 @@ Confirm(MyHost(player)) { buySword(player) }.open()
 ```
 
 To write a host, see [Hosts](docs/ARCHITECTURE.md#hosts).
+
+Servers in Blood on [bloodyhell](https://github.com/chunkzero/bloodyhell) use the plugin's `blood` option instead of
+`kotlin`, and a runtime of their own. It covers inventory windows, anvil input, and HUDs, but not full-screen windows.
+See [Blood and bloodyhell](docs/BLOOD.md). The rest of this page is about Kotlin.
 
 Window is not thread-safe. Open window views and write their `state` only on the thread that serves the player, such as
 Minestom's event handlers and `player.scheduler()`; Window schedules window re-renders on that thread too.
@@ -302,6 +307,7 @@ Minestom host does not.
 ## Documentation
 
 - [Authoring](docs/AUTHORING.md): the TypeScript API and layout rules
+- [Blood and bloodyhell](docs/BLOOD.md): generating Blood instead of Kotlin
 - [Architecture](docs/ARCHITECTURE.md): how the compiler, plugin, and runtime fit together
 - [Compiled definition](docs/MANIFEST.md): the contract between the compiler and the runtime
 - [Validation](docs/VALIDATION.md): automated checks and real-client scenarios

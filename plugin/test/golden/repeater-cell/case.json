@@ -1,1 +1,6 @@
-{ "packFormat": 84, "kotlinPackage": "golden.repeater", "kotlinTarget": "agnostic" }
+{
+  "packFormat": 84,
+  "kotlinPackage": "golden.repeater",
+  "kotlinTarget": "agnostic",
+  "bloodNamespace": "gen_repeater_cell"
+}

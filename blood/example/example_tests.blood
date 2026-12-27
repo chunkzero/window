@@ -1,0 +1,228 @@
+namespace example
+
+priv fn begin() -> bloodyhell.kit.Kit<Game> {
+    let (server, game) = game(.None)
+    bloodyhell.kit.start(server, game)
+}
+
+priv fn click(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, at: bloodyhell.Slot) { let _ = k.server.click(mut k.game, id, .Left { at }) }
+
+priv fn say(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, line: str) { let _ = k.server.command(mut k.game, id, line) }
+
+priv fn title(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> str {
+    if k.server.players.get_view(id) is .Some(p) && p.open is .Some(i) && k.server.inventories.get_view(i) is .Some(i) { i.title.to_plain() } else { "" }
+}
+
+/// What a player sees in a slot.
+priv fn seen(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, at: bloodyhell.Slot) -> str {
+    let x = k.server.stack_at(id, at)
+    if x.is_empty() { "" } else { x.item.name() }
+}
+
+test "a player pages, filters and buys" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    assert title(k, a).contains("Market") && title(k, a).contains("1 / 2")
+    assert seen(k, a, .Window(9)) == "iron_pickaxe"
+    click(mut k, a, .Window(33))
+    assert title(k, a).contains("2 / 2") && seen(k, a, .Window(9)) == "cake" && seen(k, a, .Window(14)) == ""
+    // There is no page after the last.
+    click(mut k, a, .Window(33))
+    assert title(k, a).contains("2 / 2")
+    click(mut k, a, .Window(6))
+    assert title(k, a).contains("1 / 1") && seen(k, a, .Window(9)) == "apple"
+    // Without coins for it, the golden apple is out of reach, and then out of sight.
+    click(mut k, a, .Window(18))
+    assert title(k, a).contains("Golden Apple - 250")
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("100")
+    assert seen(k, a, .Window(18)) == "golden_apple"
+    click(mut k, a, .Own(9))
+    assert seen(k, a, .Window(18)) == "golden_carrot"
+    click(mut k, a, .Window(10))
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("97")
+}
+
+/// How many of an item a player has in their slots.
+priv fn count(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, item: mc.Item) -> u32 { k.server.count(.Player(id), bloodyhell.Stack.of(item)) }
+
+test "buttons lie in a player's own slots until they leave" {
+    let k = begin()
+    let a = k.join("Alice")?
+    k.server.set_slot(a, 0, bloodyhell.Stack.of(mc.item.EMERALD, 8))
+    say(mut k, a, "market")
+    // The buy button is off, so it shows nothing. The one to leave has an item to point at.
+    assert seen(k, a, .Own(0)) == "" && seen(k, a, .Own(6)) == "paper"
+    click(mut k, a, .Own(0))
+    click(mut k, a, .Window(9))
+    click(mut k, a, .Own(6))
+    assert title(k, a) == "" && seen(k, a, .Own(0)) == "emerald" && seen(k, a, .Own(6)) == "" && count(k, a, mc.item.EMERALD) == 8
+}
+
+test "what is bought joins the player's items" {
+    let k = begin()
+    let a = k.join("Alice")?
+    k.server.set_slot(a, 0, bloodyhell.Stack.of(mc.item.APPLE, 63))
+    say(mut k, a, "market")
+    click(mut k, a, .Window(21))
+    click(mut k, a, .Own(0))
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("96") && count(k, a, mc.item.APPLE) == 0 && seen(k, a, .Own(0)) == "paper"
+    k.server.closed(mut k.game, a)
+    assert k.server.stack_at(a, .Own(0)).count == 64 && k.server.stack_at(a, .Own(1)).count == 1 && count(k, a, mc.item.PAPER) == 0
+}
+
+test "nothing is paid for what doesn't fit" {
+    let k = begin()
+    let a = k.join("Alice")?
+    for i in 0..36u32 { k.server.set_slot(a, i, bloodyhell.Stack.of(mc.item.STONE, 64)) }
+    say(mut k, a, "market")
+    click(mut k, a, .Window(21))
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("100")
+    k.server.closed(mut k.game, a)
+    assert count(k, a, mc.item.STONE) == 36 * 64 && count(k, a, mc.item.APPLE) == 0
+}
+
+test "items given while a window is open are kept, or dropped without room" {
+    let k = begin()
+    let a = k.join("Alice")?
+    for i in 1..36u32 { k.server.set_slot(a, i, bloodyhell.Stack.of(mc.item.STONE, 64)) }
+    say(mut k, a, "market")
+    assert k.server.give(.Player(a), bloodyhell.Stack.of(mc.item.EMERALD), 5) == 5
+    // Drawing the window again must not write over them.
+    say(mut k, a, "coins 5")
+    assert count(k, a, mc.item.EMERALD) == 0
+    assert k.server.give(.Player(a), bloodyhell.Stack.of(mc.item.APPLE), 2) == 2
+    k.server.closed(mut k.game, a)
+    assert count(k, a, mc.item.EMERALD) == 5 && count(k, a, mc.item.STONE) == 35 * 64 && count(k, a, mc.item.APPLE) == 0
+    assert k.server.entities.values().count { e => e.kind == mc.entity.ITEM } == 1
+}
+
+test "a window after another, or something else, keeps the player's items" {
+    let k = begin()
+    let a = k.join("Alice")?
+    k.server.set_slot(a, 14, bloodyhell.Stack.of(mc.item.EMERALD, 8))
+    say(mut k, a, "market")
+    click(mut k, a, .Own(14))
+    assert title(k, a).contains("Search") && count(k, a, mc.item.EMERALD) == 0
+    click(mut k, a, .Window(0))
+    assert title(k, a).contains("Market")
+    let chest = k.server.add_inventory(mc.menu.GENERIC_9X3, mc.Text.of("Chest"))
+    k.server.open(a, chest)
+    k.turn()
+    assert k.server.stack_at(a, .Own(14)) == bloodyhell.Stack.of(mc.item.EMERALD, 8) && count(k, a, mc.item.PAPER) == 0
+    // The first click there may come before the next tick.
+    say(mut k, a, "market")
+    k.server.open(a, chest)
+    let _ = k.server.click(mut k.game, a, .Shift { at: .Own(14) })
+    assert k.server.count(.Inventory(chest), bloodyhell.Stack.of(mc.item.EMERALD)) == 8 && count(k, a, mc.item.PAPER) == 0
+}
+
+/// Notes what players have when they leave, as a game that saves them does.
+struct Saver { windows: window.Windows = window.Windows {}, saved: Vec<bloodyhell.Stack> = [] }
+
+impl bloodyhell.Game for Saver {
+    fn on(mut g: Saver, mut s: bloodyhell.Server, e: bloodyhell.Event) -> bloodyhell.Reply {
+        let _ = g.windows.hear<ui.Act>(mut s, e)
+        match e {
+            .Join { player } => s.spawn(player, s.add_world(bloodyhell.World {}), mc.Pos.new(0.0, 0.0, 0.0)),
+            .Quit { player } => if s.players.get_view(player) is .Some(p) { g.saved = [p.slots[i].clone() for i in 0..36] },
+            _ => (),
+        }
+        .Allow
+    }
+}
+
+test "a player who quits with a window open is saved with their own items" {
+    let k = bloodyhell.kit.start(bloodyhell.Server.new(), Saver {})
+    let a = k.join("Alice")?
+    k.server.set_slot(a, 0, bloodyhell.Stack.of(mc.item.EMERALD, 8))
+    k.game.game.windows.show(mut k.server, a, ui.Search { query: "" })
+    assert k.server.stack_at(a, .Own(0)).is_empty()
+    k.server.leave(mut k.game, a)
+    let saved = k.game.game.saved.clone()
+    assert saved[0] == bloodyhell.Stack.of(mc.item.EMERALD, 8) && !saved.any { x => x.item == mc.item.PAPER }
+}
+
+test "a search narrows the market down once it is confirmed" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    click(mut k, a, .Own(14))
+    assert title(k, a).contains("Search")
+    let _ = k.got(a)
+    k.server.input(mut k.game, a, .Rename { name: "pick" })
+    // Showing it again while they type would disturb them.
+    assert !k.got(a).any { u => u is .Open { .. } || u is .Item { .. } }
+    click(mut k, a, .Window(2))
+    assert seen(k, a, .Window(9)) == "iron_pickaxe" && seen(k, a, .Window(10)) == "diamond_pickaxe" && seen(k, a, .Window(11)) == ""
+    // The field says what they looked for last. Leaving it changes nothing.
+    click(mut k, a, .Own(14))
+    if k.server.stack_at(a, .Window(0)).more().name is .Some(n) { assert n.to_plain() == "pick" } else { assert false }
+    k.server.input(mut k.game, a, .Rename { name: "x" })
+    click(mut k, a, .Window(0))
+    assert title(k, a).contains("\"pick\"") && seen(k, a, .Window(10)) == "diamond_pickaxe"
+}
+
+test "keys that drop or swap items press no button" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    click(mut k, a, .Window(9))
+    assert title(k, a).contains("Iron Pickaxe - 60")
+    let _ = k.server.click(mut k.game, a, .Drop { at: .Own(0), count: 1 })
+    let _ = k.server.click(mut k.game, a, .Swap { at: .Own(0), with: .Own(1) })
+    assert title(k, a).contains("100")
+    let _ = k.server.click(mut k.game, a, .Shift { at: .Own(0) })
+    assert title(k, a).contains("40")
+}
+
+/// How often the search field was filled again.
+priv fn refills(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> Option<mc.Nbt> {
+    let data = k.server.stack_at(id, .Window(0)).more().data?
+    .Some(data.get_view("window_input_revision")?.to_owned())
+}
+
+test "an input keeps what was typed until it is given another text" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let w = window.Windows {}
+    w.show(mut k.server, a, ui.Search { query: "" })
+    let inventory = k.server.players.get(a)?.open ?? bloodyhell.InventoryId { raw: 0 }
+    let _ = w.hear<ui.Act>(mut k.server, .Input { player: a, inventory, input: .Rename { name: "pick" } })
+    w.show(mut k.server, a, ui.Search { query: "" })
+    w.show(mut k.server, a, ui.Search { query: "pick" })
+    assert refills(k, a) == .Some(.Int(0))
+    w.show(mut k.server, a, ui.Search { query: "" })
+    assert refills(k, a) == .Some(.Int(1))
+}
+
+test "only what differs is sent" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    let _ = k.got(a)
+    // The coins are in the title, which can only change along with the window.
+    say(mut k, a, "coins 5")
+    let got = k.got(a)
+    assert got.count { u => u is .Open { .. } } == 1 && !got.any { u => u is .Item { .. } }
+    k.server.closed(mut k.game, a)
+    let _ = k.got(a)
+    say(mut k, a, "coins 5")
+    assert !k.got(a).any { u => u is .Open { .. } }
+}
+
+test "Bedrock players get words" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let b = k.join("Bob", .Bedrock)?
+    say(mut k, a, "market")
+    let _ = k.got(b)
+    say(mut k, b, "market")
+    assert k.got(b).any { u => u is .Say { text } && text.to_plain() == "Bread: 3" } && title(k, b) == ""
+    k.turn(20)
+    assert k.got(a).any { u => u is .ActionBar { .. } } && !k.got(b).any { u => u is .ActionBar { .. } }
+}

@@ -1,0 +1,68 @@
+/// A list that shows a part of itself in a fixed number of cells.
+namespace window
+
+/// Where someone is in a list. How long the list is comes in with each call, since it may change meanwhile.
+@derive(Copy, Eq, std.Json)
+pub struct List {
+    pub cells: u64
+    /// How far `next` and `previous` go: all cells to turn pages, or a row to scroll. From 1 to `cells`.
+    pub step: u64
+    offset: u64 = 0
+}
+
+/// Turns pages.
+pub fn List.pages(cells: u64) -> List { List.scrolling(cells, cells) }
+
+pub fn List.scrolling(cells: u64, step: u64) -> List {
+    let cells = std.num.max(cells, 1)
+    List { cells, step: std.num.clamp(step, 1, cells) }
+}
+
+priv fn List.last_offset(l: List, len: u64) -> u64 {
+    if len <= l.cells { 0 } else if l.step == l.cells { (len - 1) / l.step * l.step } else { len - l.cells }
+}
+
+/// The place in the list of what the first cell shows.
+pub fn List.start(l: List, len: u64) -> u64 { std.num.min(l.offset, l.last_offset(len)) }
+
+/// What the cells show. It is shorter than `cells` at the end of the list.
+pub fn List.visible<T: std.Clone>(l: List, all: [T]) -> Vec<T> {
+    let from = l.start(all.len())
+    [all[i].clone() for i in from..std.num.min(from + l.cells, all.len())]
+}
+
+/// The place in the list of what a cell shows, or none for an empty cell.
+pub fn List.at(l: List, cell: u32, len: u64) -> Option<u64> {
+    let i = l.start(len) + cell.to_u64()
+    if cell.to_u64() < l.cells && i < len { .Some(i) } else { .None }
+}
+
+/// The cell that shows this place in the list, if one does.
+pub fn List.cell_of(l: List, index: u64, len: u64) -> Option<u32> {
+    let from = l.start(len)
+    if index >= from && index < std.num.min(from + l.cells, len) { .Some((index - from).to_u32()) } else { .None }
+}
+
+/// Counts from 1. Part of a step counts as a page.
+pub fn List.page(l: List, len: u64) -> u64 { (l.start(len) + l.step - 1) / l.step + 1 }
+
+pub fn List.page_count(l: List, len: u64) -> u64 { (l.last_offset(len) + l.step - 1) / l.step + 1 }
+
+pub fn List.can_previous(l: List, len: u64) -> bool { l.start(len) > 0 }
+
+pub fn List.can_next(l: List, len: u64) -> bool { l.start(len) < l.last_offset(len) }
+
+pub fn List.previous(mut l: List, len: u64) { l.offset = l.start(len) - std.num.min(l.step, l.start(len)) }
+
+pub fn List.next(mut l: List, len: u64) { l.offset = std.num.min(l.start(len) + l.step, l.last_offset(len)) }
+
+pub fn List.first(mut l: List) { l.offset = 0 }
+
+pub fn List.last(mut l: List, len: u64) { l.offset = l.last_offset(len) }
+
+/// Goes as little as needed to show this place in the list.
+pub fn List.reveal(mut l: List, index: u64, len: u64) {
+    let from = l.start(len)
+    if index < from { l.offset = index / l.step * l.step } else if index >= from + l.cells { l.offset = (index - l.cells + l.step) / l.step * l.step }
+    l.offset = l.start(len)
+}

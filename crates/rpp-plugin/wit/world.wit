@@ -6,7 +6,7 @@ world window-compiler {
         contents: list<u8>,
     }
 
-    /// Generated text (JSON, Kotlin, shaders) crosses as a string; images as bytes.
+    /// Generated text (JSON, Kotlin, Blood, shaders) crosses as a string; images as bytes.
     variant file-contents {
         text(string),
         binary(list<u8>),
@@ -28,9 +28,14 @@ world window-compiler {
         target: kotlin-target,
     }
 
+    record blood-options {
+        namespace: string,
+    }
+
     record compile-output {
         files: list<output-file>,
         kotlin-files: list<output-file>,
+        blood-files: list<output-file>,
         warnings: list<string>,
         /// The output size breakdown, present when `size.report` is set.
         size-report: option<string>,
@@ -40,7 +45,8 @@ world window-compiler {
         namespace: string,
         project-json: string,
         files: list<source-file>,
-        kotlin: option<kotlin-options>
+        kotlin: option<kotlin-options>,
+        blood: option<blood-options>
     ) -> result<compile-output, string>;
 
     /// Renders the previews `previews-json` lists from the project `compile` takes. The files are not pack output.

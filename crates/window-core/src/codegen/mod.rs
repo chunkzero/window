@@ -1,9 +1,10 @@
-//! Kotlin source generation from compiled Window UI data.
+//! Kotlin and Blood source generation from compiled Window UI data.
 
 use crate::Result;
 use crate::manifest::Manifest;
 use crate::pipeline::OutputFile;
 
+mod blood;
 mod definitions;
 mod entries;
 mod literals;
@@ -14,6 +15,8 @@ mod writer;
 
 #[cfg(test)]
 mod tests;
+
+pub use blood::{generate_blood, missing_in_blood};
 
 /// The server API generated window views are bound to. HUD views are the same for every target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

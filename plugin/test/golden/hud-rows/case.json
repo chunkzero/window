@@ -2,5 +2,6 @@
   "packFormat": 104,
   "window": { "coreShaders": { "hud": true } },
   "kotlinPackage": "golden.rows",
-  "kotlinTarget": "minestom"
+  "kotlinTarget": "minestom",
+  "bloodNamespace": "gen_hud_rows"
 }

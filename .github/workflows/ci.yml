@@ -71,6 +71,29 @@ jobs:
           cache-provider: basic
       - run: just ci-inspector
 
+  # Never upload or cache what this generates or downloads: it comes from Minecraft, which may not be redistributed, and
+  # anyone can read a public repository's artifacts and caches.
+  blood:
+    name: Blood
+    runs-on: ubuntu-latest
+    env:
+      BLOOD_URL: https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+      BLOOD_SHA256: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: java just
+      - name: Install Blood
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blood.tar.gz" "$BLOOD_URL"
+          echo "$BLOOD_SHA256  $RUNNER_TEMP/blood.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/blood"
+          tar xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      - run: just blood-setup
+      - run: just test-blood
+
   plugin:
     name: TypeScript and golden
     runs-on: ubuntu-latest

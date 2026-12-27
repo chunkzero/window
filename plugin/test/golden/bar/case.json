@@ -2,5 +2,6 @@
   "packFormat": 88,
   "window": { "coreShaders": { "hud": true } },
   "kotlinPackage": "golden.bar",
-  "kotlinTarget": "minestom"
+  "kotlinTarget": "minestom",
+  "bloodNamespace": "gen_bar"
 }

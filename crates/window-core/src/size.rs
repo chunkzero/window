@@ -1,7 +1,7 @@
 //! Output size accounting: which part of the compiler's output each emitted file belongs to, and the report an
 //! author reads to decide what to cut.
 //!
-//! Sizes are the bytes of the compiler's pack files plus generated Kotlin, before the pack builder's later
+//! Sizes are the bytes of the compiler's pack files plus generated Kotlin and Blood, before the pack builder's later
 //! optimization. Files are attributed whole; shared documents are reported as their own lines.
 
 use std::collections::BTreeMap;
@@ -77,6 +77,7 @@ pub(crate) enum Part {
     Fullscreen,
     Debug,
     Kotlin,
+    Blood,
 }
 
 impl Part {
@@ -108,20 +109,21 @@ impl SizeLedger {
 /// The size report of one build.
 #[derive(Clone, Debug)]
 pub struct SizeReport {
-    /// Total bytes of the pack files and generated Kotlin.
+    /// Total bytes of the pack files and generated Kotlin and Blood.
     pub total: u64,
     budget: Option<u64>,
     text: String,
 }
 
 impl SizeReport {
-    /// Summarizes `core`'s files and `kotlin` against `budget`.
-    pub fn new(core: &CompileOutput, kotlin: &[OutputFile], budget: Option<u64>) -> Self {
+    /// Summarizes `core`'s files, `kotlin`, and `blood` against `budget`.
+    pub fn new(core: &CompileOutput, kotlin: &[OutputFile], blood: &[OutputFile], budget: Option<u64>) -> Self {
         let mut ledger = core.sizes.clone();
-        for file in kotlin {
-            ledger.record(Part::Kotlin, file);
+        for (part, files) in [(Part::Kotlin, kotlin), (Part::Blood, blood)] {
+            files.iter().for_each(|file| ledger.record(part.clone(), file));
         }
-        let total = core.files.iter().chain(kotlin).map(|file| file.contents.as_bytes().len() as u64).sum();
+        let total =
+            core.files.iter().chain(kotlin).chain(blood).map(|file| file.contents.as_bytes().len() as u64).sum();
         let text = render(&ledger, &core.manifest, total, budget);
         Self { total, budget, text }
     }
@@ -241,6 +243,7 @@ fn render(ledger: &SizeLedger, manifest: &Manifest, total: u64, budget: Option<u
             Part::Fullscreen => "full-screen contract",
             Part::Debug => "debug descriptor",
             Part::Kotlin => "kotlin",
+            Part::Blood => "blood",
         };
         shared.entry(category).or_default().add(None, bytes);
     }
@@ -339,10 +342,11 @@ mod tests {
     fn report_attributes_files_and_totals_the_output() {
         let output = compile();
         let kotlin = [OutputFile::text("ShopView.kt", "class ShopView".into())];
-        let report = SizeReport::new(&output, &kotlin, None);
+        let blood = [OutputFile::text("shop.blood", "namespace ui".into())];
+        let report = SizeReport::new(&output, &kotlin, &blood, None);
 
         let all: u64 = output.files.iter().map(|file| file.contents.as_bytes().len() as u64).sum();
-        assert_eq!(report.total, all + 14);
+        assert_eq!(report.total, all + 14 + 12);
         let text = report.text();
         let line = |label: &str| text.lines().find(|line| line.trim_start().starts_with(label)).unwrap_or(text);
         let case = bytes(&output, "shop_switch/lamp-0/true.png");
@@ -350,6 +354,7 @@ mod tests {
         assert!(line("win shop").contains(&format!("static {}", size(bytes(&output, "textures/font/shop.png")))));
         assert!(line("text-row fonts (1)").contains("largest y"), "{text}");
         assert!(line("kotlin").contains("14 B"), "{text}");
+        assert!(line("blood").contains("12 B"), "{text}");
         assert!(!text.contains("unattributed"), "{text}");
     }
 
@@ -362,7 +367,7 @@ mod tests {
             {"type":"slot","handle":{"kind":"text","id":"line"},"width":30,"x":0,"y":0}]}]
         }"##;
         let output = compile_project_json(project.as_bytes(), &CompileInput::new(BTreeMap::new())).unwrap();
-        let text = SizeReport::new(&output, &[], None).text().to_owned();
+        let text = SizeReport::new(&output, &[], &[], None).text().to_owned();
         for pane in ["win menu", "hud ticker"] {
             let line = text.lines().find(|line| line.trim_start().starts_with(pane)).unwrap_or(&text);
             assert!(line.contains("0 B") && line.contains("0 switch cases 0 B"), "{text}");
@@ -372,10 +377,10 @@ mod tests {
     #[test]
     fn budget_error_reports_the_overage() {
         let output = compile();
-        let total = SizeReport::new(&output, &[], None).total;
-        assert!(SizeReport::new(&output, &[], Some(total)).budget_error().is_none());
+        let total = SizeReport::new(&output, &[], &[], None).total;
+        assert!(SizeReport::new(&output, &[], &[], Some(total)).budget_error().is_none());
 
-        let error = SizeReport::new(&output, &[], Some(total - 10)).budget_error().unwrap();
+        let error = SizeReport::new(&output, &[], &[], Some(total - 10)).budget_error().unwrap();
         assert!(error.contains(&format!("{total} bytes, 10 bytes over the size.budget of {} bytes", total - 10)));
         assert!(error.contains("win shop"), "{error}");
     }
