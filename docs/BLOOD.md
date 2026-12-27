@@ -92,8 +92,8 @@ and so is any use of something you renamed in the UI.
   the window with `g.windows.close(mut s, player)` or shows another one in its place.
 - `Heard.Act` also has the `click`, for example to tell a shift click from others.
 - `g.windows.is_showing<ui.Market>(s, player)` tells whether to update a window for something that happened elsewhere.
-- A window can draw over the player's own slots. It only covers them: the items are back when it closes. Players can't move
-  items while it is open.
+- A window can draw over the player's own slots. It only covers them: the items are back when it closes. Players can't
+  move items while it is open.
 
 What each [handle](AUTHORING.md#handles) generates:
 
