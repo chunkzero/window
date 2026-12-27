@@ -79,6 +79,8 @@ export interface WindowOptions {
     previews?: PreviewsOptions;
     /** Generate Kotlin bindings. */
     kotlin?: KotlinOptions;
+    /** Generate Blood code for bloodyhell servers. */
+    blood?: BloodOptions;
 }
 
 type LeafKind = "boolean" | "string" | "string or boolean" | "positive integer";
@@ -101,11 +103,17 @@ const OPTION_TREE: OptionTree = {
     previews: { output: "string", assets: "string" },
 };
 
-/** The `kotlin` keys of `window()`'s config. */
-const AUTHORED_KOTLIN: OptionTree = { package: "string", output: "string", target: "string" };
+/** The binding options of `window()`'s config. */
+const AUTHORED_BINDINGS: OptionTree = {
+    kotlin: { package: "string", output: "string", target: "string" },
+    blood: { namespace: "string", output: "string" },
+};
 
-/** The `kotlin` keys of the plugin options `window()` hands to the generator. */
-const PLUGIN_KOTLIN: OptionTree = { packageName: "string", target: "string" };
+/** The binding options `window()` hands to the generator. */
+const PLUGIN_BINDINGS: OptionTree = {
+    kotlin: { packageName: "string", target: "string" },
+    blood: { namespace: "string" },
+};
 
 function hasKind(kind: LeafKind, value: unknown): boolean {
     if (kind === "positive integer") {
@@ -143,11 +151,14 @@ function checkTree(config: unknown, tree: OptionTree, path: string): void {
 
 /**
  * Throws naming the first plugin option in `config` that is unknown or has the wrong type. `config` is either
- * `window()`'s authored config or, with `kotlin: "plugin"`, the options the generator receives.
+ * `window()`'s authored config or, with `bindings` `"plugin"`, the options the generator receives.
  */
-export function checkOptions(config: unknown, kotlin: "authored" | "plugin" = "authored"): void {
-    checkTree(config, { ...OPTION_TREE, kotlin: kotlin === "authored" ? AUTHORED_KOTLIN : PLUGIN_KOTLIN }, "");
-    const previews = (config as WindowOptions).previews;
+export function checkOptions(config: unknown, bindings: "authored" | "plugin" = "authored"): void {
+    checkTree(config, { ...OPTION_TREE, ...(bindings === "authored" ? AUTHORED_BINDINGS : PLUGIN_BINDINGS) }, "");
+    const { blood, previews } = config as WindowOptions;
+    if (blood !== undefined && blood.namespace === undefined) {
+        throw new Error("Window option `blood.namespace` is required when `blood` is set");
+    }
     if (previews !== undefined && previews.output === undefined) {
         throw new Error("Window option `previews.output` is required when `previews` is set");
     }
@@ -180,6 +191,11 @@ export interface KotlinOptions {
     target: KotlinTarget;
 }
 
+export interface BloodOptions {
+    /** Namespace of the generated code. */
+    namespace: string;
+}
+
 /** Returns `target` if it is a known Kotlin target, otherwise throws naming the accepted values. */
 export function kotlinTarget(target: unknown): KotlinTarget {
     const known = kotlinTargets.find((value) => value === target);
@@ -208,6 +224,7 @@ export interface OutputFile {
 export interface CompileOutput {
     files: OutputFile[];
     kotlinFiles: OutputFile[];
+    bloodFiles: OutputFile[];
     warnings: string[];
     /** The size breakdown, present when `size.report` is set. */
     sizeReport?: string;
@@ -218,6 +235,7 @@ export type Compile = (
     projectJson: string,
     files: SourceFile[],
     kotlin: KotlinOptions | undefined,
+    blood: BloodOptions | undefined,
 ) => CompileOutput;
 
 /** Renders the JSON list of previews from the project `Compile` takes, as `<name>.png` files. */
@@ -553,7 +571,7 @@ function replacesVanillaTextures(vanilla: VanillaOptions | undefined): boolean {
 }
 
 /**
- * Compile the project's definitions and write the pack files, warnings, Kotlin bindings, and previews. Previews are
+ * Compile the project's definitions and write the pack files, warnings, Kotlin and Blood bindings, and previews. Previews are
  * rendered only with `previews.output` set; declared without it, they warn and write nothing.
  */
 export function generate(ctx: WindowContext, compile: Compile, previewer?: Previewer): void {
@@ -576,7 +594,7 @@ export function generate(ctx: WindowContext, compile: Compile, previewer?: Previ
             : { packageName: options.kotlin.packageName, target: kotlinTarget(options.kotlin.target) };
     const project = buildProject(documents, options, packFormat(ctx.pack.format));
     const projectJson = JSON.stringify(project);
-    const output = compile(options.namespace ?? "window", projectJson, files, kotlin);
+    const output = compile(options.namespace ?? "window", projectJson, files, kotlin, options.blood);
     for (const file of output.files) {
         ctx.emit(file.path, file.contents.val);
     }
@@ -586,6 +604,11 @@ export function generate(ctx: WindowContext, compile: Compile, previewer?: Previ
     if (kotlin !== undefined) {
         for (const file of output.kotlinFiles) {
             ctx.emitOutput("kotlin", file.path, file.contents.val);
+        }
+    }
+    if (options.blood !== undefined) {
+        for (const file of output.bloodFiles) {
+            ctx.emitOutput("blood", file.path, file.contents.val);
         }
     }
     if (output.sizeReport !== undefined) {

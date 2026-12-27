@@ -2,5 +2,6 @@
   "packFormat": 104,
   "window": { "coreShaders": { "hud": true, "hover": true }, "vanilla": { "slotHighlight": false } },
   "kotlinPackage": "golden.hover",
-  "kotlinTarget": "minestom"
+  "kotlinTarget": "minestom",
+  "bloodNamespace": "gen_hover"
 }

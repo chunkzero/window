@@ -1,5 +1,5 @@
 // Builds each plugin/test/golden case with the TypeScript Window plugin and verifies the pack output
-// and Kotlin bindings against the committed expected.sha256. Usage: node scripts/golden.ts [--update] [case...]
+// and generated bindings against the committed expected.sha256. Usage: node scripts/golden.ts [--update] [case...]
 // `--update` rewrites expected.sha256 instead.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -9,11 +9,12 @@ import { fileURLToPath } from "node:url";
 
 interface Case {
     packFormat: number;
-    /** Plugin options other than `kotlin`, as written in `window({ ... })`. */
+    /** Plugin options other than `kotlin` and `blood`, as written in `window({ ... })`. */
     window?: Record<string, unknown>;
     kotlinPackage?: string;
     /** Required with `kotlinPackage`. */
     kotlinTarget?: "agnostic" | "minestom";
+    bloodNamespace?: string;
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,6 +23,7 @@ const goldenDir = join(pluginDir, "test", "golden");
 const buildDir = join(root, "build", "golden");
 const rpp = process.env["RPP"] ?? "rpp";
 const kotlinDir = "kotlin-out";
+const bloodDir = "blood-out";
 
 function write(path: string, contents: string): void {
     mkdirSync(dirname(path), { recursive: true });
@@ -52,6 +54,9 @@ function tsProject(caseDir: string, dir: string, options: Case): void {
             : [
                   `kotlin: { package: ${JSON.stringify(options.kotlinPackage)}, output: ${JSON.stringify(kotlinDir)}, target: ${JSON.stringify(options.kotlinTarget)} }`,
               ]),
+        ...(options.bloodNamespace === undefined
+            ? []
+            : [`blood: { namespace: ${JSON.stringify(options.bloodNamespace)}, output: ${JSON.stringify(bloodDir)} }`]),
     ];
     write(
         join(dir, "rpp.config.ts"),
@@ -102,6 +107,9 @@ function missingArtifacts(files: Map<string, Buffer>, options: Case): string | u
     ) {
         return "Kotlin is configured but no Kotlin files were produced";
     }
+    if (options.bloodNamespace !== undefined && !paths.some((path) => path.startsWith(`${bloodDir}/`))) {
+        return "Blood is configured but no Blood files were produced";
+    }
     return undefined;
 }
 
@@ -137,7 +145,7 @@ function runCase(name: string): string | undefined {
     tsProject(caseDir, ts, options);
     build(ts);
 
-    const outputs = ["dist", kotlinDir];
+    const outputs = ["dist", kotlinDir, bloodDir];
     const files = new Map(outputs.flatMap((sub) => [...readTree(ts, sub)]));
     if (files.size === 0) {
         return "the build produced no files";

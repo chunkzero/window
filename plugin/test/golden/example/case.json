@@ -2,5 +2,6 @@
   "packFormat": 84,
   "window": { "coreShaders": { "hud": true }, "vanilla": { "anvil": { "field": "search_field" } } },
   "kotlinPackage": "com.chunkzero.window.example.generated",
-  "kotlinTarget": "minestom"
+  "kotlinTarget": "minestom",
+  "bloodNamespace": "gen_example"
 }

@@ -14,6 +14,8 @@ import {
     resourceTexturePath,
 } from "../src/project.ts";
 import type {
+    BloodOptions,
+    Compile,
     CompileOutput,
     KotlinOptions,
     Previewer,
@@ -125,7 +127,7 @@ test("the hover shader option is sent only when on, and a blanked slot highlight
     let compiled = false;
     generate(fake({}, {}, { vanilla: { slotHighlight: false } }).ctx, () => {
         compiled = true;
-        return { files: [], kotlinFiles: [], warnings: [] };
+        return { files: [], kotlinFiles: [], bloodFiles: [], warnings: [] };
     });
     assert.equal(compiled, true);
 });
@@ -149,6 +151,7 @@ test("unknown plugin option keys fail naming the key and the accepted keys", () 
         experimental: { anvilUpdates: true },
         size: { report: true, budget: 1 },
         kotlin: { package: "p", output: "o", target: "minestom" },
+        blood: { namespace: "n", output: "o" },
     });
     assert.throws(
         () => checkOptions({ hudShaders: true }),
@@ -197,7 +200,7 @@ test("a pack with only vanilla replacements still compiles", () => {
     let compiled: unknown;
     generate(ctx, (_namespace, json) => {
         compiled = JSON.parse(json);
-        return { files: [], kotlinFiles: [], warnings: [] };
+        return { files: [], kotlinFiles: [], bloodFiles: [], warnings: [] };
     });
     assert.deepEqual(compiled, {
         windows: [],
@@ -245,7 +248,7 @@ test("the newest format of the pack's range is the compile target", () => {
     const { ctx } = fake({ "window/a.ts": shop }, {}, {}, { min: 61, max: 88 });
     generate(ctx, (_namespace, json) => {
         assert.deepEqual(JSON.parse(json).target, { pack_format: 88 });
-        return { files: [], kotlinFiles: [], warnings: [] };
+        return { files: [], kotlinFiles: [], bloodFiles: [], warnings: [] };
     });
 });
 
@@ -260,15 +263,16 @@ test("compilation is skipped without definitions", () => {
     assert.deepEqual(removed, ["window/badge.png"]);
 });
 
-test("Kotlin files are emitted only when configured", () => {
+test("Kotlin and Blood files are emitted only when configured", () => {
     const output: CompileOutput = {
         files: [{ path: "assets/window/a.json", contents: { tag: "text", val: "{}" } }],
         kotlinFiles: [{ path: "A.kt", contents: { tag: "text", val: "class A" } }],
+        bloodFiles: [{ path: "a.blood", contents: { tag: "text", val: "pub struct A {}" } }],
         warnings: [],
     };
-    const calls: (KotlinOptions | undefined)[] = [];
-    const compile = (_namespace: string, _json: string, _files: SourceFile[], kotlin: KotlinOptions | undefined) => {
-        calls.push(kotlin);
+    const calls: [KotlinOptions | undefined, BloodOptions | undefined][] = [];
+    const compile: Compile = (_namespace, _json, _files, kotlin, blood) => {
+        calls.push([kotlin, blood]);
         return output;
     };
 
@@ -281,12 +285,22 @@ test("Kotlin files are emitted only when configured", () => {
     const withKotlin = fake({ "window/a.ts": shop }, {}, { kotlin });
     generate(withKotlin.ctx, compile);
     assert.deepEqual(withKotlin.outputs, [["kotlin", "A.kt"]]);
-    assert.deepEqual(calls, [undefined, kotlin]);
+
+    const blood: BloodOptions = { namespace: "ui" };
+    const withBlood = fake({ "window/a.ts": shop }, {}, { blood });
+    generate(withBlood.ctx, compile);
+    assert.deepEqual(withBlood.outputs, [["blood", "a.blood"]]);
+    assert.deepEqual(calls, [
+        [undefined, undefined],
+        [kotlin, undefined],
+        [undefined, blood],
+    ]);
+    assert.throws(() => checkOptions({ blood: { output: "ui" } }), /`blood\.namespace` is required/);
 });
 
 test("previews are rendered into the previews output only when it is configured", (t) => {
     const warn = t.mock.method(console, "warn", () => {});
-    const output: CompileOutput = { files: [], kotlinFiles: [], warnings: [] };
+    const output: CompileOutput = { files: [], kotlinFiles: [], bloodFiles: [], warnings: [] };
     const label = text("label", { shape: [2] });
     const entry = (previews: boolean) => ({
         "window/index.ts": defineWindows({
@@ -451,6 +465,7 @@ test("the size report is not printed when Kotlin output fails", (t) => {
     const output: CompileOutput = {
         files: [],
         kotlinFiles: [{ path: "A.kt", contents: { tag: "text", val: "class A" } }],
+        bloodFiles: [{ path: "a.blood", contents: { tag: "text", val: "pub struct A {}" } }],
         warnings: [],
         sizeReport: "Window output: 1 B",
     };
