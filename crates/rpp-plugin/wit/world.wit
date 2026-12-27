@@ -21,7 +21,6 @@ world window-compiler {
     enum kotlin-target {
         agnostic,
         minestom,
-        multistom,
     }
 
     record kotlin-options {

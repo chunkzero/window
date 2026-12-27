@@ -170,9 +170,9 @@ export function clientDirectory(assets: string): string {
 }
 
 /** Server API the generated Kotlin views and HUDs bind to. */
-export type KotlinTarget = "agnostic" | "minestom" | "multistom";
+export type KotlinTarget = "agnostic" | "minestom";
 
-const kotlinTargets: readonly KotlinTarget[] = ["agnostic", "minestom", "multistom"];
+const kotlinTargets: readonly KotlinTarget[] = ["agnostic", "minestom"];
 
 export interface KotlinOptions {
     /** Kotlin package of the generated bindings. */

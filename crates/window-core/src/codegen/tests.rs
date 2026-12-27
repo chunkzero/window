@@ -209,32 +209,27 @@ fn status_hud() -> HudEntry {
 fn views_follow_the_target_and_huds_do_not() {
     let manifest =
         manifest(BTreeMap::from([("shop".into(), shop_window())]), BTreeMap::from([("status".into(), status_hud())]));
-    let player_view = |host: &str| {
-        format!(
-            "public abstract class ShopView(protected val player: Player) : \
-             WindowView<ItemStack>(WindowDefinitions.shop, {host}(player)) {{"
-        )
-    };
-    let cases = [
-        (KotlinTarget::Minestom, "com.chunkzero.window.minestom.MinestomHost", "MinestomHost"),
-        (KotlinTarget::Multistom, "com.chunkzero.window.multistom.MultistomHost", "MultistomHost"),
-    ];
     let agnostic = generate_kotlin(&manifest, "golden", KotlinTarget::Agnostic).unwrap();
     let hud = file_contents(&agnostic, "StatusHud.kt");
     assert!(hud.contains("public abstract class StatusHud : HudView(WindowHudDefinitions.status) {"), "{hud}");
     assert!(hud.contains("final override fun HudScope.bind() {"));
     assert!(!hud.contains("Player") && !hud.contains("host") && !hud.contains("Host"), "{hud}");
-    for (target, import, host) in cases {
-        let files = generate_kotlin(&manifest, "golden", target).unwrap();
-        let view = file_contents(&files, "ShopView.kt");
-        assert!(view.contains(&player_view(host)), "{view}");
-        assert!(view.contains(&format!("import {import}\n")));
-        assert!(view.contains("import net.minestom.server.entity.Player\n"));
-        assert!(view.contains("import net.minestom.server.item.ItemStack\n"));
-        assert!(view.contains("final override fun WindowScope<ItemStack>.bind() {"));
-        assert!(view.contains("protected abstract fun eggInfo(): ItemStack?"));
-        assert_eq!(file_contents(&files, "StatusHud.kt"), hud);
-    }
+
+    let files = generate_kotlin(&manifest, "golden", KotlinTarget::Minestom).unwrap();
+    let view = file_contents(&files, "ShopView.kt");
+    assert!(
+        view.contains(
+            "public abstract class ShopView(protected val player: Player) : \
+             WindowView<ItemStack>(WindowDefinitions.shop, MinestomHost(player)) {"
+        ),
+        "{view}"
+    );
+    assert!(view.contains("import com.chunkzero.window.minestom.MinestomHost\n"));
+    assert!(view.contains("import net.minestom.server.entity.Player\n"));
+    assert!(view.contains("import net.minestom.server.item.ItemStack\n"));
+    assert!(view.contains("final override fun WindowScope<ItemStack>.bind() {"));
+    assert!(view.contains("protected abstract fun eggInfo(): ItemStack?"));
+    assert_eq!(file_contents(&files, "StatusHud.kt"), hud);
 
     let view = file_contents(&agnostic, "ShopView.kt");
     assert!(view.contains(
@@ -244,7 +239,7 @@ fn views_follow_the_target_and_huds_do_not() {
     assert!(view.contains("protected abstract fun eggInfo(): I?"));
     assert!(view.contains("protected abstract val entries: WindowCollection<I>"));
     assert!(view.contains("import com.chunkzero.window.host.WindowHost\n"));
-    assert!(!view.contains("minestom") && !view.contains("multistom"), "{view}");
+    assert!(!view.contains("minestom"), "{view}");
 }
 
 #[test]

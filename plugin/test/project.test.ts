@@ -277,7 +277,7 @@ test("Kotlin files are emitted only when configured", () => {
     assert.deepEqual([...without.emitted.keys()], ["assets/window/a.json"]);
     assert.deepEqual(without.outputs, []);
 
-    const kotlin: KotlinOptions = { packageName: "dev.example", target: "multistom" };
+    const kotlin: KotlinOptions = { packageName: "dev.example", target: "minestom" };
     const withKotlin = fake({ "window/a.ts": shop }, {}, { kotlin });
     generate(withKotlin.ctx, compile);
     assert.deepEqual(withKotlin.outputs, [["kotlin", "A.kt"]]);
@@ -454,7 +454,7 @@ test("the size report is not printed when Kotlin output fails", (t) => {
         warnings: [],
         sizeReport: "Window output: 1 B",
     };
-    const kotlin: KotlinOptions = { packageName: "dev.example", target: "multistom" };
+    const kotlin: KotlinOptions = { packageName: "dev.example", target: "minestom" };
     const { ctx } = fake({ "window/a.ts": shop }, {}, { kotlin, size: { report: true } });
     ctx.emitOutput = () => {
         throw new Error("disk full");
@@ -472,7 +472,7 @@ test("a missing or unknown Kotlin target is rejected", () => {
         const { ctx } = fake({ "window/a.ts": shop }, {}, { kotlin });
         assert.throws(
             () => generate(ctx, () => assert.fail("compile must not run")),
-            new RegExp(`kotlin\\.target must be one of "agnostic", "minestom", "multistom"; ${got}`),
+            new RegExp(`kotlin\\.target must be one of "agnostic", "minestom"; ${got}`),
         );
     }
 });

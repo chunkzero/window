@@ -22,8 +22,6 @@ pub enum KotlinTarget {
     Agnostic,
     /// Window views take a Minestom `Player` and bind it through `MinestomHost`.
     Minestom,
-    /// Window views take a Multistom `Player` and bind it through `MultistomHost`.
-    Multistom,
 }
 
 impl KotlinTarget {
@@ -32,7 +30,6 @@ impl KotlinTarget {
         match self {
             Self::Agnostic => None,
             Self::Minestom => Some("com.chunkzero.window.minestom.MinestomHost"),
-            Self::Multistom => Some("com.chunkzero.window.multistom.MultistomHost"),
         }
     }
 
@@ -40,7 +37,7 @@ impl KotlinTarget {
     fn fullscreen_host(self) -> Option<&'static str> {
         match self {
             Self::Minestom => Some("com.chunkzero.window.minestom.MinestomFullscreenHost"),
-            Self::Agnostic | Self::Multistom => None,
+            Self::Agnostic => None,
         }
     }
 

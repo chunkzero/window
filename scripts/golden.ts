@@ -13,7 +13,7 @@ interface Case {
     window?: Record<string, unknown>;
     kotlinPackage?: string;
     /** Required with `kotlinPackage`. */
-    kotlinTarget?: "agnostic" | "minestom" | "multistom";
+    kotlinTarget?: "agnostic" | "minestom";
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
