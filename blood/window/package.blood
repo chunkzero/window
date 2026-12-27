@@ -1,0 +1,6 @@
+/// `window`: shows UIs compiled by Window to players of a bloodyhell game. The code Window generates calls it.
+Package {
+    name: "window",
+    caps: [],
+    deps: [Dep { name: "mc" }, Dep { name: "mc.data" }, Dep { name: "bloodyhell" }, Dep { name: "java.wire" }],
+}

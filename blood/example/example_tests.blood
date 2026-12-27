@@ -1,0 +1,107 @@
+namespace example
+
+priv fn begin() -> bloodyhell.kit.Kit<Game> {
+    let (server, game) = game(.None)
+    bloodyhell.kit.start(server, game)
+}
+
+priv fn click(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, at: bloodyhell.Slot) { let _ = k.server.click(mut k.game, id, .Left { at }) }
+
+priv fn say(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, line: str) { let _ = k.server.command(mut k.game, id, line) }
+
+priv fn title(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> str {
+    if k.server.players.get_view(id) is .Some(p) && p.open is .Some(i) && k.server.inventories.get_view(i) is .Some(i) { i.title.to_plain() } else { "" }
+}
+
+/// What a player sees in a slot.
+priv fn seen(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, at: bloodyhell.Slot) -> str {
+    let x = k.server.shown_at(id, at)
+    if x.is_empty() { "" } else { x.item.name() }
+}
+
+test "a player pages, filters and buys" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    assert title(k, a).contains("Market") && title(k, a).contains("1 / 2")
+    assert seen(k, a, .Window(9)) == "iron_pickaxe"
+    click(mut k, a, .Window(33))
+    assert title(k, a).contains("2 / 2") && seen(k, a, .Window(9)) == "cake" && seen(k, a, .Window(14)) == ""
+    // There is no page after the last.
+    click(mut k, a, .Window(33))
+    assert title(k, a).contains("2 / 2")
+    click(mut k, a, .Window(6))
+    assert title(k, a).contains("1 / 1") && seen(k, a, .Window(9)) == "apple"
+    // Without coins for it, the golden apple is out of reach, and then out of sight.
+    click(mut k, a, .Window(18))
+    assert title(k, a).contains("Golden Apple - 250")
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("100")
+    assert seen(k, a, .Window(18)) == "golden_apple"
+    click(mut k, a, .Own(9))
+    assert seen(k, a, .Window(18)) == "golden_carrot"
+    click(mut k, a, .Window(10))
+    click(mut k, a, .Own(0))
+    assert title(k, a).contains("97")
+}
+
+test "the buttons cover a player's own items and take nothing" {
+    let k = begin()
+    let a = k.join("Alice")?
+    k.server.set_slot(a, 0, bloodyhell.Stack.of(mc.item.EMERALD, 8))
+    say(mut k, a, "market")
+    // The buy button is off, so it shows nothing. The one to leave has an item to point at.
+    assert seen(k, a, .Own(0)) == "" && seen(k, a, .Own(6)) == "paper"
+    click(mut k, a, .Own(0))
+    click(mut k, a, .Window(9))
+    assert k.server.players.get(a)?.slots[0] == bloodyhell.Stack.of(mc.item.EMERALD, 8)
+    click(mut k, a, .Own(6))
+    assert title(k, a) == "" && seen(k, a, .Own(0)) == "emerald"
+}
+
+test "a search narrows the market down once it is confirmed" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    click(mut k, a, .Own(14))
+    assert title(k, a).contains("Search")
+    let _ = k.got(a)
+    k.server.input(mut k.game, a, .Rename { name: "pick" })
+    // Showing it again while they type would disturb them.
+    assert !k.got(a).any { u => u is .Open { .. } || u is .Item { .. } }
+    click(mut k, a, .Window(2))
+    assert seen(k, a, .Window(9)) == "iron_pickaxe" && seen(k, a, .Window(10)) == "diamond_pickaxe" && seen(k, a, .Window(11)) == ""
+    // The field says what they looked for last. Leaving it changes nothing.
+    click(mut k, a, .Own(14))
+    if k.server.shown_at(a, .Window(0)).more().name is .Some(n) { assert n.to_plain() == "pick" } else { assert false }
+    k.server.input(mut k.game, a, .Rename { name: "x" })
+    click(mut k, a, .Window(0))
+    assert title(k, a).contains("\"pick\"") && seen(k, a, .Window(10)) == "diamond_pickaxe"
+}
+
+test "only what differs is sent" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    let _ = k.got(a)
+    // The coins are in the title, which can only change along with the window.
+    say(mut k, a, "coins 5")
+    let got = k.got(a)
+    assert got.count { u => u is .Open { .. } } == 1 && !got.any { u => u is .Item { .. } }
+    k.server.closed(mut k.game, a)
+    let _ = k.got(a)
+    say(mut k, a, "coins 5")
+    assert !k.got(a).any { u => u is .Open { .. } }
+}
+
+test "Bedrock players get words" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let b = k.join("Bob", .Bedrock)?
+    say(mut k, a, "market")
+    let _ = k.got(b)
+    say(mut k, b, "market")
+    assert k.got(b).any { u => u is .Say { text } && text.to_plain() == "Bread: 3" } && title(k, b) == ""
+    k.turn(20)
+    assert k.got(a).any { u => u is .ActionBar { .. } } && !k.got(b).any { u => u is .ActionBar { .. } }
+}

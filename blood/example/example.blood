@@ -1,0 +1,217 @@
+/// A market made of Window's UIs: a window with tabs, pages and a toggle, a search in an anvil, and a HUD.
+namespace example
+
+struct Good { item: mc.Item, name: str, price: u32, category: ui.MarketCategory }
+
+fn goods() -> Vec<Good> {
+    let out: Vec<Good> = []
+    for (item, name, price) in [
+        (mc.item.IRON_PICKAXE, "Iron Pickaxe", 60u32), (mc.item.DIAMOND_PICKAXE, "Diamond Pickaxe", 400), (mc.item.IRON_AXE, "Iron Axe", 55),
+        (mc.item.DIAMOND_AXE, "Diamond Axe", 380), (mc.item.IRON_SHOVEL, "Iron Shovel", 30), (mc.item.DIAMOND_SHOVEL, "Diamond Shovel", 210),
+        (mc.item.SHEARS, "Shears", 25), (mc.item.FISHING_ROD, "Fishing Rod", 20), (mc.item.FLINT_AND_STEEL, "Flint and Steel", 15),
+        (mc.item.SPYGLASS, "Spyglass", 90), (mc.item.COMPASS, "Compass", 45), (mc.item.CLOCK, "Clock", 70),
+    ] { out.push(Good { item, name: name.clone(), price, category: .Tools }) }
+    for (item, name, price) in [
+        (mc.item.APPLE, "Apple", 2u32), (mc.item.BREAD, "Bread", 3), (mc.item.CARROT, "Carrot", 1), (mc.item.COOKED_BEEF, "Steak", 8),
+        (mc.item.COOKED_COD, "Cooked Cod", 5), (mc.item.COOKIE, "Cookie", 1), (mc.item.CAKE, "Cake", 25), (mc.item.PUMPKIN_PIE, "Pumpkin Pie", 12),
+        (mc.item.HONEY_BOTTLE, "Honey Bottle", 9), (mc.item.GOLDEN_APPLE, "Golden Apple", 250), (mc.item.GOLDEN_CARROT, "Golden Carrot", 30),
+    ] { out.push(Good { item, name: name.clone(), price, category: .Food }) }
+    out
+}
+
+const GOAL: u32 = 500
+
+/// What the market is like for one player. The windows are drawn from it, so it is all there is to keep.
+struct Shopper {
+    coins: u32 = 100
+    category: ui.MarketCategory = .All
+    affordable: bool = false
+    query: str = ""
+    /// What the search field says, which only counts once they confirm it.
+    typed: str = ""
+    list: window.List = window.List.pages(18)
+    /// The name of a good.
+    picked: Option<str> = .None
+}
+
+fn Shopper.found(x: Shopper) -> Vec<Good> {
+    [g.clone() for g in goods() if (x.category == .All || g.category == x.category) && (!x.affordable || g.price <= x.coins) && g.name.lower().contains(x.query.lower())]
+}
+
+fn Shopper.pick(x: Shopper) -> Option<Good> {
+    let name = x.picked.clone()?
+    for g in goods() { if g.name == name { return .Some(g.clone()) } }
+    .None
+}
+
+fn Shopper.market(x: Shopper) -> ui.Market {
+    let found = x.found()
+    let n = found.len()
+    let at: Option<u32> = .None
+    for i in 0..n { if x.picked == .Some(found[i].name.clone()) { at = x.list.cell_of(i, n) } }
+    let pick = x.pick()
+    ui.Market {
+        category: x.category, affordable: x.affordable,
+        goods: [bloodyhell.Stack.of(g.item).with { e => e.lore = [mc.Text.of("${g.price} coins").colored(0xffb20b)] } for g in x.list.visible(found)],
+        goods_selected: at,
+        can_previous: x.list.can_previous(n), can_next: x.list.can_next(n),
+        page: mc.Text.of("${x.list.page(n)} / ${x.list.page_count(n)}"),
+        picked: if pick is .Some(g) { ui.Market.fit_picked(mc.Text.of(g.name), mc.Text.of(" - ${g.price}")) } else if x.query.is_empty() { mc.Text.of("Pick something") } else { mc.Text.of("\"${x.query}\"") },
+        coins: mc.Text.of("${x.coins}"),
+        can_buy: pick is .Some(g) && g.price <= x.coins,
+    }
+}
+
+@derive(bloodyhell.Arg)
+enum Cmd {
+    Market
+    /// Coins out of thin air.
+    Coins { amount: u32 }
+}
+
+pub struct Game {
+    world: bloodyhell.WorldId
+    pack: Option<bloodyhell.Pack> = .None
+    windows: window.Windows = window.Windows {}
+    shoppers: Map<bloodyhell.EntityId, Shopper> = Map.new()
+}
+
+impl java.Tap for Game {}
+
+impl bedrock.Tap for Game {}
+
+impl bloodyhell.Game for Game {
+    fn on(mut g: Game, mut s: bloodyhell.Server, e: bloodyhell.Event) -> bloodyhell.Reply {
+        match g.windows.hear<ui.Act>(mut s, e) {
+            .Other => g.happened(mut s, e),
+            .Quiet => .Deny,
+            .Act { player, act, .. } => {
+                g.did(mut s, player, act)
+                .Deny
+            }
+        }
+    }
+
+    fn commands(_g: Game) -> bloodyhell.Shape { bloodyhell.commands<Cmd>() }
+}
+
+/// A player did something in a window.
+fn Game.did(mut g: Game, mut s: bloodyhell.Server, player: bloodyhell.EntityId, act: ui.Act) {
+    let .Some(x) = g.shoppers.get_cloned(player) else { return }
+    let n = x.found().len()
+    match act {
+        .Market(act) => match act {
+            .Category(c) => {
+                x.category = c
+                x.list.first()
+            }
+            .Affordable(on) => {
+                x.affordable = on
+                x.list.first()
+            }
+            .Goods(cell) => if x.list.at(cell, n) is .Some(i) { x.picked = .Some(x.found()[i].name.clone()) },
+            .Previous => x.list.previous(n),
+            .Next => x.list.next(n),
+            .Buy => if x.pick() is .Some(good) && good.price <= x.coins {
+                x.coins -= good.price
+                let _ = s.give(.Player(player), bloodyhell.Stack.of(good.item), 1)
+            },
+            .Search => {
+                x.typed = x.query.clone()
+                g.shoppers.insert(player, x.clone())
+                g.windows.show(mut s, player, ui.Search { query: x.query.clone() })
+                return
+            }
+            .Closed => return,
+        },
+        .Search(act) => match act {
+            .Query(text) => {
+                x.typed = text.clone()
+                g.shoppers.insert(player, x)
+                return
+            }
+            .Confirm => {
+                x.query = x.typed.clone()
+                x.list.first()
+            }
+            .Back => (),
+            .Closed => return,
+        },
+    }
+    g.windows.show(mut s, player, x.market())
+    g.shoppers.insert(player, x)
+}
+
+fn Game.happened(mut g: Game, mut s: bloodyhell.Server, e: bloodyhell.Event) -> bloodyhell.Reply {
+    match e {
+        .Join { player } => {
+            s.spawn(player, g.world, mc.Pos.new(0.5, -60.0, 0.5))
+            g.shoppers.insert(player, Shopper {})
+            if g.pack is .Some(p) { s.offer_pack([player], p) }
+            s.say([player], mc.Text.of("Say /market"))
+        }
+        .Quit { player } => { let _ = g.shoppers.remove(player) }
+        .NeedChunk { world, at } => {
+            let c = bloodyhell.Chunk.blank()
+            for x in 0..16i32 { for z in 0..16i32 { c.set(x, 3, z, mc.block.GRASS_BLOCK) } }
+            s.set_chunk(world, at, c)
+        }
+        // Clients hide the action bar after three seconds.
+        .Tick => if s.ticks % 20 == 0 { for id in g.shoppers.keys() { g.show_purse(mut s, id) } },
+        .Command { player, line } => {
+            let .Some(c) = s.parse<Cmd>(player, line) else { return .Deny }
+            let .Some(x) = g.shoppers.get_cloned(player) else { return .Deny }
+            match c {
+                // Window's UIs come with a resource pack for Java, so Bedrock players get to know what there is in words.
+                .Market => if !g.windows.show(mut s, player, x.market()) {
+                    for good in goods() { s.say([player], mc.Text.of("${good.name}: ${good.price}")) }
+                },
+                .Coins { amount } => {
+                    x.coins += amount
+                    if g.windows.is_showing<ui.Market>(s, player) { g.windows.show(mut s, player, x.market()) }
+                    g.shoppers.insert(player, x)
+                }
+            }
+            return .Deny
+        }
+        _ => (),
+    }
+    .Allow
+}
+
+fn Game.show_purse(g: Game, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    let .Some(x) = g.shoppers.get_view(player) else { return }
+    let hud = ui.PurseHud { coins: mc.Text.of("${x.coins}"), goal: x.coins.to_f64() / GOAL.to_f64() }
+    window.show_action_bar(mut s, [player], [hud.text()])
+}
+
+/// The pack at `PACK_URL`, if there is one. Without it the windows are gibberish.
+fn pack() -> Option<bloodyhell.Pack> needs { std.sys.Env } {
+    let url = (try std.os.env("PACK_URL")).ok()?
+    let sha1 = (try std.os.env("PACK_SHA1")).ok() ?? ""
+    .Some(bloodyhell.Pack { id: mc.name_uuid("window example"), url, sha1, required: true })
+}
+
+fn game(pack: Option<bloodyhell.Pack>) -> (bloodyhell.Server, Game) {
+    let server = bloodyhell.Server.new()
+    let world = server.add_world(bloodyhell.World {})
+    (server, Game { world, pack: pack.clone() })
+}
+
+fn start() -> bloodyhell.run.App<Game> needs { std.sys.Host } fails { std.sys.IoError } {
+    let java = java.open(java.Options { at: bloodyhell.run.at(25610) })?
+    // A server for others makes a random key once and keeps it.
+    let bedrock = bedrock.open(bedrock.Options { at: bloodyhell.run.at(25611), identity: [2; 48] })?
+    let (server, game) = game(pack())
+    bloodyhell.run.App { server, game, java, bedrock }
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let app = start()?
+        app.run()
+    }
+}
+
+@export("bloodyhell_turn")
+pub fn turn(app: u64, op: u64) -> u64 { provide { std.sys.Host } { bloodyhell.run.live<Game>(app, op) { => try start() } } }

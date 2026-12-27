@@ -1,0 +1,193 @@
+/// Draws one window: its title, which is the whole picture, and what lies in its slots. Generated code calls this, with
+/// what is lower first.
+namespace window
+
+/// What a click on a slot means.
+@derive(Eq)
+struct Press { action: str, at: u32 }
+
+/// An anvil's text field.
+@derive(Eq)
+struct Field { slot: u32, action: str, text: str, model: str }
+
+/// A drawn window.
+pub struct Painted {
+    name: str
+    kind: mc.Menu
+    title: mc.Text
+    /// What lies in slots. An empty stack hides what the player has there.
+    items: Map<bloodyhell.Slot, bloodyhell.Stack>
+    presses: Map<bloodyhell.Slot, Press>
+    field: Option<Field>
+}
+
+/// A sprite's glyph.
+pub struct Sprite {
+    pub glyph: str
+    /// From where the glyph starts to its ink, and how wide that is.
+    pub ink: i32
+    pub width: i32
+    pub advance: i32
+}
+
+pub struct SpriteSlot {
+    pub x: i32
+    pub width: i32
+    pub align: Align = .Left
+    pub font: str
+}
+
+/// A bar's fill, cut into glyphs of 1, 2, 4 and so on columns. A space stands for one without ink.
+pub struct Bar { pub x: i32, pub width: u32 }
+
+pub struct Draw<P> {
+    pack: P
+    /// Where the title starts.
+    origin: i32
+    middle: (i32, i32)
+    strip: Strip
+    hover: HoverLine = HoverLine {}
+    painted: Painted
+}
+
+/// The look of art and spacers.
+fn ink(font: str, color: u32) -> Look { Look { font: font.clone(), color } }
+
+/// `size` is that of the window's texture, and `origin` where its title starts.
+pub fn Draw.new<P: Pack>(move pack: P, name: str, kind: mc.Menu, size: (i32, i32), origin: i32) -> Draw<P> {
+    let base = ink(pack.font(), 0xffffff)
+    let painted = Painted { name: name.clone(), kind, title: mc.Text {}, items: Map.new(), presses: Map.new(), field: .None }
+    Draw { pack, origin, middle: (size.0 / 2, size.1 / 2), strip: Strip { base }, painted }
+}
+
+pub fn Draw.done<P>(move d: Draw<P>) -> Painted {
+    let title = d.strip.text()
+    Painted { title, ..d.painted }
+}
+
+/// Art that leaves the cursor where it was.
+pub fn Draw.art<P: Pack>(mut d: Draw<P>, text: str, color: u32 = 0xffffff) { d.strip.push(text, ink(d.pack.font(), color)) }
+
+priv fn Draw.space<P: Pack>(mut d: Draw<P>, by: i32) { d.strip.push(d.pack.space(by), d.strip.base.clone()) }
+
+/// As much of a bar as `share`, from 0 to 1. `levels[k]` has the glyphs of `2^k` columns.
+pub fn Draw.bar<P: Pack>(mut d: Draw<P>, bar: Bar, levels: [str], advances: [(u32, i32)], share: f64, color: u32 = 0xffffff) {
+    d.art(fill(d.pack, bar, levels, advances, share), color)
+}
+
+fn columns(share: f64, width: u32) -> u32 { if share.is_nan() { 0 } else { (std.num.clamp(share, 0.0, 1.0) * width.to_f64()).round().to_u32() } }
+
+fn fill<P: Pack>(pack: P, bar: Bar, levels: [str], advances: [(u32, i32)], share: f64) -> str {
+    let (n, out, cursor, start) = (columns(share, bar.width), "", 0i32, 0u32)
+    for i in 0..levels.len() {
+        let level = levels.len() - 1 - i
+        let size = 1u32 << level.to_u32()
+        if n & size == 0 { continue }
+        let (at, want) = (0u32, start >> (level.to_u32() + 1))
+        for c in levels[level].chars() {
+            if at == want && c != ' ' {
+                let x = bar.x + start.to_i32()
+                out.push(pack.space(x - cursor))
+                out.push_scalar(c)
+                cursor = x
+                for a in advances { if a.0 == c { cursor += a.1 } }
+            }
+            at += 1
+        }
+        start += size
+    }
+    out.push(pack.space(-cursor))
+    out
+}
+
+/// `fonts` is for slots of several lines and has a font for every half line.
+pub fn Draw.text<P: Pack>(mut d: Draw<P>, slot: TextSlot, color: u32, text: mc.Text, fonts: [str] = []) {
+    let cursor = d.origin
+    for line in slot.lay_out(d.pack, slot.look(color), fonts, text) {
+        d.space(line.x - cursor)
+        for r in line.runs { d.strip.push(r.text, r.look) }
+        cursor = line.x + line.width.advance
+    }
+    d.space(d.origin - cursor)
+}
+
+pub fn Draw.sprite<P: Pack>(mut d: Draw<P>, slot: SpriteSlot, sprite: Sprite, color: u32 = 0xffffff) {
+    let x = slot.align.start(slot.x, slot.width, sprite.width) - sprite.ink
+    d.space(x - d.origin)
+    d.strip.push(sprite.glyph, ink(slot.font, color))
+    d.space(d.origin - x - sprite.advance)
+}
+
+/// The same stack in all of these slots. The first to fill a slot keeps it.
+pub fn Draw.item<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], stack: bloodyhell.Stack) {
+    for at in slots { if !d.painted.items.contains(at) { d.painted.items.insert(at, stack.clone()) } }
+}
+
+/// One stack for each slot. Slots beyond the last stack are empty.
+pub fn Draw.cells<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], stacks: [bloodyhell.Stack]) {
+    for i in 0..slots.len() { d.item([slots[i]], if i < stacks.len() { stacks[i].clone() } else { bloodyhell.Stack {} }) }
+}
+
+/// What a click on these slots means, the first to say so for a slot. `at` tells several of the same kind apart.
+pub fn Draw.press<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], action: str, at: u32 = 0) {
+    for s in slots { if !d.painted.presses.contains(s) { d.painted.presses.insert(s, Press { action: action.clone(), at }) } }
+}
+
+/// Slots in a row of which each counts `at` one further.
+pub fn Draw.press_cells<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], action: str) { for i in 0..slots.len() { d.press([slots[i]], action, i.to_u32()) } }
+
+/// Fills slots with an item that only has a tooltip, the title first. No tooltip shows none.
+pub fn Draw.hitbox<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot], tooltip: Vec<mc.Text> = [], model: str = "") {
+    if !d.is_free(slots) { return }
+    let model = if model.is_empty() { d.pack.hitbox() } else { model.clone() }
+    d.item(slots, tooltip_item(model, [upright(tooltip[i], if i == 0 { 0xffffff } else { 0xaaaaaa }) for i in 0..tooltip.len()], ""))
+}
+
+/// Whether any of these slots has nothing in it yet.
+fn Draw.is_free<P>(d: Draw<P>, slots: [bloodyhell.Slot]) -> bool {
+    for at in slots { if !d.painted.items.contains(at) { return true } }
+    false
+}
+
+/// The anvil's text field, which shows `text` unless the player typed just that.
+pub fn Draw.field<P: Pack>(mut d: Draw<P>, slot: u32, action: str, text: str, model: str = "") {
+    d.painted.field = .Some(Field { slot, action: action.clone(), text: text.clone(), model: if model.is_empty() { d.pack.hitbox() } else { model.clone() } })
+}
+
+/// Item names are slanted and lore is purple, unless they say otherwise.
+fn upright(t: mc.Text, color: u32) -> mc.Text {
+    mc.Text { color: .Some(color), bold: .Some(false), italic: .Some(false), underlined: .Some(false), strikethrough: .Some(false), obfuscated: .Some(false), extra: [t.clone()] }
+}
+
+priv fn own(c: java.wire.Component) -> Vec<u8> {
+    let o = std.bytes.Bytes.new()
+    c.put(mut o)
+    o.into_vec()
+}
+
+/// Lines aren't split, since that would tear what a hover draws.
+fn tooltip_item(model: str, tooltip: Vec<mc.Text>, style: str) -> bloodyhell.Stack {
+    bloodyhell.Stack.of(mc.item.PAPER).with { x =>
+        x.model = .Some(model.clone())
+        x.limit = .Some(1)
+        if tooltip.len() > 0 {
+            x.name = .Some(tooltip[0].clone())
+            x.lore = tooltip.slice(1, tooltip.len())
+        }
+        x.java = [own(.TooltipDisplay { split_lines: tooltip.is_empty(), hide_tooltip: tooltip.is_empty(), hidden_components: [] })]
+        if !style.is_empty() { x.java.push(own(.TooltipStyle(style.clone()))) }
+    }
+}
+
+/// `seed` makes the client take over the name even if it was the same before. Clients show no cost for renaming an item
+/// that can't be enchanted.
+fn Field.item(f: Field, seed: u32) -> bloodyhell.Stack {
+    bloodyhell.Stack.of(mc.item.PAPER).with { x =>
+        x.model = .Some(f.model.clone())
+        x.limit = .Some(1)
+        x.name = .Some(mc.Text.of(f.text))
+        x.data = .Some(.Compound([("window_input_revision", .Int(seed.to_i32()))]))
+        x.without = [mc.component.ENCHANTMENTS]
+        x.java = [own(.TooltipDisplay { split_lines: true, hide_tooltip: true, hidden_components: [] })]
+    }
+}

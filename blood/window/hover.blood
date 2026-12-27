@@ -1,0 +1,157 @@
+/// What a region draws while the player points at it. It leads the title of the item's tooltip, so the client draws it
+/// just then, and the pack's text shader moves it over the window: it hides each glyph and reads from its shadow's color
+/// where the shadow goes. That is above the tooltip's own box, so every line brings a copy of the box.
+namespace window
+
+struct HoverLine { runs: Vec<Run> = [], cursor: i32 = 0, open: bool = false }
+
+/// Beyond what the shader takes for text, so without it art is off the screen.
+const ART: i32 = 0x800000
+
+/// A shadow with this alpha shows all columns of art, and one below as many.
+const ALL: u32 = 254
+
+fn HoverLine.push(mut h: HoverLine, text: str, font: str, shadow: u32, color: u32 = 0xffffff) {
+    let s = Strip { base: ink("", 0xffffff), runs: std.mem.take(mut h.runs) }
+    s.push(text, Look { font: font.clone(), color, shadow })
+    h.runs = std.mem.take(mut s.runs)
+}
+
+/// The spacers all hover fonts have: powers of two each way, and multiples of 4095 for the steps between letters.
+fn hover_space(by: i32) -> str {
+    let out = ""
+    if by > 0 && by % 4095 == 0 && by / 4095 <= 32 {
+        out.push_scalar(0xf840 + (by / 4095).to_u32())
+        return out
+    }
+    let (base, left) = (if by < 0 { 0xf820u32 } else { 0xf800u32 }, by.abs().to_u32())
+    for i in 0..24u32 { if left >> (23 - i) & 1 == 1 { out.push_scalar(base + 23 - i) } }
+    out
+}
+
+priv fn HoverLine.move_to(mut h: HoverLine, x: i32, font: str) {
+    if x == h.cursor { return }
+    h.push(hover_space(x - h.cursor), font, 0)
+    h.cursor = x
+}
+
+/// Starts what the next `hovered_hitbox` draws.
+pub fn Draw.hover<P: Pack>(mut d: Draw<P>, art: str) {
+    d.hover = HoverLine { open: true }
+    d.hover_art(art)
+}
+
+pub fn Draw.hover_art<P: Pack>(mut d: Draw<P>, art: str, color: u32 = 0xffffff) { d.hover_columns(art, color, ALL) }
+
+pub fn Draw.hover_bar<P: Pack>(mut d: Draw<P>, art: str, width: u32, share: f64, color: u32 = 0xffffff) {
+    let n = columns(share, width)
+    if n > 0 { d.hover_columns(art, color, if n >= width { ALL } else { std.num.min(n, ALL - 1) }) }
+}
+
+priv fn Draw.hover_columns<P: Pack>(mut d: Draw<P>, art: str, color: u32, columns: u32) {
+    if art.is_empty() { return }
+    d.hover.move_to(ART, d.pack.hover_box())
+    d.hover.push(art, d.pack.font(), columns << 24 | color)
+}
+
+priv struct HoverChar { c: u32, font: str, span: Span, color: u32, shadow: bool, x: i32 }
+
+pub fn Draw.hover_text<P: Pack>(mut d: Draw<P>, slot: TextSlot, color: u32, text: mc.Text, fonts: [str] = []) {
+    for line in slot.lay_out(d.pack, slot.look(color), fonts, text) {
+        let (chars, x): (Vec<HoverChar>, i32) = ([], line.x - d.middle.0)
+        for r in line.runs {
+            let font = d.pack.hover_font(r.look.font)
+            let table = d.pack.table(font)
+            for c in r.text.chars() {
+                let more = if r.look.bold { 1 } else { 0 }
+                let .Some(span) = d.pack.glyph(table, c) else {
+                    x += 6 + more
+                    continue
+                }
+                // Bold letters are drawn twice.
+                if span.width > 0 { for i in 0..=more { chars.push(HoverChar { c, font: font.clone(), span, color: r.look.color, shadow: r.look.shadow >> 24 != 0, x: x + i }) } }
+                x += span.advance + more
+            }
+        }
+        let y = slot.y + line.below - d.middle.1
+        // Vanilla's shadow is a quarter as bright as its text.
+        for c in chars { if c.shadow { d.hover.letter(c, c.color >> 2 & 0x3f3f3f, c.x + 1, y + 1) } }
+        for c in chars { d.hover.letter(c, c.color, c.x, y) }
+    }
+}
+
+/// `x` and `y` count from the middle of the window. The shader reads `x` from how far along the letter is.
+priv fn HoverLine.letter(mut h: HoverLine, c: HoverChar, color: u32, x: i32, y: i32) {
+    // Accented letters have a taller cell.
+    let top = (if c.span.cell == 1 { y - 3 } else { y }) + 256
+    if x < -512 || x >= 512 || top < 0 || top >= 512 { return }
+    let (top, red, green, blue) = (top.to_u32(), color >> 18 & 63, color >> 10 & 63, color >> 2 & 63)
+    let shadow = (128 | c.span.cell << 3 | top >> 6) << 24 | ((top & 63) << 2 | red >> 4) << 16 | ((red & 15) << 4 | green >> 2) << 8 | (green & 3) << 6 | blue
+    let at = 4096 * (1024 + 512 + x)
+    let text = hover_space(at - h.cursor)
+    text.push_scalar(c.c)
+    h.push(text, c.font, shadow)
+    h.cursor = at + c.span.advance
+}
+
+/// Fills slots with an item whose tooltip draws the hover, and then shows `tooltip`, the title first.
+pub fn Draw.hovered_hitbox<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot], tooltip: Vec<mc.Text> = [], model: str = "") {
+    let h = std.mem.replace(mut d.hover, HoverLine {})
+    if !d.is_free(slots) { return }
+    h.move_to(0, d.pack.hover_box())
+    let model = if model.is_empty() { d.pack.hitbox() } else { model.clone() }
+    let n = tooltip.len()
+    if n == 0 { return d.item(slots, tooltip_item(model, [upright(plainly(h.runs), 0xffffff)], d.pack.hover_style())) }
+    let widest = 0i32
+    for t in tooltip {
+        let runs: Vec<Run> = []
+        flatten(t, ink("minecraft:default", 0xffffff), mut runs)
+        let m = measure_runs(d.pack, runs, ink("minecraft:default", 0xffffff))
+        widest = std.num.max(widest, m.width(0, m.chars.len()).advance)
+    }
+    let lines: Vec<mc.Text> = []
+    for i in 0..n {
+        let lead = HoverLine {}
+        if i == 0 { lead.runs = h.runs.clone() }
+        lead.box_line(d.pack, i, n, widest)
+        lines.push(upright(mc.Text { extra: [plainly(lead.runs), tooltip[i].clone()] }, if i == 0 { 0xffffff } else { 0xaaaaaa }))
+    }
+    d.item(slots, tooltip_item(model, lines, ""))
+}
+
+priv fn plainly(runs: Vec<Run>) -> mc.Text { mc.Text { extra: [plain(r, Look { font: "", color: 0, shadow: 1 }) for r in runs] } }
+
+const EDGE: i32 = 4
+
+/// Vanilla's box behind one line of a tooltip, drawn from glyphs: first the background, then the frame.
+priv fn HoverLine.box_line<P: Pack>(mut h: HoverLine, pack: P, line: u64, lines: u64, width: i32) {
+    let row: u32 = if lines == 1 { 0 } else if line == 0 { 1 } else if line < lines - 1 { 2 } else { 3 }
+    let along = if lines == 1 { 0.5 } else { line.to_f64() / (lines - 1).to_f64() }
+    // From 0x5000ff at the top to 0x28007f at the bottom.
+    let frame = (80.0 - 40.0 * along).round().to_u32() << 16 | (255.0 - 128.0 * along).round().to_u32()
+    let font = pack.hover_box()
+    let table = pack.table(font)
+    for layer in 0..2u32 {
+        let (first, text, cursor, x) = (0xe000 + (row * 2 + layer) * 9, "", 0i32, -EDGE)
+        // The left edge, middles of up to 64 pixels, and the right edge.
+        let pieces: Vec<(u32, i32)> = [(0, EDGE)]
+        let left = width.to_u32()
+        while left > 0 {
+            let bit = 6u32
+            while 1u32 << bit > left { bit -= 1 }
+            pieces.push((2 + bit, (1u32 << bit).to_i32()))
+            left -= 1 << bit
+        }
+        pieces.push((1, EDGE))
+        for p in pieces {
+            if pack.glyph(table, first + p.0) is .Some(g) {
+                text.push(hover_space(x - cursor))
+                text.push_scalar(first + p.0)
+                cursor = x + g.advance
+            }
+            x += p.1
+        }
+        text.push(hover_space(-cursor))
+        h.push(text, font, 0, if layer == 0 { 0xffffff } else { frame })
+    }
+}

@@ -1,0 +1,144 @@
+namespace window
+
+/// A font of letters 5 pixels wide, except for `i`, and one that is narrower.
+@derive(Copy)
+struct Sample {}
+
+const PLAIN: [Span; 3] = [Span { from: 32, to: 32, advance: 4, width: 0 }, Span { from: 33, to: 126, advance: 6, width: 5 }, Span { from: 0x2026, to: 0x2026, advance: 6, width: 5 }]
+
+const NARROW: [Span; 1] = [Span { from: 32, to: 126, advance: 3, width: 2 }]
+
+const STEPS: [(i32, u32); 8] = [(-64, 100), (64, 101), (-16, 102), (16, 103), (-4, 104), (4, 105), (-1, 106), (1, 107)]
+
+impl Pack for Sample {
+    fn font(_p: Sample) -> str { "s:ui" }
+    fn space(_p: Sample, by: i32) -> str { space(STEPS[..], by) }
+    fn hitbox(_p: Sample) -> str { "s:hitbox" }
+    fn table(_p: Sample, font: str) -> u32 { if font == "s:narrow" { 1 } else { 0 } }
+    fn glyph(_p: Sample, table: u32, c: u32) -> Option<Span> { if table == 1 { find(NARROW[..], c) } else { find(PLAIN[..], c) } }
+    fn hover_style(_p: Sample) -> str { "s:hover" }
+    fn hover_font(_p: Sample, font: str) -> str { font.clone() }
+    fn hover_box(_p: Sample) -> str { "" }
+}
+
+const SLOT: TextSlot = TextSlot { x: 10, y: 0, width: 40, font: "s:y0", ellipsis: true }
+
+/// The lines that a slot shows, and where each starts.
+priv fn lines(slot: TextSlot, text: mc.Text) -> Vec<str> {
+    let look = slot.look(0)
+    ["${(mc.Text { extra: [plain(r, look) for r in l.runs] }).to_plain()} at ${l.x},${l.below}" for l in slot.lay_out(Sample {}, look, [], text)]
+}
+
+test "text is measured as the client draws it" {
+    let text = mc.Text { text: "ab ", extra: [mc.Text { text: "cd", bold: .Some(true) }, mc.Text { text: "ef", font: "s:narrow" }] }
+    let runs: Vec<Run> = []
+    flatten(text, SLOT.look(0), mut runs)
+    let m = measure_runs(Sample {}, runs, SLOT.look(0))
+    // Two letters, a space, two bold letters, and two narrow ones without the gap after the last.
+    assert m.width(0, m.chars.len()) == Width { advance: 12 + 4 + 14 + 6, visual: 12 + 4 + 14 + 5 }
+}
+
+test "section signs style text and take no room" {
+    let runs: Vec<Run> = []
+    flatten(mc.Text.of("a\u{a7}cb\u{a7}ld\u{a7}re"), SLOT.look(0x123456), mut runs)
+    assert runs.len() == 4 && runs[0].look.color == 0x123456 && runs[1].look.color == 0xff5555 && !runs[1].look.bold
+    assert runs[2].text == "d" && runs[2].look.bold && runs[2].look.color == 0xff5555 && runs[3].look == runs[0].look
+}
+
+test "text is aligned, shortened and wrapped" {
+    assert lines(SLOT, mc.Text.of("abc")) == ["abc at 10,0"]
+    assert lines(TextSlot { align: .Right, ..SLOT }, mc.Text.of("abc")) == ["abc at 33,0"]
+    assert lines(TextSlot { align: .Center, ..SLOT }, mc.Text.of("abc")) == ["abc at 21,0"]
+    // Six letters and an ellipsis are 41 pixels wide.
+    assert lines(SLOT, mc.Text.of("abcdefghij")) == ["abcde\u{2026} at 10,0"]
+    let two = TextSlot { lines: 2, line_height: 10, ..SLOT }
+    assert lines(two, mc.Text.of("one two three four")) == ["one two at 10,0", "three\u{2026} at 10,10"]
+    // One line is in the middle of the two.
+    assert lines(two, mc.Text.of("one")) == ["one at 10,5"]
+    assert lines(two, mc.Text.of("  ")).is_empty()
+}
+
+test "text shortens to make room for what follows it" {
+    let slot = SLOT
+    assert fit(Sample {}, slot, mc.Text.of("ab"), mc.Text.of(" x9")).to_plain() == "ab x9"
+    assert fit(Sample {}, slot, mc.Text.of("abcdefgh"), mc.Text.of(" x9")).to_plain() == "abc\u{2026} x9"
+}
+
+test "every part of a title leaves the cursor where it was" {
+    let d = Draw.new(Sample {}, "w", mc.menu.GENERIC_9X3, (176, 166), 8)
+    d.text(SLOT, 0xffffff, mc.Text.of("abc"))
+    d.sprite(SpriteSlot { x: 50, width: 20, align: .Center, font: "s:y0" }, Sprite { glyph: "\u{e000}", ink: 1, width: 8, advance: 10 })
+    d.bar(Bar { x: 30, width: 3 }, ["\u{e001}\u{e002}", "\u{e003}"], [(0xe001, 2), (0xe002, 2), (0xe003, 3)], 1.0)
+    let title = d.done().title
+    let (cursor, seen): (i32, Vec<(u32, i32)>) = (8, [])
+    for part in title.extra {
+        for c in part.text.chars() {
+            let step: Option<i32> = .None
+            for s in STEPS { if s.1 == c && part.font == "" { step = .Some(s.0) } }
+            if step is .Some(by) { cursor += by } else {
+                let code: u32 = c
+                seen.push((code, cursor))
+                cursor += match c { 0xe000 => 10, 0xe001 | 0xe002 => 2, 0xe003 => 3, _ => 6 }
+            }
+        }
+    }
+    assert seen == [(97, 10), (98, 16), (99, 22), (0xe000, 55), (0xe003, 38), (0xe002, 40)] && cursor == 8
+}
+
+test "a hover tells the shader where its letters go, and draws only its columns of a bar" {
+    let d = Draw.new(Sample {}, "w", mc.menu.GENERIC_9X3, (176, 166), 8)
+    d.hover("\u{e000}")
+    d.hover_text(TextSlot { x: 90, y: 100, width: 40, font: "s:y0" }, 0xfc0084, mc.Text.of("ab"))
+    d.hover_bar("\u{e001}", 20, 0.25)
+    d.hovered_hitbox([.Window(0)])
+    let .Some(x) = d.done().items.get_cloned(.Window(0)) else { return assert false }
+    let .Some(name) = x.more().name else { return assert false }
+    let runs: Vec<Run> = []
+    flatten(name, ink("", 0), mut runs)
+    let (cursor, art, letters): (i32, Vec<(u32, u32)>, Vec<(u32, i32, i32, u32)>) = (0, [], [])
+    for r in runs {
+        for c in r.text.chars() {
+            let code: u32 = c
+            if code >= 0xf840 { cursor += 4095 * (code - 0xf840).to_i32() } else if code >= 0xf820 { cursor -= 1i32 << (code - 0xf820).to_i32() } else if code >= 0xf800 { cursor += 1i32 << (code - 0xf800).to_i32() } else if code >= 0xe000 {
+                assert cursor == 0x800000
+                art.push((code, r.look.shadow >> 24))
+            } else {
+                let k = r.look.shadow
+                letters.push((code, (cursor >> 12) - 1536, ((k >> 24 & 7) << 6 | k >> 18 & 63).to_i32() - 256, k & 0x3ffff))
+                cursor += 6
+            }
+        }
+    }
+    // Places count from the middle of the window, and colors have 6 bits for each channel.
+    assert art == [(0xe000, 254), (0xe001, 5)] && cursor == 0
+    assert letters == [(97, 2, 17, 0x3f021), (98, 8, 17, 0x3f021)]
+}
+
+test "the first to claim a slot keeps it" {
+    let d = Draw.new(Sample {}, "w", mc.menu.GENERIC_9X3, (176, 166), 8)
+    d.cells([.Window(0), .Window(1)], [bloodyhell.Stack.of(mc.item.STONE)])
+    d.press_cells([.Window(0), .Window(1)], "cells")
+    d.hitbox([.Window(1), .Window(2)], [mc.Text.of("Tip")])
+    d.press([.Window(1), .Window(2)], "button")
+    let p = d.done()
+    assert p.items.get_cloned(.Window(1)) == .Some(bloodyhell.Stack {}) && p.presses.get_cloned(.Window(1)) == .Some(Press { action: "cells", at: 1 })
+    assert p.items.get_cloned(.Window(2)) is .Some(x) && x.more().model == .Some("s:hitbox") && p.presses.get_cloned(.Window(2)) == .Some(Press { action: "button", at: 0 })
+}
+
+test "a list turns pages and scrolls, and follows a list that shrinks" {
+    let l = List.pages(4)
+    let all: Vec<u32> = [i for i in 0..10u32]
+    assert l.visible(all) == [0, 1, 2, 3] && l.page_count(10) == 3 && !l.can_previous(10)
+    l.next(10)
+    l.next(10)
+    l.next(10)
+    assert l.visible(all) == [8, 9] && l.page(10) == 3 && !l.can_next(10) && l.at(1, 10) == .Some(9) && l.at(2, 10) == .None
+    assert l.start(5) == 4
+    let s = List.scrolling(4, 2)
+    s.next(7)
+    assert s.start(7) == 2 && s.cell_of(2, 7) == .Some(0) && s.cell_of(1, 7) == .None
+    s.next(7)
+    assert s.start(7) == 3 && !s.can_next(7)
+    s.reveal(0, 7)
+    assert s.start(7) == 0
+}
