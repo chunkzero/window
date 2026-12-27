@@ -198,10 +198,10 @@ You own the rest:
 ## Full-screen windows
 
 A full-screen window is authored with [`<Fullscreen>`](docs/AUTHORING.md#full-screen-windows) and generates a typed
-view, such as `LobbyFullscreen`, that extends `FullscreenView`. With the `minestom` target it takes a `Player`; with
-other targets it takes a `FullscreenHost`, which only `window-minestom` implements (`MinestomFullscreenHost`). The
-player aims by turning, clicks with the attack key, and leaves by sneaking. An excerpt of the example's
-[`MyLobby`](jvm/example/src/main/kotlin/com/chunkzero/window/example/MyLobby.kt):
+view, such as `LobbyFullscreen`, that extends `FullscreenView`. With the `minestom` and `multistom` targets it takes a
+`Player` and uses that player's `MinestomFullscreenHost` or `MultistomFullscreenHost`; with `agnostic` it takes a
+`FullscreenHost`. The player aims by turning, clicks with the attack key, and leaves by sneaking. An excerpt of the
+example's [`MyLobby`](jvm/example/src/main/kotlin/com/chunkzero/window/example/MyLobby.kt):
 
 ```kotlin
 @OptIn(ExperimentalFullscreenApi::class)
@@ -250,25 +250,26 @@ MyLobby(player).open()
     be able to back out, or to move the caret.
 - Views are single-use, as with windows, and a player has at most one full-screen window open.
 
-While the window is open, the Minestom host:
+While the window is open, the Minestom and Multistom hosts:
 
-- keeps the player in spectator mode on the server and tells only their client it is in survival, so clicks, the scroll
+- keep the player in spectator mode on the server and tell only their client it is in survival, so clicks, the scroll
   wheel, and number keys reach the server. Game mode, ability, hotbar, time, and max health updates the server sends
   meanwhile still reach the client, followed by packets that hide them again. Closing restores the player's game mode
   (or the one the server set meanwhile), abilities, position, and held slot.
-- hides the HUD by holding the client's world age negative, which the pack's shaders read. The shaders also drop the
+- hide the HUD by holding the client's world age negative, which the pack's shaders read. The shaders also drop the
   crosshair, and the attack indicator quads they match by exact position. The hidden strip at the bottom of the screen
   can clip the player's own inventory (E) at small GUI heights, and the footer buttons of other client-only screens,
   since the server is not told they opened. While the keyboard prompt is open, the age sits in a second negative band in
   which the shaders also hide the untitled anvil that captures the typing.
-- closes the window when the player dies, spawns into another instance, or is reconfigured, and when the server
-  teleports them, which leaves them where the server put them. Opening one while the player is dead or respawning
-  throws, so a respawn listener should open it on the next tick.
+- close the window when the player dies, spawns into another instance, or is reconfigured, and when the server teleports
+  them, which leaves them where the server put them. Opening one while the player is dead or respawning throws, so a
+  respawn listener should open it on the next tick.
 
 Because the player is a spectator on the server while a window is open, a server that saves players when they quit
 should close the window before saving. The window also restores the server-side game mode, abilities, position, and held
-slot when the player disconnects, but listeners added directly to Minestom's global event handler run before that, so
-save from a child node.
+slot when the player disconnects, but listeners added directly to the server's root event handler
+(`MinecraftServer.getGlobalEventHandler()`, or `process.eventHandler()` on Multistom) run before that, so save from a
+child node.
 
 Limitations:
 

@@ -20,9 +20,9 @@ mod tests;
 pub enum KotlinTarget {
     /// Window views take any `WindowHost<I>`; no server imports.
     Agnostic,
-    /// Window views take a Minestom `Player` and bind it through `MinestomHost`.
+    /// Views take a Minestom `Player` and bind it through `MinestomHost` or `MinestomFullscreenHost`.
     Minestom,
-    /// Window views take a Multistom `Player` and bind it through `MultistomHost`.
+    /// Views take a Multistom `Player` and bind it through `MultistomHost` or `MultistomFullscreenHost`.
     Multistom,
 }
 
@@ -39,8 +39,9 @@ impl KotlinTarget {
     /// The fully qualified full-screen host class built from a `Player`, or `None` when the caller supplies the host.
     fn fullscreen_host(self) -> Option<&'static str> {
         match self {
+            Self::Agnostic => None,
             Self::Minestom => Some("com.chunkzero.window.minestom.MinestomFullscreenHost"),
-            Self::Agnostic | Self::Multistom => None,
+            Self::Multistom => Some("com.chunkzero.window.multistom.MultistomFullscreenHost"),
         }
     }
 

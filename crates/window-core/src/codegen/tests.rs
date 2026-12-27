@@ -514,6 +514,21 @@ fn fullscreen_views_take_a_fullscreen_host_and_receive_fullscreen_clicks() {
     assert!(content.contains("protected open fun onRightClick(click: FullscreenClick) {}"), "{content}");
     assert!(content.contains("scroll(::onScroll)\n"), "{content}");
     assert!(content.contains("rightClick(::onRightClick)\n"), "{content}");
+    for (target, package, host) in [
+        (KotlinTarget::Minestom, "minestom", "MinestomFullscreenHost"),
+        (KotlinTarget::Multistom, "multistom", "MultistomFullscreenHost"),
+    ] {
+        let files = generate_kotlin(&manifest, "golden", target).unwrap();
+        let content = file_contents(&files, "MenuFullscreen.kt");
+        assert!(
+            content.contains(&format!(
+                "public abstract class MenuFullscreen(protected val player: Player) : \
+                 FullscreenView(WindowFullscreenDefinitions.menu, {host}(player)) {{"
+            )),
+            "{content}"
+        );
+        assert!(content.contains(&format!("import com.chunkzero.window.{package}.{host}\n")), "{content}");
+    }
     let definitions = super::definitions::generate_fullscreen_definitions(&manifest, "golden").unwrap();
     let definitions = std::str::from_utf8(definitions.contents.as_bytes()).unwrap();
     assert!(definitions.contains("import com.chunkzero.window.ExperimentalFullscreenApi\n"), "{definitions}");
