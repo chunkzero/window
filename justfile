@@ -7,7 +7,7 @@ rpp := env_var_or_default("RPP", "rpp")
 blood := env_var_or_default("BLOOD", "blood")
 
 # The commit of chunkzero/bloodyhell that the Blood packages are built against.
-bloodyhell := "c4221e3afa811b8d8a2e2b34a743e0c435462c7d"
+bloodyhell := "fb36e80a19c875fd8efa8be82c27dffe517e7477"
 
 _default:
     @just --list
@@ -72,7 +72,7 @@ blood-example:
     trap 'kill $!' EXIT
     PACK_URL="http://127.0.0.1:25612/$(basename "$zip")" PACK_SHA1=$(sha1sum "$zip" | cut -d' ' -f1) .cache/example
 
-# Lint and test the Blood packages. Needs `just blood-setup`, so CI does not run it.
+# Lint and test the Blood packages. Needs `just blood-setup`.
 test-blood:
     cd blood && {{ blood }} lint window example && {{ blood }} test window example
 

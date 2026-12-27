@@ -95,8 +95,7 @@ and so is any use of something you renamed in the UI.
 - `Heard.Act` also has the `click`, for example to tell a shift click from others. Keys that drop or swap items press
   nothing.
 - `g.windows.is_showing<ui.Market>(s, player)` tells whether to update a window for something that happened elsewhere.
-- A window can draw over the player's own slots. It only covers them: the items are back when it closes. Players can't
-  move items while it is open.
+- Players can't move items while a window is open.
 
 What each [handle](AUTHORING.md#handles) generates:
 
@@ -121,6 +120,28 @@ What each [handle](AUTHORING.md#handles) generates:
   index, counted row by row.
 - `Market.fit_title(text, suffix)` shortens text so that it fits the text `title` with `suffix` after it.
 - A handle that is a word of Blood, such as `match`, fails the build.
+
+### The player's own slots
+
+While a window draws on any of the player's own 36 slots, all of them really hold what the window shows, as on the JVM.
+`Windows` keeps the player's items and puts them back however the window ends: the player or the game closes it,
+something else opens, or the player quits. `hear` does so before the game sees `Quit`, so that is a safe place to save
+them. A window that doesn't draw there leaves the slots alone.
+
+So the slots are not the player's while such a window is open. Put everything that gives, takes, counts, reads or saves
+a player's items in `with_items`, which has their own in place while it runs. It does no harm without a window:
+
+```rust
+let fits = g.windows.with_items(mut s, player) { s => s.give(.Player(player), sword, 1) == 1 }
+if fits { g.coins -= 10 }
+```
+
+- An item given without it, or picked up, isn't lost. It joins the player's items when the window is next shown or
+  closes, or drops at their feet if there is no room. But it may briefly replace a button, and `give` counts the
+  window's free slots, not the player's.
+- Taking and counting without it is wrong: `count` and `trade` find buttons instead of the player's items.
+- Save on a timer through it too, since nobody has quit then.
+- Other players see a button, or nothing, in the player's hand meanwhile.
 
 ### Lists
 
@@ -178,8 +199,7 @@ just blood-example   # Java on 127.0.0.1:25610, Bedrock on 25611, the pack on 25
 just test-blood      # lint and test the packages
 ```
 
-Say `/market` in the game. CI builds and checks the generated code's hashes, but it doesn't compile any Blood, since it
-has no bloodyhell.
+Say `/market` in the game. CI runs `just test-blood` too.
 
 ## What is missing
 

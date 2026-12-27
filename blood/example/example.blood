@@ -113,8 +113,9 @@ fn Game.did(mut g: Game, mut s: bloodyhell.Server, player: bloodyhell.EntityId, 
             .Previous => x.list.previous(n),
             .Next => x.list.next(n),
             .Buy => if x.pick() is .Some(good) && good.price <= x.coins {
-                x.coins -= good.price
-                let _ = s.give(.Player(player), bloodyhell.Stack.of(good.item), 1)
+                // The buttons lie where their items were.
+                let fits = g.windows.with_items(mut s, player) { s => s.give(.Player(player), bloodyhell.Stack.of(good.item), 1) == 1 }
+                if fits { x.coins -= good.price }
             },
             .Search => {
                 x.typed = x.query.clone()
