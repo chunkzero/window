@@ -244,8 +244,8 @@ impl<'a> Painter<'a> {
         if let Some(action) = &region.action {
             let click = if action == CLOSE_ACTION { None } else { self.handles.click(action)? };
             let click = match (click, &region.default_action) {
-                (Some((id, at)), _) if at == "0" => Some(string(id)),
-                (Some((id, at)), _) => Some(format!("{}, {at}", string(id))),
+                (Some((id, at)), _) if at == "0" => Some(string(&id)),
+                (Some((id, at)), _) => Some(format!("{}, {at}", string(&id))),
                 (None, Some(default)) => Some(string(default)),
                 (None, None) => None,
             };

@@ -31,6 +31,8 @@ priv struct Open {
     inventory: bloodyhell.InventoryId
     presses: Map<bloodyhell.Slot, Press>
     field: Option<Field>
+    /// What the text field says, as far as known.
+    typed: str = ""
     /// How often the text field was filled.
     seed: u32 = 0
 }
@@ -51,12 +53,12 @@ pub fn Windows.show<V: View>(mut w: Windows, mut s: bloodyhell.Server, player: b
     let inventory = s.add_inventory(p.kind, p.title)
     let slots = if s.inventories.get_view(inventory) is .Some(i) { i.slots.len().to_u32() } else { 0 }
     for i in 0..slots { if p.items.get_view(.Window(i)) is .Some(x) { s.set_item(inventory, i, x) } }
-    if p.field is .Some(f) { s.set_item(inventory, f.slot, f.item(0)) }
+    if p.field is .Some(f) { s.set_item(inventory, f.slot, f.item(f.text, 0)) }
     let old = w.open.remove(player)
     s.open(player, inventory)
     if old is .Some(o) { s.remove_inventory(o.inventory) }
     cover(mut s, player, p)
-    w.open.insert(player, Open { name: p.name.clone(), inventory, presses: p.presses.clone(), field: p.field.clone() })
+    w.open.insert(player, Open { name: p.name.clone(), inventory, presses: p.presses.clone(), field: p.field.clone(), typed: if p.field is .Some(f) { f.text.clone() } else { "" } })
     true
 }
 
@@ -68,14 +70,18 @@ priv fn Windows.update(mut w: Windows, mut s: bloodyhell.Server, player: bloodyh
         if now != had[i] { s.set_item(old.inventory, i.to_u32(), now) }
     }
     cover(mut s, player, p)
-    let seed = old.seed
-    // Opening it again for a new title also fills the field again.
-    if p.field is .Some(f) && (retitled || old.field != p.field) {
-        seed += 1
-        s.set_item(old.inventory, f.slot, f.item(seed))
+    let (seed, typed) = (old.seed, old.typed.clone())
+    if p.field is .Some(f) {
+        let refilled = old.field != p.field && f.text != typed
+        if refilled { typed = f.text.clone() }
+        // A new title opens it again, which empties the field.
+        if refilled || retitled {
+            seed += 1
+            s.set_item(old.inventory, f.slot, f.item(typed, seed))
+        }
     }
     if retitled { s.set_title(old.inventory, p.title) }
-    w.open.insert(player, Open { name: old.name.clone(), inventory: old.inventory, presses: p.presses.clone(), field: p.field.clone(), seed })
+    w.open.insert(player, Open { name: old.name.clone(), inventory: old.inventory, presses: p.presses.clone(), field: p.field.clone(), typed, seed })
 }
 
 priv fn cover(mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted) {
@@ -103,6 +109,8 @@ pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyh
     match e {
         .Click { player, click, at } => {
             let .Some(o) = w.find(s, player) else { return .Other }
+            // Keys that drop or swap items also come from players who haven't seen the window yet.
+            if !(click is .Left { .. } || click is .Right { .. } || click is .Shift { .. }) { return .Quiet }
             let .Some(p) = o.presses.get_view(at) else { return .Quiet }
             if p.action != "window:close" { return heard(player, A.read(o.name, p.action, p.at, ""), .Some(click.clone())) }
             w.close(mut s, player)
@@ -113,8 +121,8 @@ pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyh
             let .Some(f) = o.field.clone() else { return .Quiet }
             let .Rename { name } = input else { return .Quiet }
             // The client also says so when the field was filled for it.
-            if f.text == name { return .Quiet }
-            let _ = w.open.modify(player) { o => o.field = .Some(Field { text: name.clone(), ..f.clone() }) }
+            if o.typed == name { return .Quiet }
+            let _ = w.open.modify(player) { o => o.typed = name.clone() }
             heard(player, A.read(o.name, f.action, 0, name), .None)
         }
         .Close { player, inventory } => {

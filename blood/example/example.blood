@@ -167,7 +167,7 @@ fn Game.happened(mut g: Game, mut s: bloodyhell.Server, e: bloodyhell.Event) -> 
                     for good in goods() { s.say([player], mc.Text.of("${good.name}: ${good.price}")) }
                 },
                 .Coins { amount } => {
-                    x.coins += amount
+                    x.coins = x.coins.saturating_add(amount)
                     if g.windows.is_showing<ui.Market>(s, player) { g.windows.show(mut s, player, x.market()) }
                     g.shoppers.insert(player, x)
                 }

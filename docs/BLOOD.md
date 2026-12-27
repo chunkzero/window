@@ -69,7 +69,7 @@ impl bloodyhell.Game for Game {
             .Quiet => .Deny,
             .Act { player, act: .Market(act), .. } => {
                 match act {
-                    .Buy => g.coins -= 10,
+                    .Buy => if g.coins >= 10 { g.coins -= 10 },
                     .Closed => return .Deny,
                 }
                 g.windows.show(mut s, player, g.market())
@@ -88,9 +88,12 @@ fn Game.market(g: Game) -> ui.Market {
 whenever something in the window may have changed. A field you forget and an act you don't match are both build errors,
 and so is any use of something you renamed in the UI.
 
+- An act is about the window as it was last shown, which may be out of date. Check again what the act needs, as `Buy`
+  does above, since an overflow stops the server.
 - `Closed` comes when the player closes the window, also with a `close` button. It does not come when the game closes
   the window with `g.windows.close(mut s, player)` or shows another one in its place.
-- `Heard.Act` also has the `click`, for example to tell a shift click from others.
+- `Heard.Act` also has the `click`, for example to tell a shift click from others. Keys that drop or swap items press
+  nothing.
 - `g.windows.is_showing<ui.Market>(s, player)` tells whether to update a window for something that happened elsewhere.
 - A window can draw over the player's own slots. It only covers them: the items are back when it closes. Players can't
   move items while it is open.
@@ -136,8 +139,9 @@ ui.Market { goods: list.visible(all), can_next: list.can_next(all.len()) }
 ### Text input
 
 An `input` in a window on an anvil sends an act for every change of the text. Showing the window again keeps what the
-player typed, unless its `query` or its title changed: then the field is filled again. As in the other targets, the
-title only changes with [`experimental.anvilUpdates`](AUTHORING.md#native-anvil-search).
+player typed, unless `query` is neither that nor what it was before. To be able to clear the field, keep `query` up to
+date with the act. As in the other targets, the title only changes with
+[`experimental.anvilUpdates`](AUTHORING.md#native-anvil-search).
 
 ## HUDs
 

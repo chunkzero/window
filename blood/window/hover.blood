@@ -3,7 +3,7 @@
 /// where the shadow goes. That is above the tooltip's own box, so every line brings a copy of the box.
 namespace window
 
-struct HoverLine { runs: Vec<Run> = [], cursor: i32 = 0, open: bool = false }
+struct HoverLine { runs: Vec<Run> = [], cursor: i32 = 0 }
 
 /// Beyond what the shader takes for text, so without it art is off the screen.
 const ART: i32 = 0x800000
@@ -37,7 +37,7 @@ priv fn HoverLine.move_to(mut h: HoverLine, x: i32, font: str) {
 
 /// Starts what the next `hovered_hitbox` draws.
 pub fn Draw.hover<P: Pack>(mut d: Draw<P>, art: str) {
-    d.hover = HoverLine { open: true }
+    d.hover = HoverLine {}
     d.hover_art(art)
 }
 

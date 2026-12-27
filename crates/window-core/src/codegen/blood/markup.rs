@@ -135,9 +135,11 @@ enum Effect {
 /// What `tag` does inside `style`, or none if it is not a tag.
 fn read(tag: &str, style: &Style) -> Option<Result<Effect, String>> {
     if let Some(name) = tag.strip_prefix('/') {
-        return Some(Ok(Effect::Close(canonical(name)?)));
+        return Some(Ok(Effect::Close(name.to_lowercase())));
     }
     let (name, args) = tag.split_once(':').map_or((tag, None), |(name, args)| (name, Some(args)));
+    let written = name.to_lowercase();
+    let name = written.as_str();
     let mut style = style.clone();
     Some(Ok(match name {
         "reset" => Effect::Reset,
@@ -150,7 +152,7 @@ fn read(tag: &str, style: &Style) -> Option<Result<Effect, String>> {
             return Some(Err(format!("uses `<{name}>`, which Blood generation does not support")));
         }
         name => {
-            let canonical = canonical(tag)?;
+            let canonical = canonical(name)?;
             if canonical == COLOR {
                 style.color = Some(color_of(if is_color_tag(name) { args? } else { name })?);
             } else {
@@ -159,7 +161,7 @@ fn read(tag: &str, style: &Style) -> Option<Result<Effect, String>> {
                 let at = DECORATIONS.iter().position(|(known, _)| *known == name)?;
                 style.decorations[at] = Some(on);
             }
-            Effect::Open(canonical, style)
+            Effect::Open(written, style)
         }
     }))
 }
@@ -170,11 +172,9 @@ fn is_color_tag(name: &str) -> bool {
     matches!(name, "color" | "colour" | "c")
 }
 
-/// The name a style tag is closed by, whichever way it is written.
-fn canonical(tag: &str) -> Option<String> {
-    let name = tag.split(':').next().unwrap_or(tag);
+/// What a style tag is about, whichever way it is written.
+fn canonical(name: &str) -> Option<String> {
     if is_color_tag(name) || color_of(name).is_some() {
-        // `<red>` is closed by `</red>`, and `<color:red>` by `</color>`.
         return Some(COLOR.into());
     }
     let (not, name) = name.strip_prefix('!').map_or(("", name), |name| ("!", name));

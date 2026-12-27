@@ -40,7 +40,9 @@ fn MarketAct.read(action: str, at: u32, text: str) -> Option<MarketAct> {
     match action {
         "affordable" => .Some(.Affordable(at == 1)),
         "buy" => .Some(.Buy),
-        "category" => .Some(.Category(match at { 0 => .All, 1 => .Tools, 2 => .Food, _ => return .None })),
+        "category:all" => .Some(.Category(.All)),
+        "category:tools" => .Some(.Category(.Tools)),
+        "category:food" => .Some(.Category(.Food)),
         "goods" => .Some(.Goods(at)),
         "next" => .Some(.Next),
         "previous" => .Some(.Previous),
@@ -213,32 +215,32 @@ impl window.View for Market {
         if case_0 {
             d.hover("\u{f194}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(0), .Window(1), .Window(2)], [mc.Text { text: "All" }])
-            d.press([.Window(0), .Window(1), .Window(2)], "category")
+            d.press([.Window(0), .Window(1), .Window(2)], "category:all")
         }
         if case_1 {
             d.hover("\u{f194}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(0), .Window(1), .Window(2)], [mc.Text { text: "All" }])
-            d.press([.Window(0), .Window(1), .Window(2)], "category")
+            d.press([.Window(0), .Window(1), .Window(2)], "category:all")
         }
         if case_4 {
             d.hover("\u{e213}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(6), .Window(7), .Window(8)], [mc.Text { text: "Food" }])
-            d.press([.Window(6), .Window(7), .Window(8)], "category", 2)
+            d.press([.Window(6), .Window(7), .Window(8)], "category:food")
         }
         if case_5 {
             d.hover("\u{e213}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(6), .Window(7), .Window(8)], [mc.Text { text: "Food" }])
-            d.press([.Window(6), .Window(7), .Window(8)], "category", 2)
+            d.press([.Window(6), .Window(7), .Window(8)], "category:food")
         }
         if case_2 {
             d.hover("\u{f453}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(3), .Window(4), .Window(5)], [mc.Text { text: "Tools" }])
-            d.press([.Window(3), .Window(4), .Window(5)], "category", 1)
+            d.press([.Window(3), .Window(4), .Window(5)], "category:tools")
         }
         if case_3 {
             d.hover("\u{f453}\u{f0005}\u{f0006}\u{f0008}\u{f000a}")
             d.hovered_hitbox([.Window(3), .Window(4), .Window(5)], [mc.Text { text: "Tools" }])
-            d.press([.Window(3), .Window(4), .Window(5)], "category", 1)
+            d.press([.Window(3), .Window(4), .Window(5)], "category:tools")
         }
         d.item([.Window(30), .Window(31), .Window(32), .Window(36), .Window(37), .Window(38), .Window(39), .Window(40), .Window(41), .Window(42), .Window(43), .Window(44)], bloodyhell.Stack {})
         if case_8 {

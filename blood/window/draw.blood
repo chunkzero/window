@@ -181,11 +181,11 @@ fn tooltip_item(model: str, tooltip: Vec<mc.Text>, style: str) -> bloodyhell.Sta
 
 /// `seed` makes the client take over the name even if it was the same before. Clients show no cost for renaming an item
 /// that can't be enchanted.
-fn Field.item(f: Field, seed: u32) -> bloodyhell.Stack {
+fn Field.item(f: Field, text: str, seed: u32) -> bloodyhell.Stack {
     bloodyhell.Stack.of(mc.item.PAPER).with { x =>
         x.model = .Some(f.model.clone())
         x.limit = .Some(1)
-        x.name = .Some(mc.Text.of(f.text))
+        x.name = .Some(mc.Text.of(text))
         x.data = .Some(.Compound([("window_input_revision", .Int(seed.to_i32()))]))
         x.without = [mc.component.ENCHANTMENTS]
         x.java = [own(.TooltipDisplay { split_lines: true, hide_tooltip: true, hidden_components: [] })]

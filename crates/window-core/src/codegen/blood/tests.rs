@@ -85,6 +85,11 @@ fn tooltips_are_parsed_like_minimessage() {
             r#"mc.Text { extra: [mc.Text { text: "a" }, mc.Text { text: "b", bold: .Some(true) }, mc.Text { text: "c" }] }"#,
         ),
         ("1 < 2 <what> \\<red></red>", r#"mc.Text { text: "1 < 2 <what> <red></red>" }"#),
+        (
+            "<gray>of <white>10</gray> left",
+            r#"mc.Text { extra: [mc.Text { text: "of ", color: .Some(0xaaaaaa) }, mc.Text { text: "10", color: .Some(0xffffff) }, mc.Text { text: " left" }] }"#,
+        ),
+        ("<RED>a</blue>b", r#"mc.Text { text: "a</blue>b", color: .Some(0xff5555) }"#),
         ("<lang:item.minecraft.apple>", r#"mc.Text { translate: "item.minecraft.apple" }"#),
     ] {
         assert_eq!(markup::text(template, false).unwrap(), blood, "{template}");

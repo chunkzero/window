@@ -220,8 +220,7 @@ impl<'a> Handles<'a> {
                 }
                 _ => match handle.shape.len() {
                     0 => w.line(&name),
-                    1 => w.line(format_args!("{name}(u32)")),
-                    _ => w.line(format_args!("{name} {{ row: u32, column: u32 }}")),
+                    _ => w.line(format_args!("{name}(u32)")),
                 },
             }
         }
@@ -236,16 +235,17 @@ impl<'a> Handles<'a> {
             let act = match handle.kind {
                 HandleKind::Toggle => format!(".{name}(at == 1)"),
                 HandleKind::Selection => {
-                    let values = handle.values.iter().enumerate();
-                    let arms: Vec<String> = values.map(|(at, value)| format!("{at} => .{}", pascal(value))).collect();
-                    format!(".{name}(match at {{ {}, _ => return .None }})", arms.join(", "))
+                    for value in &handle.values {
+                        let action = string(&selecting(id, value));
+                        w.line(format_args!("{action} => .Some(.{name}(.{})),", pascal(value)));
+                    }
+                    continue;
                 }
                 HandleKind::Input => format!(".{name}(text.clone())"),
                 HandleKind::Collection => format!(".{name}(at)"),
                 _ => match handle.shape.as_slice() {
                     [] => format!(".{name}"),
-                    [_] => format!(".{name}(at)"),
-                    [_, columns, ..] => format!(".{name} {{ row: at / {columns}, column: at % {columns} }}"),
+                    _ => format!(".{name}(at)"),
                 },
             };
             w.line(format_args!("{} => .Some({act}),", string(id)));
@@ -289,15 +289,16 @@ impl<'a> Handles<'a> {
     }
 
     /// The action a click on a region with action `entry` names, and the expression telling its `at`.
-    pub(super) fn click(&self, entry: &str) -> Result<Option<(&'a str, String)>> {
+    pub(super) fn click(&self, entry: &str) -> Result<Option<(String, String)>> {
         let (id, handle, use_) = self.find(HandleRole::Click, entry)?;
         let at = match handle.kind {
             HandleKind::Builtin => return Ok(None),
             HandleKind::Toggle => format!("if v.{id} {{ 0 }} else {{ 1 }}"),
             HandleKind::Selection => {
-                let at = handle.values.iter().position(|value| Some(value) == use_.value.as_ref());
-                at.ok_or_else(|| Error::Validation(format!("`{entry}` of `{}` sets no value of `{id}`", self.ty)))?
-                    .to_string()
+                let value = use_.value.as_ref().filter(|value| handle.values.contains(value));
+                let value = value
+                    .ok_or_else(|| Error::Validation(format!("`{entry}` of `{}` sets no value of `{id}`", self.ty)))?;
+                return Ok(Some((selecting(id, value), "0".into())));
             }
             _ => match (handle.shape.as_slice(), use_.at.as_slice()) {
                 ([_, columns], [row, column]) => (row * columns + column).to_string(),
@@ -305,8 +306,14 @@ impl<'a> Handles<'a> {
                 _ => "0".into(),
             },
         };
-        Ok(Some((id, at)))
+        Ok(Some((id.to_string(), at)))
     }
+}
+
+/// The action of a click that sets the selection `id`. It names the value, so that windows that are open during a reload
+/// still mean it when the list of values changed.
+fn selecting(id: &str, value: &str) -> String {
+    format!("{id}:{value}")
 }
 
 /// `list` at an index, an `Option` unless there is none.

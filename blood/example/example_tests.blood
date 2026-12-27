@@ -79,6 +79,39 @@ test "a search narrows the market down once it is confirmed" {
     assert title(k, a).contains("\"pick\"") && seen(k, a, .Window(10)) == "diamond_pickaxe"
 }
 
+test "keys that drop or swap items press no button" {
+    let k = begin()
+    let a = k.join("Alice")?
+    say(mut k, a, "market")
+    click(mut k, a, .Window(9))
+    assert title(k, a).contains("Iron Pickaxe - 60")
+    let _ = k.server.click(mut k.game, a, .Drop { at: .Own(0), count: 1 })
+    let _ = k.server.click(mut k.game, a, .Swap { at: .Own(0), with: .Own(1) })
+    assert title(k, a).contains("100")
+    let _ = k.server.click(mut k.game, a, .Shift { at: .Own(0) })
+    assert title(k, a).contains("40")
+}
+
+/// How often the search field was filled again.
+priv fn refills(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> Option<mc.Nbt> {
+    let data = k.server.shown_at(id, .Window(0)).more().data?
+    .Some(data.get_view("window_input_revision")?.to_owned())
+}
+
+test "an input keeps what was typed until it is given another text" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let w = window.Windows {}
+    w.show(mut k.server, a, ui.Search { query: "" })
+    let inventory = k.server.players.get(a)?.open ?? bloodyhell.InventoryId { raw: 0 }
+    let _ = w.hear<ui.Act>(mut k.server, .Input { player: a, inventory, input: .Rename { name: "pick" } })
+    w.show(mut k.server, a, ui.Search { query: "" })
+    w.show(mut k.server, a, ui.Search { query: "pick" })
+    assert refills(k, a) == .Some(.Int(0))
+    w.show(mut k.server, a, ui.Search { query: "" })
+    assert refills(k, a) == .Some(.Int(1))
+}
+
 test "only what differs is sent" {
     let k = begin()
     let a = k.join("Alice")?
