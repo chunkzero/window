@@ -96,7 +96,7 @@ import { defineConfig } from "rpp:config";
 import window from "plugin:window";
 
 export default defineConfig({
-  pack: { name: "my-pack", description: "My server pack", format: 88 },
+  pack: { name: "my-pack", description: "My server pack", format: 104 },
   plugins: [
     window({
       namespace: "window",
@@ -158,7 +158,7 @@ just example-pack    # build the resource pack and Kotlin bindings
 just example-run     # start the server on :25565
 ```
 
-Then connect with a Minecraft 26.2 client.
+Then connect with a Minecraft 26.4.1 client.
 
 ## HUDs
 
@@ -284,14 +284,22 @@ Limitations:
 
 ## Supported versions
 
-Window targets Minecraft 26.2 (resource pack format 88). The hosts and example server use Minestom builds for 26.2, and
-Minestom serves a single protocol version, so they accept only 26.2 clients. The [inspector](docs/INSPECTOR.md) also
-targets 26.2.
+Window targets Minecraft 26.4.1 (resource pack format 104). The hosts and example server use Minestom builds for 26.4.1,
+and Minestom serves a single protocol version, so they accept only 26.4.1 clients. The [inspector](docs/INSPECTOR.md)
+also targets 26.4.1.
 
-The compiler still emits packs for 26.1.x (pack format 84): its glyph metrics are shared with 26.2, and
-`coreShaders.hud` selects the core text shaders for the configured `pack.format`; `coreShaders.hover` needs pack formats
-85 through 88. Serving 26.1.x clients requires a server that speaks their protocol; the Minestom and Multistom hosts do
-not.
+The compiler still emits packs for older clients; the glyph metrics are the same since 26.1.x:
+
+| Pack format | Minecraft        | Windows and fallback HUDs | `coreShaders.hud` | `coreShaders.hover`, full-screen windows |
+| ----------- | ---------------- | ------------------------- | ----------------- | ---------------------------------------- |
+| 104         | 26.4 and 26.4.1  | yes                       | yes               | yes                                      |
+| 89 to 103   | 26.3, snapshots  | yes                       | no                | no                                       |
+| 85 to 88    | 26.2 (88)        | yes                       | yes               | yes                                      |
+| 9 to 84     | 26.1.x and older | yes                       | yes               | no                                       |
+
+Core shaders fit one row of the table, so a pack that uses them needs a build per client version; for a `pack.format`
+range they are generated for its `max`. Serving older clients also requires a server that speaks their protocol; the
+Minestom and Multistom hosts do not.
 
 ## Documentation
 

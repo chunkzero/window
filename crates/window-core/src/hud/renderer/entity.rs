@@ -1,5 +1,5 @@
-//! The pack_format 85-88 `core/entity` vertex shader of horse-mode full-screen windows: vanilla's, plus a branch that
-//! draws the cursor from the horse's armour. See [`crate::fullscreen::horse`].
+//! The `core/entity` vertex shader of horse-mode full-screen windows: vanilla's, plus a branch that draws the cursor
+//! from the horse's armour. See [`crate::fullscreen::horse`].
 
 use crate::fullscreen::LAYER_DEPTH_STEP;
 use crate::fullscreen::horse::{ARMOR_CURSOR_X, ARMOR_SIGNATURE, OFFSET};
@@ -34,11 +34,11 @@ in ivec2 UV1;
 in ivec2 UV2;
 in vec3 Normal;
 
-#ifndef NO_OVERLAY
+#if !defined(NO_OVERLAY) && !defined(OIT_ALPHA_ONLY)
 uniform sampler2D Sampler1;
 #endif
 
-#ifndef EMISSIVE
+#if !defined(EMISSIVE) && !defined(OIT_ALPHA_ONLY)
 uniform sampler2D Sampler2;
 #endif
 
@@ -61,6 +61,9 @@ out vec4 overlayColor;
 #endif
 
 out vec2 texCoord0;
+#ifdef GLINT
+out vec2 texCoordGlint;
+#endif
 
 #if defined(NO_OVERLAY) && defined(PER_FACE_LIGHTING)
 // Equipment layers, which draw the horse's cursor armour.
@@ -108,6 +111,9 @@ void window_fs_horse_cursor() {
     lightMapColor = vec4(1.0);
 #endif
     texCoord0 = UV0;
+#ifdef GLINT
+    texCoordGlint = UV0;
+#endif
 
     // Texels of the model's 64x64 texture space. The top face's corners share UVs with corners of the side faces and,
     // at u = 13, the bottom face; the normal tells them apart below.
@@ -163,11 +169,11 @@ void main() {
     vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);
 #endif
 
-#ifndef EMISSIVE
+#if !defined(EMISSIVE) && !defined(OIT_ALPHA_ONLY)
     lightMapColor = sample_lightmap(Sampler2, UV2);
 #endif
 
-#ifndef NO_OVERLAY
+#if !defined(NO_OVERLAY) && !defined(OIT_ALPHA_ONLY)
     overlayColor = texelFetch(Sampler1, UV1, 0);
 #endif
 
@@ -176,11 +182,16 @@ void main() {
 #ifdef APPLY_TEXTURE_MATRIX
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
 #endif
+
+#ifdef GLINT
+    texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+#endif
 }
 "#;
 
-/// Renders `core/entity.vsh`. Equipment layers (`NO_OVERLAY` with `PER_FACE_LIGHTING`) whose texture starts with
-/// the armour signature draw the cursor; everything else takes vanilla's path.
+/// Renders `core/entity.vsh`. Equipment layers (`NO_OVERLAY` with `PER_FACE_LIGHTING`) whose texture starts with the
+/// armour signature draw the cursor; everything else takes vanilla's path. Only pack_format 104 sets `GLINT` and
+/// `OIT_ALPHA_ONLY`.
 pub(in crate::hud) fn render_horse_entity_vertex() -> String {
     let join = |values: &mut dyn Iterator<Item = String>| values.collect::<Vec<_>>().join(", ");
     ENTITY_VERTEX

@@ -13,7 +13,7 @@ const SPRITE_PACK_FORMAT: u32 = 18;
 
 const HUD_DIR: &str = "assets/minecraft/textures/gui/sprites/hud/";
 
-/// Sprite paths under the HUD sprite directory, each with its pixel size. Taken from the Minecraft 26.1.2
+/// Sprite paths under the HUD sprite directory, each with its pixel size. Taken from the Minecraft 26.4.1
 /// client; a path an older client lacks is harmless.
 type Sprites = &'static [(&'static str, u32, u32)];
 

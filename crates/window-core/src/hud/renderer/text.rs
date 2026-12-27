@@ -10,7 +10,7 @@ use super::marker_id;
 use super::prompt::{PROMPT_TEXT_VERTEX_APPLY, render_prompt_text_vertex_helpers};
 
 // Minecraft's actionbar renderer (Gui.extractOverlayMessage in 26.1.2,
-// Hud.extractOverlayMessage in 26.2) translates to guiHeight - 68 and draws
+// Hud.extractOverlayMessage since 26.2) translates to guiHeight - 68 and draws
 // text at y=-4, placing Window's authored y=0 at guiHeight - 72.
 // `source_bottom` defaults to 59, so its nominal point is 13px below that
 // fixed source origin. This is independent of the custom bitmap's height.

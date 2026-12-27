@@ -1,4 +1,4 @@
-//! The keyboard text prompt's anvil as Minecraft 26.2 draws it, and the shader snippets that hide it while the prompt
+//! The keyboard text prompt's anvil as Minecraft 26.2 and 26.4 draw it, and the shader snippets that hide it while the prompt
 //! is open, which the server signals by holding the world age in the prompt band (see
 //! [`crate::fullscreen::PROMPT_WORLD_AGE`]).
 //!
@@ -14,6 +14,8 @@
 //! edge is cut rather than distorted.
 
 use crate::fullscreen::PROMPT_TIME_SPLIT;
+
+use super::glsl::{DYNAMIC_TRANSFORMS_BLOCK, GLOBALS_BLOCK, PROJECTION_BLOCK};
 
 /// The anvil screen's size; vanilla centres it with integer division.
 const ANVIL_SIZE: [u32; 2] = [176, 166];
@@ -216,25 +218,7 @@ pub(in crate::hud) fn render_gui_vertex() -> String {
     format!(
         r#"#version 330
 
-layout(std140) uniform DynamicTransforms {{
-    mat4 ModelViewMat;
-    vec4 ColorModulator;
-    vec3 ModelOffset;
-    mat4 TextureMat;
-}};
-layout(std140) uniform Projection {{
-    mat4 ProjMat;
-}};
-layout(std140) uniform Globals {{
-    ivec3 CameraBlockPos;
-    vec3 CameraOffset;
-    vec2 ScreenSize;
-    float GlintAlpha;
-    float GameTime;
-    int MenuBlurRadius;
-    int UseRgss;
-}};
-
+{DYNAMIC_TRANSFORMS_BLOCK}{PROJECTION_BLOCK}{GLOBALS_BLOCK}
 in vec3 Position;
 in vec4 Color;
 
@@ -284,13 +268,7 @@ pub(in crate::hud) fn render_gui_fragment() -> String {
     format!(
         r#"#version 330
 
-layout(std140) uniform DynamicTransforms {{
-    mat4 ModelViewMat;
-    vec4 ColorModulator;
-    vec3 ModelOffset;
-    mat4 TextureMat;
-}};
-
+{DYNAMIC_TRANSFORMS_BLOCK}
 in vec4 vertexColor;
 flat in int windowPromptFill;
 {helpers}{slots}{inside}

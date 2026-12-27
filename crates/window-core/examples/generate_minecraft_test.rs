@@ -14,7 +14,7 @@ const PROJECT: &str = r##"{
     "core_shaders": { "hud": true }
   },
   "target": {
-    "pack_format": 88
+    "pack_format": 104
   },
   "sprites": {
     "probe_marker": {

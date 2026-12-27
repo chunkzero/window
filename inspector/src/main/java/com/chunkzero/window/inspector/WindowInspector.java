@@ -18,8 +18,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 
-import org.lwjgl.glfw.GLFW;
-
 import java.util.UUID;
 
 /** Fabric entry point for the distributable Window Render Inspector. */
@@ -30,23 +28,12 @@ public final class WindowInspector implements ClientModInitializer {
             KeyMapping.Category.register(
                     Identifier.fromNamespaceAndPath("window-inspector", "controls"));
     private static final KeyMapping TOGGLE =
-            new KeyMapping(
-                    "key.window-inspector.toggle",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_F7,
-                    CATEGORY);
+            new KeyMapping("key.window-inspector.toggle", InputConstants.KEY_F7, CATEGORY);
     private static final KeyMapping NEXT_LAYER =
             new KeyMapping(
-                    "key.window-inspector.next_layer",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_PAGE_DOWN,
-                    CATEGORY);
+                    "key.window-inspector.next_layer", InputConstants.KEY_PAGEDOWN, CATEGORY);
     private static final KeyMapping EXPORT =
-            new KeyMapping(
-                    "key.window-inspector.export",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_F8,
-                    CATEGORY);
+            new KeyMapping("key.window-inspector.export", InputConstants.KEY_F8, CATEGORY);
     private static String clientNonce;
     private static boolean helloSent;
     private static int handshakeRetry;
@@ -109,7 +96,7 @@ public final class WindowInspector implements ClientModInitializer {
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.SUBTITLES,
                 OVERLAY,
-                (graphics, tick) -> new InspectorOverlay().render(graphics));
+                graphics -> new InspectorOverlay().render(graphics));
     }
 
     /** Re-reads descriptors from the active ResourceManager; exposed for the validation harness. */

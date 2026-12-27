@@ -116,7 +116,7 @@ fn hover_needs_its_core_shader_option_and_a_supported_pack_format() {
     assert!(!paths(&off).iter().any(|path| path.contains("hover") || path.contains("/shaders/")));
 
     let err = compile(plain, json!({ "core_shaders": { "hover": true } }), 84).unwrap_err().to_string();
-    assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88"), "{err}");
+    assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88 or 104"), "{err}");
 
     let narrow = json!([{ "type": "flex", "x": 8, "y": 18, "children": [
         { "type": "region", "on_click": click("thin"), "width": 3, "height": 16 }

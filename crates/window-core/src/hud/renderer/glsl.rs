@@ -3,6 +3,36 @@
 use crate::hud::rule::{HudShaderRule, HudShaderTexture};
 use crate::ir::Rgb;
 
+// The uniform blocks of pack_format 85-88, which the GUI's sprite and fill shaders declare inline like vanilla, since
+// they are also compiled before resource packs load.
+
+pub(super) const DYNAMIC_TRANSFORMS_BLOCK: &str = "\
+layout(std140) uniform DynamicTransforms {
+    mat4 ModelViewMat;
+    vec4 ColorModulator;
+    vec3 ModelOffset;
+    mat4 TextureMat;
+};
+";
+
+pub(super) const PROJECTION_BLOCK: &str = "\
+layout(std140) uniform Projection {
+    mat4 ProjMat;
+};
+";
+
+pub(super) const GLOBALS_BLOCK: &str = "\
+layout(std140) uniform Globals {
+    ivec3 CameraBlockPos;
+    vec3 CameraOffset;
+    vec2 ScreenSize;
+    float GlintAlpha;
+    float GameTime;
+    int MenuBlurRadius;
+    int UseRgss;
+};
+";
+
 #[derive(Clone, Copy, Debug)]
 pub(super) enum ScreenSizeSource {
     ProjectionMatrix,

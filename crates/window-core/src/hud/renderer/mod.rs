@@ -4,6 +4,7 @@ mod fragment;
 mod fullscreen;
 mod glsl;
 mod hover;
+pub(super) mod pack104;
 mod prompt;
 mod text;
 

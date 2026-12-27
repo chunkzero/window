@@ -213,7 +213,11 @@ pub(super) fn compile_fullscreen(
 
 /// Emits the built-in cursor and backdrop glyphs, the include, and with a horse-mode window the horse's files, and
 /// returns the canvas entry.
-pub(super) fn emit_contract(ctx: &mut CompileContext<'_>, mut contract: Contract) -> Result<FullscreenCanvasEntry> {
+pub(super) fn emit_contract(
+    ctx: &mut CompileContext<'_>,
+    pack_format: Option<u32>,
+    mut contract: Contract,
+) -> Result<FullscreenCanvasEntry> {
     let cursor_texture = fullscreen::cursor_texture();
     let cursor_size = Size::new(cursor_texture.width, cursor_texture.height);
     let cursor = builtin_glyph(ctx, FULLSCREEN_CURSOR_KEY, "cursor", &cursor_texture)?;
@@ -224,7 +228,7 @@ pub(super) fn emit_contract(ctx: &mut CompileContext<'_>, mut contract: Contract
     ctx.push(Part::Fullscreen, OutputFile::text(fullscreen::INCLUDE_PATH, include));
     let blank = to_json(&serde_json::json!({ "model": { "type": "minecraft:empty" } }))?;
     ctx.push(Part::Fullscreen, OutputFile::text(format!("assets/{}/items/{BLANK_ITEM}.json", ctx.namespace), blank));
-    let horse = if contract.horse { Some(horse::emit(ctx, &cursor_texture)?) } else { None };
+    let horse = if contract.horse { Some(horse::emit(ctx, pack_format, &cursor_texture)?) } else { None };
     Ok(FullscreenCanvasEntry {
         width: fullscreen::CANVAS.width,
         height: fullscreen::CANVAS.height,

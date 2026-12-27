@@ -8,7 +8,7 @@ import type { Art, TextFont } from "./ui/types.ts";
 export interface CoreShaderOptions {
     /** Relocate `<Hud anchor>` HUDs with generated core text shaders. */
     hud?: boolean;
-    /** Outline the hovered `<Region>` with generated core text shaders. Needs pack format 85 through 88. */
+    /** Outline the hovered `<Region>` with generated core text shaders. Needs pack format 85 through 88 or 104. */
     hover?: boolean;
 }
 

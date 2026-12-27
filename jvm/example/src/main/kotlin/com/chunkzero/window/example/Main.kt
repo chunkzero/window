@@ -34,7 +34,7 @@ import java.nio.file.Path
  * jvm/gradlew -p jvm :example:run
  * ```
  *
- * Then connect a Minecraft 26.2 client and the shop opens on spawn. Reopen it with `/shop` or the hotbar emerald, open
+ * Then connect a Minecraft 26.4.1 client and the shop opens on spawn. Reopen it with `/shop` or the hotbar emerald, open
  * the workshop with `/upgrades` or the shop's Workshop button, and the full-screen windows with `/lobby`, `/lookout`, and
  * `/store`.
  */

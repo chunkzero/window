@@ -140,7 +140,7 @@ pub fn layer_depth(layer: u8) -> f64 {
     1.0 - (f64::from(CURSOR_LAYER - layer) + 1.0) * LAYER_DEPTH_STEP
 }
 
-/// Where the include is emitted; core shaders import it as `#moj_import <minecraft:window_fullscreen.glsl>`.
+/// Where the include is emitted; core shaders import it as `minecraft:window_fullscreen.glsl`.
 pub const INCLUDE_PATH: &str = "assets/minecraft/shaders/include/window_fullscreen.glsl";
 
 /// How the shader places a marked glyph.

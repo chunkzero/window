@@ -1,6 +1,6 @@
 [versions]
 kotlin = "2.5.0"
-minestom = "2026.12.05a-26.2"
+minestom = "2026.12.17a-26.4.1"
 multistom = "0.1.0-nightly.20261012231707.g23ce06dcaed3"
 adventure = "5.2.0"
 kotlinx-coroutines = "1.11.0"
