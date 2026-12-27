@@ -10,7 +10,7 @@ use crate::pipeline::OutputFile;
 
 use super::{KotlinTarget, generate_kotlin};
 
-fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<String, HudEntry>) -> Manifest {
+pub(super) fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<String, HudEntry>) -> Manifest {
     Manifest {
         version: VERSION,
         namespace: "window".into(),
@@ -28,7 +28,7 @@ fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<String, HudEn
     }
 }
 
-fn window(container: &str, size: [u32; 2], title_origin: [i32; 2]) -> WindowEntry {
+pub(super) fn window(container: &str, size: [u32; 2], title_origin: [i32; 2]) -> WindowEntry {
     WindowEntry {
         surface: SurfaceEntry { kind: "container".into(), container: container.into(), size, title_origin },
         static_text: String::new(),
@@ -46,7 +46,7 @@ fn window(container: &str, size: [u32; 2], title_origin: [i32; 2]) -> WindowEntr
     }
 }
 
-fn slot(x: i32, y: i32, width: u32, align: Align, font: &str, color: &str, text: Option<&str>) -> SlotEntry {
+pub(super) fn slot(x: i32, y: i32, width: u32, align: Align, font: &str, color: &str, text: Option<&str>) -> SlotEntry {
     SlotEntry {
         x,
         y,
@@ -71,12 +71,12 @@ fn slot(x: i32, y: i32, width: u32, align: Align, font: &str, color: &str, text:
     }
 }
 
-fn container(index: u32) -> SlotRefEntry {
+pub(super) fn container(index: u32) -> SlotRefEntry {
     SlotRefEntry { area: SlotAreaEntry::Container, index }
 }
 
 /// A region whose clicks name the action `action`.
-fn button(action: &str, x: i32, y: i32, width: u32, height: u32, slots: Vec<SlotRefEntry>) -> RegionEntry {
+pub(super) fn button(action: &str, x: i32, y: i32, width: u32, height: u32, slots: Vec<SlotRefEntry>) -> RegionEntry {
     RegionEntry {
         x,
         y,
@@ -93,7 +93,7 @@ fn button(action: &str, x: i32, y: i32, width: u32, height: u32, slots: Vec<Slot
 }
 
 /// A handle of `kind` used by `uses`, each a role and an entry name.
-fn handle(kind: HandleKind, uses: &[(HandleRole, &str)]) -> Handle {
+pub(super) fn handle(kind: HandleKind, uses: &[(HandleRole, &str)]) -> Handle {
     Handle {
         kind,
         values: Vec::new(),
@@ -109,12 +109,12 @@ fn handle(kind: HandleKind, uses: &[(HandleRole, &str)]) -> Handle {
     }
 }
 
-fn file_contents<'a>(files: &'a [OutputFile], path: &str) -> &'a str {
+pub(super) fn file_contents<'a>(files: &'a [OutputFile], path: &str) -> &'a str {
     let file = files.iter().find(|file| file.path == path).unwrap_or_else(|| panic!("{path} should be generated"));
     std::str::from_utf8(file.contents.as_bytes()).unwrap()
 }
 
-fn shop_window() -> WindowEntry {
+pub(super) fn shop_window() -> WindowEntry {
     let mut shop = window("generic_9x3", [176, 168], [8, 6]);
     shop.slots = BTreeMap::from([
         ("balance".into(), slot(8, 24, 160, Align::Center, "window:y18", "#ffffff", None)),
@@ -191,7 +191,7 @@ fn generates_typed_view() {
     assert!(!content.contains("label_0(): Component"));
 }
 
-fn status_hud() -> HudEntry {
+pub(super) fn status_hud() -> HudEntry {
     HudEntry {
         surface: HudSurfaceEntry { kind: "hud".into(), channel: "actionbar".into(), width: 120, height: 16 },
         static_text: String::new(),
