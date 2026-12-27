@@ -125,15 +125,13 @@ The Kotlin runtime (`window-runtime`) does not depend on any server. A host conn
 containers, builds items, and schedules work for one player. Pick the host for your server and set the plugin's
 `kotlin.target` to match:
 
-| Server                           | Artifact                                | Host                    | `target`      |
-| -------------------------------- | --------------------------------------- | ----------------------- | ------------- |
-| [Minestom](https://minestom.net) | `com.chunkzero.window:window-minestom`  | `MinestomHost(player)`  | `"minestom"`  |
-| Multistom                        | `com.chunkzero.window:window-multistom` | `MultistomHost(player)` | `"multistom"` |
-| Anything else                    | `com.chunkzero.window:window-runtime`   | your own `WindowHost`   | `"agnostic"`  |
+| Server                           | Artifact                               | Host                   | `target`     |
+| -------------------------------- | -------------------------------------- | ---------------------- | ------------ |
+| [Minestom](https://minestom.net) | `com.chunkzero.window:window-minestom` | `MinestomHost(player)` | `"minestom"` |
+| Anything else                    | `com.chunkzero.window:window-runtime`  | your own `WindowHost`  | `"agnostic"` |
 
-With `minestom` or `multistom`, generated window views take a `Player`, use that player's host, and expose the player to
-subclasses as `player`. With `agnostic`, window views take a `WindowHost<I>` and are generic over the server's item
-type:
+With `minestom`, generated window views take a `Player`, use that player's host, and expose the player to subclasses as
+`player`. With `agnostic`, window views take a `WindowHost<I>` and are generic over the server's item type:
 
 ```kotlin
 class Confirm<I : Any>(host: WindowHost<I>, private val onYes: () -> Unit) : ConfirmView<I>(host) {
@@ -183,7 +181,7 @@ player.scheduler().submitTask {
 `render()` runs `bind()` once, then evaluates every slot and switch on each call, reusing the layout of slots whose
 component did not change. `HudStack(channel)` joins several HUDs of one channel into one component, in the order they
 were added. The runtime sends with Adventure: `Audience.sendHud(hud)` for action-bar HUDs and `BossBar.showHud(hud)` for
-boss-bar HUDs, each with a `HudStack` overload. The Minestom and Multistom hosts add `Sidebar.showHud(hud)`.
+boss-bar HUDs, each with a `HudStack` overload. The Minestom host adds `Sidebar.showHud(hud)`.
 
 You own the rest:
 
@@ -299,7 +297,7 @@ The compiler still emits packs for older clients; the glyph metrics are the same
 
 Core shaders fit one row of the table, so a pack that uses them needs a build per client version; for a `pack.format`
 range they are generated for its `max`. Serving older clients also requires a server that speaks their protocol; the
-Minestom and Multistom hosts do not.
+Minestom host does not.
 
 ## Documentation
 

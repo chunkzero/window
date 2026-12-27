@@ -114,7 +114,6 @@ impl Guest for Component {
             target: match kotlin.target {
                 KotlinTarget::Agnostic => window_core::codegen::KotlinTarget::Agnostic,
                 KotlinTarget::Minestom => window_core::codegen::KotlinTarget::Minestom,
-                KotlinTarget::Multistom => window_core::codegen::KotlinTarget::Multistom,
             },
         });
         compile_project(namespace, project_json, files, kotlin).map(to_wit_compile_output)

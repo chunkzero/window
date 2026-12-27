@@ -146,7 +146,6 @@ const RESERVED_TYPES: &[&str] = &[
     "ItemStack",
     "MinestomFullscreenHost",
     "MinestomHost",
-    "MultistomHost",
     "Player",
     "String",
     "Unit",

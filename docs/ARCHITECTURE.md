@@ -14,7 +14,7 @@ TypeScript UI sources + art assets
         → deterministic debug descriptor
         → generated Kotlin pack classes and typed views
     → server-agnostic runtime (jvm/runtime)
-    → server host (jvm/minestom, jvm/multistom, or your own)
+    → server host (jvm/minestom, or your own)
     → vanilla Minecraft client
 ```
 
@@ -60,8 +60,7 @@ Opening a container the server refuses to show (cancelled or redirected) throws 
 `WindowHost.open` with nothing registered (a redirect has already replaced the current container, which reported
 `onClose`), and the failed `WindowView.open()` still consumes the view.
 
-Hosts hold no runtime state. `MinestomHost(player)` and `MultistomHost(player)` are cheap wrappers that compare equal
-for the same player. Hosts duplicate their code rather than share it; each compiles against exactly one server.
+Hosts hold no runtime state. `MinestomHost(player)` is a cheap wrapper that compares equal for the same player.
 
 `window-host-testkit` holds the shared behaviour tests. Implement `HostFixture<I>` for a fresh player on a headless
 server and a simulated client, then extend `HostConformance`:
@@ -70,7 +69,7 @@ server and a simulated client, then extend `HostConformance`:
 class MyHostConformanceTest : HostConformance<MyItem>(::MyFixture)
 ```
 
-The Minestom and Multistom hosts both run the full kit.
+The Minestom host runs the full kit.
 
 ## HUDs
 

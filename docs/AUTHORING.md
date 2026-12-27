@@ -75,7 +75,7 @@ window({
 - `size.budget`: a positive byte count. A build whose output exceeds it fails, stating the budget, the total, the
   overage, and the breakdown. Omitted means no limit.
 - `previews.output`: the directory, relative to the project root, that [previews](#previews) are written to.
-- `kotlin`: generate Kotlin bindings into `output`; `target` is `minestom`, `multistom`, or `agnostic`.
+- `kotlin`: generate Kotlin bindings into `output`; `target` is `minestom` or `agnostic`.
 
 ### Vanilla textures
 

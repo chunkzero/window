@@ -1,7 +1,6 @@
 [versions]
 kotlin = "2.5.0"
 minestom = "2026.12.17a-26.4.1"
-multistom = "0.1.0-nightly.20261012231707.g23ce06dcaed3"
 adventure = "5.2.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
@@ -13,7 +12,6 @@ dokka = "2.3.1"
 
 [libraries]
 minestom = { group = "net.minestom", name = "minestom", version.ref = "minestom" }
-multistom = { group = "com.chunkzero.multistom", name = "multistom", version.ref = "multistom" }
 adventure-api = { group = "net.kyori", name = "adventure-api", version.ref = "adventure" }
 adventure-text-serializer-plain = { group = "net.kyori", name = "adventure-text-serializer-plain", version.ref = "adventure" }
 adventure-minimessage = { group = "net.kyori", name = "adventure-text-minimessage", version.ref = "adventure" }

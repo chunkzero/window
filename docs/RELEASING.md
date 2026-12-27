@@ -1,9 +1,9 @@
 # Releasing
 
 Window publishes its TypeScript/WASIp2 rpp plugin and a Maven repository archive of its JVM libraries (`window-runtime`,
-`window-minestom`, `window-multistom`, `window-host-testkit`, `window-diagnostics-protocol` and
-`window-minestom-diagnostics`, with POMs, sources and Javadoc). Every artifact of a build uses the same version and has
-a SHA-256 sidecar; `release.json` records the full source commit.
+`window-minestom`, `window-host-testkit`, `window-diagnostics-protocol` and `window-minestom-diagnostics`, with POMs,
+sources and Javadoc). Every artifact of a build uses the same version and has a SHA-256 sidecar; `release.json` records
+the full source commit.
 
 ## Versions
 

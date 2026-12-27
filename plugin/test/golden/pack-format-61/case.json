@@ -2,5 +2,5 @@
   "packFormat": 61,
   "window": { "coreShaders": { "hud": true } },
   "kotlinPackage": "golden.format61",
-  "kotlinTarget": "multistom"
+  "kotlinTarget": "minestom"
 }
