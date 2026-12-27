@@ -12,15 +12,15 @@ TypeScript UI sources + art assets
     → pure Rust compiler (crates/window-core)
         → resource-pack fonts, textures, optional HUD shaders
         → deterministic debug descriptor
-        → generated Kotlin pack classes and typed views
-    → server-agnostic runtime (jvm/runtime)
+        → generated Kotlin pack classes and typed views, or generated Blood
+    → server-agnostic runtime (jvm/runtime), or the Blood runtime (blood/window)
     → server host (jvm/minestom, or your own)
     → vanilla Minecraft client
 ```
 
 `window-core` accepts bytes and authored models and returns asset bytes, diagnostics, and an in-memory compiled
-definition. It performs parsing, layout, rasterization, composition, codepoint allocation, and Kotlin generation without
-host I/O. `compile_project_json` is the JSON entry point used by the component.
+definition. It performs parsing, layout, rasterization, composition, codepoint allocation, and Kotlin and Blood
+generation without host I/O. `compile_project_json` is the JSON entry point used by the component.
 
 The TypeScript package discovers UI sources, collects asset bytes, removes authoring-only files from the pack output,
 and invokes the component. Pack assets use rpp's pack output; Kotlin sources use a declared external output. The plugin
@@ -38,6 +38,12 @@ are public. HUD classes are identical for every Kotlin target. A JSON definition
 `WindowManifest.parse(json)` and `WindowDefinition(manifest, name)` or `HudDefinition(manifest, name)`, passed to a
 handwritten `WindowView` or `HudView`. The example pack and server are described in
 [example/README.md](../example/README.md).
+
+The Blood generator (`crates/window-core/src/codegen/blood`) reads the same compiled definition but does not emit it. It
+writes the code that draws each window, so a switch is an `if` and a handle is a field, and `blood/window` has only what
+that code calls: text measurement, spacers, hovers, and the windows players have open. A window is a plain value that is
+drawn again as a whole. The runtime compares the result with what the client has and sends the difference. A change to
+what the definition means has to reach both generators. See [Blood and bloodyhell](BLOOD.md).
 
 ## Hosts
 
