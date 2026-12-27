@@ -245,7 +245,7 @@ fn compile_layouts(
         None
     } else {
         fullscreen::emit_crosshair_marker(&mut ctx, &options.vanilla.blank_hud)?;
-        Some(fullscreen::emit_contract(&mut ctx, contract)?)
+        Some(fullscreen::emit_contract(&mut ctx, target.pack_format, contract)?)
     };
 
     // The glyph sheets of text fonts drawn only in hovers are emitted with the other fonts.

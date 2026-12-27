@@ -2,8 +2,8 @@
 //!
 //! This module owns shader-backed HUD emission: marker allocation, relocation
 //! rules, version-profile selection, and version-specific core text shader
-//! rendering. The pack_format 85-88 text shaders also draw hover outlines and
-//! full-screen windows.
+//! rendering. The pack_format 85-88 and 104 text shaders also draw hover
+//! outlines and full-screen windows.
 
 use crate::ir::{LaidOutHud, Rgb};
 use crate::{Error, Result};
@@ -16,7 +16,7 @@ mod rule;
 mod tests;
 
 pub use markers::{SegmentMarkers, TintedSegment, segment_markers, tinted_segments};
-use profile::ShaderProfile;
+use profile::{DRAWING_FORMATS, ShaderProfile};
 use rule::{HudShaderRule, rules};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub const HOVER_SIZE_MARK: u8 = 0xa9;
 ///
 /// Fails when shader-placed HUDs exist, `hover` is set, or `fullscreen` is set but `pack_format` is unknown or has
 /// no shader profile, since baked marker colors, HUD placement, hover glyphs, and full-screen canvases only render
-/// correctly through these shaders. `hover` and `fullscreen` need the pack_format 85-88 profile.
+/// correctly through these shaders. `hover` and `fullscreen` need a profile that draws them, pack_format 85-88 or 104.
 pub fn emit(
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
@@ -79,16 +79,15 @@ pub fn emit(
         )));
     };
 
-    if fullscreen && profile != ShaderProfile::Pack85To88DefineVariants {
+    if fullscreen && !profile.draws_hovers_and_fullscreens() {
         return Err(Error::Validation(format!(
-            "full-screen windows are drawn by a core text shader Window generates only for pack_format 85 through \
-             88, but the pack targets pack_format {pack_format}; target pack_format 85 through 88 or remove the \
-             full-screen windows"
+            "full-screen windows are drawn by a core text shader Window generates only for {DRAWING_FORMATS}, but \
+             the pack targets pack_format {pack_format}; target {DRAWING_FORMATS}, or remove the full-screen windows"
         )));
     }
-    if hover.is_some() && profile != ShaderProfile::Pack85To88DefineVariants {
+    if hover.is_some() && !profile.draws_hovers_and_fullscreens() {
         return Err(Error::Validation(format!(
-            "`coreShaders.hover` needs pack_format 85 through 88, but the pack targets pack_format {pack_format}; \
+            "`coreShaders.hover` needs {DRAWING_FORMATS}, but the pack targets pack_format {pack_format}; \
              target a supported pack format or turn `coreShaders.hover` off"
         )));
     }
@@ -103,10 +102,11 @@ pub fn emit(
     })
 }
 
-/// The `core/entity` vertex shader that draws the cursor of horse-mode full-screen windows. It belongs only in packs
-/// that [`emit`] accepted full-screen windows for, which targets the pack_format 85-88 profile it is written for.
-pub fn horse_entity_shader() -> ShaderFile {
-    shader_file("entity.vsh", renderer::render_horse_entity_vertex())
+/// The `core/entity` vertex shader that draws the cursor of horse-mode full-screen windows, or `None` when
+/// `pack_format` has no shaders for full-screen windows, which [`emit`] reports.
+pub fn horse_entity_shader(pack_format: Option<u32>) -> Option<ShaderFile> {
+    let profile = ShaderProfile::for_pack_format(pack_format?)?;
+    profile.draws_hovers_and_fullscreens().then(|| shader_file("entity.vsh", profile.horse_entity_vertex()))
 }
 
 fn shader_files(

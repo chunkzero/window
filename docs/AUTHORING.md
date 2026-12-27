@@ -483,8 +483,10 @@ const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
   region outside those limits fails the build until its art is resized or its `hover` is `false`.
 - The outline's color and thickness are fixed; use art for anything else. A [preview](#previews) draws hovers with
   `hovers: true`.
-- It needs pack format 85 through 88 (Minecraft 26.2 is 88), shares `core/text` with `coreShaders.hud`, and like it
-  depends on the client version.
+- It needs pack format 104 (Minecraft 26.4) or 85 through 88 (Minecraft 26.2 is 88), shares `core/text` with
+  `coreShaders.hud`, and like it depends on the client version.
+- Minecraft 26.4 can also move between slots with the keyboard, and draws the focused slot's tooltip, so it draws the
+  region's hover too.
 - The region's tooltip is drawn over its hover, on a copy of vanilla's tooltip box. Advanced tooltips (F3+H) add lines
   the server cannot see, so the hover shows through those. A tooltip with text the server cannot measure gets no copy of
   the box, so the hover shows through all of it. A resource pack that restyles vanilla's tooltip box does not restyle
@@ -734,7 +736,7 @@ which the client still draws once the shader has moved them.
 whole screen with no screen open; the player aims a cursor by turning. List it in `defineWindows({ fullscreens })`. The
 canvas is letterboxed or pillarboxed to the screen and does not move with FOV. Its children lay out as a column in a
 root box that takes box props such as `align`, `justify`, `text`, and `theme`. A pack with a full-screen window emits
-the core shaders that draw it, with no `coreShaders` option, and needs pack format 85 through 88.
+the core shaders that draw it, with no `coreShaders` option, and needs pack format 104 or 85 through 88.
 
 ```tsx
 <Fullscreen name="lobby" backdrop="#140b08" align="center" justify="center">
@@ -1121,8 +1123,9 @@ actionbar source inset when deriving its top edge; the source position does not 
 [Roots](#roots) for how shader-placed HUDs share text rows and how large a pane's art may be. Window then emits
 generated text core shaders for the pack's `pack.format` (the `max` of a range), including the matching text-background
 pass so vanilla actionbar backdrops do not sit behind relocated HUD glyphs. Shader profiles cover pack formats 9 through
-88 (Minecraft 26.2); compilation fails when a shader-placed HUD targets an unsupported pack format or `coreShaders.hud`
-is not enabled. Core shaders are intentionally opt-in; the fallback channel remains the runtime contract.
+88 (Minecraft 26.2) and 104 (Minecraft 26.4); compilation fails when a shader-placed HUD targets an unsupported pack
+format or `coreShaders.hud` is not enabled. Core shaders are intentionally opt-in; the fallback channel remains the
+runtime contract.
 
 ### Elements
 
@@ -1271,6 +1274,10 @@ input, receives the text box contents from the host, and calls the `input` handl
 A pack with an `<Input>` hands every anvil screen to Window: it replaces vanilla's anvil background and missing-result
 icon with transparent textures, so only Window art shows, and vanilla anvils no longer draw their own GUI.
 
+The client focuses the text field when the player opens the window from the game or by clicking. In Minecraft 26.4 slots
+can also be activated with the keyboard, and a window opened that way starts with the field unfocused: the player clicks
+it to type. Tab also moves focus out of the field.
+
 Anvil input windows are static: their title never changes after open. Vanilla can only change a container title by
 reopening the screen, and each anvil reopen resets the player's edit box mid-typing. The compiler rejects bound text,
 sprite slots, switches, and collection selected sprites in a window with an input. Static art, labels, regions, and
@@ -1406,8 +1413,9 @@ both endpoints. For convenience, raw integers inside `slots` are accepted as con
 
 An `<Items>` stack draws a real `ItemStack`, with its true 3D model, above Window's title-composed art. Its own name and
 lore become that slot's tooltip, which is vanilla behaviour; suppress it with the item's own `minecraft:tooltip_display`
-component. Clicks on an items slot reach no handler; a card that should take clicks on its stack uses a `<Collection>`,
-whose clicks carry the cell index.
+component. Minecraft 26.4 wraps its lines at 170 px unless that component sets `split_lines` to `false`; tooltips
+authored in Window never wrap. Clicks on an items slot reach no handler; a card that should take clicks on its stack
+uses a `<Collection>`, whose clicks carry the cell index.
 
 ## Text helpers and glyphs
 
@@ -1421,8 +1429,8 @@ raw.text.smallCapsMinimessage("<gold>Shop</gold>");
 Window's shifted label fonts cover printable ASCII, the remaining glyphs on Minecraft's `ascii.png` sheet (Latin-1
 symbols, box drawing, and math symbols such as `±`, `°`, and `≤`), the glyphs emitted by the small-caps helpers, and the
 standard UI markers/separator `×`, `▲`, `▼`, `◆`, `●`, and `·`. Their advances are measured from the rightmost opaque
-cell pixels in the built-in bitmap sheets shipped by Minecraft 26.1.2 and 26.2 so every label segment returns the title
-cursor to the same origin. Runtime text outside that set logs an unsupported-glyph warning; use a Window image for
+cell pixels in the built-in bitmap sheets shipped by Minecraft 26.1.2 through 26.4.1 so every label segment returns the
+title cursor to the same origin. Runtime text outside that set logs an unsupported-glyph warning; use a Window image for
 additional iconography instead of relying on Minecraft's missing-glyph fallback.
 
 ## Semantics

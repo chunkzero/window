@@ -34,7 +34,6 @@ import net.minestom.server.event.player.PlayerTickEvent
 import net.minestom.server.item.ItemStack
 import net.minestom.server.item.Material
 import net.minestom.server.item.component.TooltipDisplay
-import net.minestom.server.network.packet.client.play.ClientAnimationPacket
 import net.minestom.server.network.packet.client.play.ClientAttackPacket
 import net.minestom.server.network.packet.client.play.ClientCloseWindowPacket
 import net.minestom.server.network.packet.client.play.ClientHeldItemChangePacket
@@ -45,6 +44,7 @@ import net.minestom.server.network.packet.client.play.ClientPlayerActionPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerBlockPlacementPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerPositionAndRotationPacket
 import net.minestom.server.network.packet.client.play.ClientPlayerRotationPacket
+import net.minestom.server.network.packet.client.play.ClientPunchPacket
 import net.minestom.server.network.packet.client.play.ClientUseItemPacket
 import net.minestom.server.network.packet.server.ServerPacket
 import net.minestom.server.network.packet.server.common.ClearDialogPacket
@@ -417,7 +417,7 @@ internal class MinestomFullscreen private constructor(
             }
 
             // Dropping or swapping hands would resync the real hotbar over the blank items.
-            is ClientAnimationPacket -> {
+            is ClientPunchPacket -> {
                 event.isCancelled = true
             }
 

@@ -5,7 +5,7 @@ export default defineConfig({
     pack: {
         name: "window-example",
         description: "Window example — custom-font inventory UI",
-        format: 88,
+        format: 104,
     },
     build: {
         source: "src",

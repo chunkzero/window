@@ -1,5 +1,5 @@
 {
-  "packFormat": 88,
+  "packFormat": 104,
   "window": { "coreShaders": { "hud": true } },
   "kotlinPackage": "golden.rows",
   "kotlinTarget": "minestom"

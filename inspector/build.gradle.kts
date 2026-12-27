@@ -3,7 +3,7 @@ import groovy.json.JsonSlurper
 
 plugins {
     java
-    id("net.fabricmc.fabric-loom") version "1.17.13"
+    id("net.fabricmc.fabric-loom") version "1.20.2"
 }
 
 group = "com.chunkzero.window"
@@ -22,9 +22,9 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.2")
-    implementation("net.fabricmc:fabric-loader:0.19.5")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.161.0+26.2")
+    minecraft("com.mojang:minecraft:26.4.1")
+    implementation("net.fabricmc:fabric-loader:0.20.1")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.170.1+26.4.1")
     if (withValidation) {
         compileOnly("dev.rpp.mcvalidation:core:0.1.0-SNAPSHOT")
         compileOnly("dev.rpp.mcvalidation:fabric-client:0.1.0-SNAPSHOT")

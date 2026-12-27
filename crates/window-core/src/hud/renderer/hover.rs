@@ -1,4 +1,4 @@
-//! Hover snippets of the pack_format 85-88 `core/text` shaders.
+//! Hover snippets of the define-variant `core/text` shaders.
 //!
 //! A region's hover rides in the title of its tooltip, so the client draws it exactly while the region is hovered.
 //! Every hover glyph is drawn twice: the text copy, which the shader hides, and the shadow copy, which the shader moves
@@ -47,6 +47,10 @@ void window_hover_place(vec2 fromCenter, vec3 color) {{
 }}
 
 void window_hover_apply() {{
+    // Only the GUI projects orthographically; see-through text in the world shares its variant in pack_format 104.
+    if (ProjMat[3][3] != 1.0) {{
+        return;
+    }}
     ivec4 color = ivec4(round(Color * 255.0));
     vec2 atlas = vec2(textureSize(Sampler0, 0));
     vec2 texel = UV0 * atlas;

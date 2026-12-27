@@ -13,7 +13,7 @@
 //! `accented.png`, and the vanilla space-provider entries (`' '`, `U+200C`).
 //! Every character the shifted fonts provide has exactly one entry here.
 //! Bitmap advances are measured from the rightmost opaque cell pixels in the
-//! identical bitmap sheets shipped by Minecraft 26.1.2 and 26.2; getting even
+//! identical bitmap sheets shipped by Minecraft 26.1.2 through 26.4.1; getting even
 //! one glyph wrong causes each net-zero title segment to leak cursor movement
 //! into every segment after it.
 
@@ -353,7 +353,7 @@ pub struct GlyphGroup {
 /// `accented.png`, whose cells start 3 px higher, then the Hangul syllables of Unifont.
 pub const GLYPH_CELLS: [(f32, f32); 3] = [(8.0, 8.0), (9.0, 12.0), (7.5, 8.0)];
 
-/// Every glyph of `minecraft:default`'s bitmap sheets in Minecraft 26.2, as lines of cell, advance, and characters.
+/// Every glyph of `minecraft:default`'s bitmap sheets in Minecraft 26.4.1, as lines of cell, advance, and characters.
 const GLYPH_TABLE: &str = include_str!("vanilla/hover_glyphs.txt");
 
 /// The Unifont blocks whose glyphs `minecraft:default` draws at a fixed width, without Hangul syllables.

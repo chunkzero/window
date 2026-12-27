@@ -56,7 +56,10 @@ fn maps_pack_formats_to_profiles() {
     assert_eq!(ShaderProfile::for_pack_format(84), Some(ShaderProfile::Pack84SampleLightmap));
     assert_eq!(ShaderProfile::for_pack_format(88), Some(ShaderProfile::Pack85To88DefineVariants));
     assert_eq!(ShaderProfile::for_pack_format(8), None);
+    assert_eq!(ShaderProfile::for_pack_format(104), Some(ShaderProfile::Pack104SpirV));
     assert_eq!(ShaderProfile::for_pack_format(89), None);
+    assert_eq!(ShaderProfile::for_pack_format(103), None);
+    assert_eq!(ShaderProfile::for_pack_format(105), None);
 }
 
 #[test]
@@ -114,7 +117,7 @@ fn hovers_join_the_define_variant_vertex_shader_with_or_without_huds() {
 
     assert!(emit(Some(88), &[], &[], None, false).unwrap().files.is_empty());
     let err = emit(Some(84), &[&hud], &[0], Some(CELLS), false).unwrap_err().to_string();
-    assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88"), "{err}");
+    assert!(err.contains("`coreShaders.hover` needs pack_format 85 through 88 or 104"), "{err}");
 }
 
 #[test]
@@ -196,7 +199,7 @@ fn varyings_take_one_location_each() {
     // Vulkan gives each varying a single location by its index, so an array or matrix would overlap the next ones.
     let hud = shader_hud("status", "coins");
     let mut files = emit(Some(88), &[&hud], &[0], Some(CELLS), true).unwrap().files;
-    files.push(super::horse_entity_shader());
+    files.push(super::horse_entity_shader(Some(88)).unwrap());
     for file in &files {
         for line in file.contents.lines().map(str::trim) {
             let line = line.strip_prefix("flat ").unwrap_or(line);
@@ -205,6 +208,63 @@ fn varyings_take_one_location_each() {
             }
         }
     }
+}
+
+/// The variables a pack_format 104 shader declares in `direction`, as `(location, qualifiers and type, name)`.
+fn located<'a>(source: &'a str, direction: &str) -> Vec<(u32, String, &'a str)> {
+    let mut variables = Vec::new();
+    for line in source.lines() {
+        let Some((location, rest)) = line.strip_prefix("layout(location = ").and_then(|line| line.split_once(") "))
+        else {
+            let bare = line.strip_prefix("flat ").unwrap_or(line);
+            assert!(!bare.starts_with("in ") && !bare.starts_with("out "), "no location: {line}");
+            continue;
+        };
+        let words = rest.trim_end_matches(';').split(' ').collect::<Vec<_>>();
+        if let [.., found, kind, name] = words[..]
+            && found == direction
+        {
+            let flat = if words[0] == "flat" { "flat " } else { "" };
+            variables.push((location.parse().unwrap(), format!("{flat}{kind}"), name));
+        }
+    }
+    variables
+}
+
+#[test]
+fn pack_format_104_shaders_locate_every_variable_and_pair_up() {
+    let hud = shader_hud("status", "coins");
+    let output = emit(Some(104), &[&hud], &[0], Some(CELLS), true).unwrap();
+    let files = output
+        .files
+        .iter()
+        .map(|file| (file.path.rsplit('/').next().unwrap(), file.contents.as_str()))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(
+        files.keys().copied().collect::<Vec<_>>(),
+        ["gui.fsh", "gui.vsh", "position_tex_color.fsh", "position_tex_color.vsh", "text.fsh", "text.vsh"]
+    );
+    let entity = super::horse_entity_shader(Some(104)).unwrap();
+    for source in files.values().copied().chain([entity.contents.as_str()]) {
+        assert!(source.starts_with("#version 330\n#extension GL_ARB_separate_shader_objects : require\n"), "{source}");
+        for gone in ["#moj_import", "IS_GUI", "IS_SEE_THROUGH", "layout(std140)"] {
+            assert!(!source.contains(gone), "{gone} in {source}");
+        }
+        located(source, "in");
+    }
+    for name in ["gui", "position_tex_color", "text"] {
+        let outputs = located(files[format!("{name}.vsh").as_str()], "out");
+        for input in located(files[format!("{name}.fsh").as_str()], "in") {
+            assert!(outputs.contains(&input), "{name}: {input:?} not in {outputs:?}");
+        }
+    }
+
+    // GUI and see-through world text share a variant, so the hover shader tells them apart by projection.
+    let text = files["text.vsh"];
+    assert!(text.contains("#ifndef AFFECTED_BY_FOG_AND_LIGHT\n    window_hover_apply();"), "{text}");
+    assert!(text.contains("void window_hover_apply() {\n"), "{text}");
+    assert!(text.contains("if (ProjMat[3][3] != 1.0) {\n        return;"), "{text}");
+    assert!(super::horse_entity_shader(Some(84)).is_none());
 }
 
 #[test]

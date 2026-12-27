@@ -45,7 +45,7 @@ just example-pack      # rpp codegen + build -> dist/ and generated Kotlin views
 just example-run       # boot the Minestom server on :25565
 ```
 
-Then connect a 26.2 client. The catalog opens on spawn with 30 real item entries, category and sort choices,
+Then connect a 26.4.1 client. The catalog opens on spawn with 30 real item entries, category and sort choices,
 favorites/affordability toggles, paging, reactive selection and wallet text, plus buy/search/workshop/exit actions.
 Search opens a static anvil screen with the native rename field and back and search buttons; searching returns to the
 catalog filtered by the query, which the catalog's clear button resets and reopening search restores.

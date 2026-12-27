@@ -11,6 +11,9 @@ import net.minestom.server.item.component.TooltipDisplay
 
 private val HIDDEN_TOOLTIP = TooltipDisplay(true, emptySet())
 
+/** Keeps the client from wrapping lines, which would break up hover text and lines authored at their full width. */
+private val UNSPLIT_TOOLTIP = TooltipDisplay(false, emptySet()).withSplitLines(false)
+
 /** Translates [item] to the paper item Window renders with its model. */
 internal fun itemStack(item: WindowItem): ItemStack =
     when (item) {
@@ -20,7 +23,10 @@ internal fun itemStack(item: WindowItem): ItemStack =
             if (tooltip == null) {
                 builder.set(DataComponents.TOOLTIP_DISPLAY, HIDDEN_TOOLTIP)
             } else {
-                builder.set(DataComponents.CUSTOM_NAME, tooltip.title).set(DataComponents.LORE, tooltip.lines)
+                builder
+                    .set(DataComponents.CUSTOM_NAME, tooltip.title)
+                    .set(DataComponents.LORE, tooltip.lines)
+                    .set(DataComponents.TOOLTIP_DISPLAY, UNSPLIT_TOOLTIP)
             }
             item.tooltipStyle?.let { builder.set(DataComponents.TOOLTIP_STYLE, it.asString()) }
             builder.build()

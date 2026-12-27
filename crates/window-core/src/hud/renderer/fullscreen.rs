@@ -1,4 +1,4 @@
-//! Full-screen snippets of the pack_format 85-88 `core/text` vertex shader, and the `core/position_tex_color`
+//! Full-screen snippets of the define-variant `core/text` vertex shader, and the `core/position_tex_color`
 //! shaders that hide the HUD, the vanilla crosshair, and the attack indicators while a full-screen window is open, and the keyboard prompt's
 //! anvil while it is open (see [`super::prompt`]).
 //!
@@ -8,6 +8,7 @@
 
 use crate::fullscreen::{CROSSHAIR_MARKER_ALPHA, HUD_STRIP_HALF_WIDTH, HUD_STRIP_HEIGHT, LAYER_DEPTH_STEP};
 
+use super::glsl::{DYNAMIC_TRANSFORMS_BLOCK, GLOBALS_BLOCK, PROJECTION_BLOCK};
 use super::prompt::{PROMPT_SPRITE_FRAGMENT_CLIP, render_prompt_fragment_helpers, render_prompt_vertex_helpers};
 
 /// Imports the canvas contract into the world variant of the text vertex shader.
@@ -101,25 +102,7 @@ pub(super) fn render_fullscreen_vertex_helpers() -> String {
 pub(in crate::hud) fn render_position_tex_color_vertex() -> String {
     let source = r#"#version 330
 
-layout(std140) uniform DynamicTransforms {
-    mat4 ModelViewMat;
-    vec4 ColorModulator;
-    vec3 ModelOffset;
-    mat4 TextureMat;
-};
-layout(std140) uniform Projection {
-    mat4 ProjMat;
-};
-layout(std140) uniform Globals {
-    ivec3 CameraBlockPos;
-    vec3 CameraOffset;
-    vec2 ScreenSize;
-    float GlintAlpha;
-    float GameTime;
-    int MenuBlurRadius;
-    int UseRgss;
-};
-
+@BLOCKS@
 in vec3 Position;
 in vec2 UV0;
 in vec4 Color;
@@ -193,7 +176,9 @@ void main() {
     window_prompt_clip(gl_Position);
 }
 "#;
-    source.replace("@PROMPT@", &render_prompt_vertex_helpers())
+    source
+        .replace("@BLOCKS@", &[DYNAMIC_TRANSFORMS_BLOCK, PROJECTION_BLOCK, GLOBALS_BLOCK].concat())
+        .replace("@PROMPT@", &render_prompt_vertex_helpers())
 }
 
 /// Renders `core/position_tex_color.fsh`, which while the HUD is hidden discards GUI sprite fragments inside the HUD
@@ -205,13 +190,7 @@ pub(in crate::hud) fn render_position_tex_color_fragment() -> String {
     format!(
         r#"#version 330
 
-layout(std140) uniform DynamicTransforms {{
-    mat4 ModelViewMat;
-    vec4 ColorModulator;
-    vec3 ModelOffset;
-    mat4 TextureMat;
-}};
-
+{DYNAMIC_TRANSFORMS_BLOCK}
 // The bottom-center strip holding the hotbar, XP bar, hearts, armour, and hunger: (half width, height) in GUI pixels.
 const vec2 WINDOW_FS_HUD_STRIP = vec2({half_width}.0, {height}.0);
 const int WINDOW_FS_CROSSHAIR_ALPHA = {crosshair_alpha};

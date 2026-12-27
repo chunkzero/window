@@ -10,14 +10,15 @@ vec4 window_hud_intensity_sample(sampler2D sampler, vec2 coord) {
 }
 "#;
 
-/// Renders `core/text.fsh` for every define variant; `IS_GRAYSCALE` departs from vanilla, and with `fullscreen`
-/// so does `IS_GUI`.
+/// The keyboard prompt's inputs and clip of `core/text.fsh`, empty without `fullscreen`.
+pub(super) fn text_fragment_prompt(fullscreen: bool) -> (String, &'static str) {
+    if fullscreen { (render_prompt_text_fragment_helpers(), PROMPT_TEXT_FRAGMENT_CLIP) } else { (String::new(), "") }
+}
+
+/// Renders the pack_format 85-88 `core/text.fsh` for every define variant; `IS_GRAYSCALE` departs from vanilla, and with
+/// `fullscreen` so does `IS_GUI`.
 pub(in crate::hud) fn render_v330_define_variant_text_fragment(fullscreen: bool) -> String {
-    let (prompt_inputs, prompt_clip) = if fullscreen {
-        (render_prompt_text_fragment_helpers(), PROMPT_TEXT_FRAGMENT_CLIP)
-    } else {
-        (String::new(), "")
-    };
+    let (prompt_inputs, prompt_clip) = text_fragment_prompt(fullscreen);
     format!(
         r#"#version 330
 

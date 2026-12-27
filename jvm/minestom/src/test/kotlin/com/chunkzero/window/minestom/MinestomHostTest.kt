@@ -74,6 +74,7 @@ class MinestomHostTest :
 
             shown.get(DataComponents.CUSTOM_NAME) shouldBe tooltip.title
             shown.get(DataComponents.LORE) shouldBe tooltip.lines
+            shown.get(DataComponents.TOOLTIP_DISPLAY) shouldBe TooltipDisplay(false, false, emptySet())
             shown.get(DataComponents.MAX_STACK_SIZE) shouldBe 1
             shown.has(DataComponents.TOOLTIP_STYLE) shouldBe false
             styled.get(DataComponents.TOOLTIP_STYLE) shouldBe "window:hover"

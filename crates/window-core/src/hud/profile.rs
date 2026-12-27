@@ -1,13 +1,17 @@
 use std::fmt;
 
 use super::renderer::{
-    render_dynamic_text_intensity_fragment, render_gui_fragment, render_gui_vertex, render_position_tex_color_fragment,
-    render_position_tex_color_vertex, render_v150_dynamic_text_background_shader, render_v150_dynamic_text_shader,
-    render_v150_text_background_shader, render_v150_text_intensity_fragment, render_v150_text_shader,
-    render_v330_define_variant_text_background_shader, render_v330_define_variant_text_fragment,
-    render_v330_define_variant_text_shader, render_v330_text_background_shader, render_v330_text_shader,
+    pack104, render_dynamic_text_intensity_fragment, render_gui_fragment, render_gui_vertex,
+    render_horse_entity_vertex, render_position_tex_color_fragment, render_position_tex_color_vertex,
+    render_v150_dynamic_text_background_shader, render_v150_dynamic_text_shader, render_v150_text_background_shader,
+    render_v150_text_intensity_fragment, render_v150_text_shader, render_v330_define_variant_text_background_shader,
+    render_v330_define_variant_text_fragment, render_v330_define_variant_text_shader,
+    render_v330_text_background_shader, render_v330_text_shader,
 };
 use super::rule::HudShaderRule;
+
+/// The pack formats whose shaders draw hovers and full-screen windows.
+pub(super) const DRAWING_FORMATS: &str = "pack_format 85 through 88 or 104";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ShaderProfile {
@@ -17,6 +21,7 @@ pub(super) enum ShaderProfile {
     Pack63To83DynamicTransforms,
     Pack84SampleLightmap,
     Pack85To88DefineVariants,
+    Pack104SpirV,
 }
 
 impl ShaderProfile {
@@ -28,12 +33,24 @@ impl ShaderProfile {
             63..=83 => Some(Self::Pack63To83DynamicTransforms),
             84 => Some(Self::Pack84SampleLightmap),
             85..=88 => Some(Self::Pack85To88DefineVariants),
+            104 => Some(Self::Pack104SpirV),
             _ => None,
         }
     }
 
-    /// Returns `(file name, source)` pairs for `assets/minecraft/shaders/core`. Only the pack_format 85-88 sources
-    /// draw hovers and full-screen windows; the other profiles ignore `hover` and `fullscreen`.
+    /// Whether [`Self::sources`] draws hovers and full-screen windows, which [`DRAWING_FORMATS`] names in messages.
+    pub(super) fn draws_hovers_and_fullscreens(self) -> bool {
+        matches!(self, Self::Pack85To88DefineVariants | Self::Pack104SpirV)
+    }
+
+    /// The `core/entity` vertex shader of horse-mode full-screen windows.
+    pub(super) fn horse_entity_vertex(self) -> String {
+        let source = render_horse_entity_vertex();
+        if self == Self::Pack104SpirV { pack104::vertex(&source, &pack104::ENTITY) } else { source }
+    }
+
+    /// Returns `(file name, source)` pairs for `assets/minecraft/shaders/core`. Profiles that do not draw hovers and
+    /// full-screen windows ignore `hover` and `fullscreen`.
     pub(super) fn sources(
         self,
         rules: &[HudShaderRule],
@@ -82,6 +99,24 @@ impl ShaderProfile {
                 }
                 sources
             }
+            // Text backgrounds draw through the text shader too, so there is no `text_background` to override.
+            Self::Pack104SpirV => {
+                let text = render_v330_define_variant_text_shader(rules, hover, fullscreen);
+                let mut sources = vec![
+                    ("text.vsh", pack104::vertex(&text, &pack104::TEXT)),
+                    ("text.fsh", pack104::render_text_fragment(fullscreen)),
+                ];
+                if fullscreen {
+                    let (sprite, gui) = (&pack104::POSITION_TEX_COLOR, &pack104::GUI);
+                    sources.extend([
+                        ("position_tex_color.vsh", pack104::vertex(&render_position_tex_color_vertex(), sprite)),
+                        ("position_tex_color.fsh", pack104::fragment(&render_position_tex_color_fragment(), sprite)),
+                        ("gui.vsh", pack104::vertex(&render_gui_vertex(), gui)),
+                        ("gui.fsh", pack104::fragment(&render_gui_fragment(), gui)),
+                    ]);
+                }
+                sources
+            }
         }
     }
 }
@@ -113,6 +148,7 @@ impl fmt::Display for ShaderProfile {
             Self::Pack63To83DynamicTransforms => "pack_format 63-83 GLSL 150 dynamic-transform text shader",
             Self::Pack84SampleLightmap => "pack_format 84 GLSL 330 sample-lightmap text shader",
             Self::Pack85To88DefineVariants => "pack_format 85-88 GLSL 330 define-variant text shader",
+            Self::Pack104SpirV => "pack_format 104 SPIR-V text shader",
         };
         f.write_str(label)
     }
