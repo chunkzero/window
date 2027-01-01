@@ -2,9 +2,10 @@
 import { Box, Collection as CollectionPrimitive, Items, Region } from "../../ui/components.ts";
 import type { Action, Indexed, Items as ItemsHandle } from "../../bind/handles.ts";
 import type { Element } from "../../ui/document.ts";
+import { derive } from "../../ui/tokens.ts";
 import type { Child, CollectionProps as CollectionPrimitiveProps, DebugProps } from "../../ui/components.ts";
 import type { BoxStyle, ItemStyle, StyleValue, TextProps } from "../../ui/styles.ts";
-import type { ArtRef, HoverGraphic, Tooltip } from "../../ui/types.ts";
+import type { ArtRef, HoverGraphic, ShapeArt, Tooltip } from "../../ui/types.ts";
 import { placement } from "./face.ts";
 import type { Layer, VariantStyle } from "./face.ts";
 import { styles } from "./styles.ts";
@@ -17,12 +18,19 @@ export interface CollectionProps extends Omit<CollectionPrimitiveProps, "name" |
     selected?: ArtRef;
 }
 
+/** Industrial's selected slot, for the cell around an item of `size` pixels. */
+function selectedSlot(size: number): ArtRef {
+    const { selected } = styles.collection;
+    return derive((get) => ({ ...(get(selected) as ShapeArt), width: size + 2, height: size + 2 }));
+}
+
 /** A scrolling item collection drawn as industrial slots; by default it spans the full section width. */
 export function Collection(props: CollectionProps): Element {
+    const { size } = props;
     return (
         <CollectionPrimitive
             {...props}
-            selected={props.selected ?? styles.collection.selected}
+            selected={props.selected ?? (size === undefined ? styles.collection.selected : selectedSlot(size))}
             style={[{ frame: styles.collection.frame }, props.style]}
         />
     ) as Element;
