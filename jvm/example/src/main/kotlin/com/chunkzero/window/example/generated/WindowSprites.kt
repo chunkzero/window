@@ -7,6 +7,14 @@ import com.chunkzero.window.manifest.SpriteEntry
 internal object WindowSprites {
     val all: Map<String, SpriteEntry> =
         mapOf(
+            "art/industrial-slot-selected-0a345a" to SpriteEntry(
+                width = 34,
+                height = 34,
+                xOffset = 0,
+                glyphWidth = 34,
+                advance = 35,
+                glyph = "\uEE10",
+            ),
             "art/industrial-slot-selected-2423c7" to SpriteEntry(
                 width = 18,
                 height = 18,

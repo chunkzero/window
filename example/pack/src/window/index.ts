@@ -4,6 +4,7 @@ import { art } from "plugin:window/theme/industrial";
 
 import { ranks } from "./art.ts";
 import clock, { runtime } from "./clock_hud.ts";
+import depot from "./depot.tsx";
 import * as handles from "./handles.ts";
 import lobby from "./lobby.tsx";
 import lookout from "./lookout.tsx";
@@ -119,7 +120,7 @@ const storefrontState = (pane: "details" | "cart") =>
 
 export default defineWindows({
     sprites: { searchField: art.inputField, ...ranks },
-    windows: [shop, search, upgrades],
+    windows: [shop, search, upgrades, depot],
     huds: statusHuds,
     fullscreens: [lobby, lookout, storefront],
     // `rpp build` writes these to build/previews/, one PNG per preview.
@@ -146,6 +147,27 @@ export default defineWindows({
         upgradesPreview({ name: "upgrades_regions", outlines: true }),
         // And with every region's hover drawn at once.
         upgradesPreview({ name: "upgrades_hovers", scale: 3, hovers: true }),
+        preview(depot, [
+            [handles.shelf, "all"],
+            [handles.goods, { items: [], selected: 4 }],
+            [handles.canNext, true],
+            [handles.page, "1 of 2"],
+            [handles.train, "0:31"],
+            [handles.goodName, "Lapis"],
+            [handles.goodPrice, "12"],
+            [handles.goodNote, "Deep blue"],
+            [handles.loadCount, "Load 3"],
+            [handles.canLoadLess, true],
+            [handles.canLoadMore, true],
+            [handles.canLoad, true],
+            [handles.loadLabel, "Load for 36"],
+            [handles.crateTotal, "9 of 24"],
+            [handles.crateFill, 0.375],
+            [handles.crateLine, ["Iron", "Echo", "Empty"]],
+            [handles.status, "Loaded 4 Iron"],
+            [handles.balance, "2404"],
+            [handles.leave, "Leave the crate behind"],
+        ]),
         preview(
             topLeft,
             [

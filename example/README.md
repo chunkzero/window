@@ -9,6 +9,7 @@ example/
 │   ├── rpp.json                # references the Window plugin at ../../plugin
 │   ├── rpp.config.ts           # pack metadata, build, and Window plugin configuration
 │   ├── src/
+│   │   ├── assets/foundry/     # item models the dialog shows
 │   │   └── window/             # UI sources — stripped from the built pack
 │   │       ├── index.ts        # defineWindows entry: the sprite catalog, windows, HUDs, full-screen windows, and previews
 │   │       ├── handles.ts      # typed bindings shared by the windows
@@ -16,6 +17,7 @@ example/
 │   │       ├── shop.tsx        # paged catalog, selections, toggles, and buttons
 │   │       ├── search.tsx      # linked native-anvil catalog search
 │   │       ├── upgrades.tsx    # themed workshop: styles, vars, cards with a face per stage, choices, and a hotspot
+│   │       ├── depot.tsx       # dialog: a paged shelf, a large sample, a crate with a seal, and a live footer
 │   │       ├── lobby.tsx       # full-screen main menu: paged worlds, in-place renaming, tooltips, and a ready switch
 │   │       ├── lookout.tsx     # locked-mode full-screen window with a signal bar
 │   │       ├── storefront.tsx  # locked-mode web-style store: tabs, live search, a scrolling grid and cart
@@ -27,14 +29,15 @@ example/
 ```
 
 The Minestom server is the Gradle module `jvm/example`, which depends on `window-minestom`. `Main.kt` boots the server,
-`Market.kt` and `Workshop.kt` are a throwaway domain model, `MyShop.kt` and `MyUpgrades.kt` implement the **generated**
-`ShopView` and `UpgradesView`, and `MyLobby.kt`, `MyLookout.kt`, and `MyStorefront.kt` the full-screen
-`LobbyFullscreen`, `LookoutFullscreen`, and `StorefrontFullscreen`. `MyStatusHud.kt` implements the **generated** HUD
-views. The pack uses `target: "minestom"`, so a window view takes the `Player` it is shown to: `Main.kt` opens the shop
-with `MyShop(player, market).open()`. Generated HUD views take no player; the handwritten ones that need it take it
-themselves. `Main.kt` joins the status HUDs into one action-bar `HudStack` and resends it with `player.sendHud(stack)`
-every tick, which keeps the wave bar moving smoothly, re-renders the clocks, and stays ahead of the action bar fading
-out. The bindings live under `generated/`, produced by the rpp plugin — committed, do not hand-edit.
+`Market.kt` and `Workshop.kt` are a throwaway domain model, `MyShop.kt`, `MyUpgrades.kt`, and `MyDepot.kt` implement the
+**generated** `ShopView`, `UpgradesView`, and `DepotView`, and `MyLobby.kt`, `MyLookout.kt`, and `MyStorefront.kt` the
+full-screen `LobbyFullscreen`, `LookoutFullscreen`, and `StorefrontFullscreen`. `MyStatusHud.kt` implements the
+**generated** HUD views. The pack uses `target: "minestom"`, so a window view takes the `Player` it is shown to:
+`Main.kt` opens the shop with `MyShop(player, market).open()`. Generated HUD views take no player; the handwritten ones
+that need it take it themselves. `Main.kt` joins the status HUDs into one action-bar `HudStack` and resends it with
+`player.sendHud(stack)` every tick, which keeps the wave bar moving smoothly, re-renders the clocks, and stays ahead of
+the action bar fading out. The bindings live under `generated/`, produced by the rpp plugin — committed, do not
+hand-edit.
 
 ## Run it
 
@@ -56,6 +59,11 @@ the shared tone. A card that can be bought draws a gold ring while hovered, the 
 texture tinted at build time, and the other controls the default white outline. A maxed card takes no clicks, so
 hovering it shows "Fully upgraded" and no hover. Its levels last until the server stops.
 
+`/depot` opens the depot, a dialog. The tabs filter the shelf and its arrows page through it; a click on a good shows it
+large, with the amount to load. Loading pays for the goods and puts them into the crate, which takes three kinds. A
+train leaves every 45 seconds, counted down on the left, and takes the crate along if it is sealed. Escape and the
+button at the bottom both leave.
+
 `/lobby` opens a full-screen main menu over the world; aim by turning and sneak to leave. Click the foundry name to
 rename it in place with `promptText`: the plate shows the text as you type, and Escape finishes. The arrows or the
 scroll wheel move the world list, a click selects a world, and right clicking anywhere toggles ready, which switches the
@@ -72,6 +80,7 @@ vanilla's experience bar, and one of the HUDs draws its wave bar there.
 | -------------------------------- | ---------------------------------------------------------------------- |
 | `/shop`                          | opens the catalog, like the hotbar emerald                             |
 | `/upgrades`                      | opens the workshop, like the catalog's Workshop button                 |
+| `/depot`                         | opens the depot, a dialog                                              |
 | `/lobby`                         | opens the full-screen lobby                                            |
 | `/lookout`                       | opens the locked-mode lookout                                          |
 | `/store`                         | opens the locked-mode storefront                                       |

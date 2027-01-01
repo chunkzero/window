@@ -6,6 +6,7 @@ import com.chunkzero.window.WindowDefinition
 /** Typed window definitions of this Window pack. */
 public object WindowDefinitions {
     public val catalogSearch: WindowDefinition = WindowDefinition(WindowPackData.manifest, "catalog_search")
+    public val depot: WindowDefinition = WindowDefinition(WindowPackData.manifest, "depot")
     public val shop: WindowDefinition = WindowDefinition(WindowPackData.manifest, "shop")
     public val upgrades: WindowDefinition = WindowDefinition(WindowPackData.manifest, "upgrades")
 }
