@@ -1,6 +1,6 @@
 {
   "name": "window",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "rpp": ">=0.1.0-alpha.1",
   "entry": "src/plugin.ts",
   "config": "src/config.ts",

@@ -2,7 +2,7 @@ plugins { kotlin("jvm") }
 
 group = "com.chunkzero.window"
 
-version = providers.gradleProperty("windowVersion").orElse("0.1.0-alpha.2").get()
+version = providers.gradleProperty("windowVersion").orElse("0.1.0-alpha.3").get()
 
 repositories { mavenCentral() }
 
