@@ -140,6 +140,18 @@ public interface WindowScope<I : Any> {
     )
 
     /**
+     * Binds a live tooltip to a [render] lambda returning it, or `null` for none; the lambda is re-invoked whenever a
+     * reactive state it reads changes. Text without a color is drawn like that of fixed tooltips. In a dialog, items
+     * on the tooltip's region show it instead of their own.
+     *
+     * @throws IllegalArgumentException if [name] is not a live tooltip of the window.
+     */
+    public fun tooltip(
+        name: String,
+        render: () -> Tooltip?,
+    )
+
+    /**
      * Binds a native anvil rename field. The handler receives each value the player types. With
      * experimental anvil updates, the text the client sends back after a reopen is not passed on.
      */

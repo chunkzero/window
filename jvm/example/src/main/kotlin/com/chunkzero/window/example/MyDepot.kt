@@ -1,5 +1,6 @@
 package com.chunkzero.window.example
 
+import com.chunkzero.window.Tooltip
 import com.chunkzero.window.WindowCollection
 import com.chunkzero.window.example.generated.DepotView
 import net.kyori.adventure.text.Component
@@ -119,11 +120,26 @@ class MyDepot(
         count++
     }
 
-    override fun canLoad(): Boolean =
-        !sealed &&
-            loaded + count <= CRATE_CAPACITY &&
-            (good in contents || contents.size < CRATE_LINE_SIZE) &&
-            good.price * count <= coins
+    override fun canLoad(): Boolean = obstacle() == null
+
+    /** Why the goods can't be loaded. */
+    private fun obstacle(): String? =
+        when {
+            sealed -> "The crate is sealed"
+            loaded + count > CRATE_CAPACITY -> "The crate is too full"
+            good !in contents && contents.size == CRATE_LINE_SIZE -> "The crate has no room for other goods"
+            good.price * count > coins -> "It costs more than you have"
+            else -> null
+        }
+
+    override fun loadTooltip(): Tooltip =
+        Tooltip(
+            Component.text("$count ${good.title}"),
+            listOf(
+                Component.text("${good.price * count} coins", NamedTextColor.GOLD),
+                obstacle()?.let { Component.text(it, NamedTextColor.RED) } ?: Component.text("Goes into the crate"),
+            ),
+        )
 
     override fun loadLabel(): Component = Component.text("Load for ${good.price * count}")
 
@@ -136,6 +152,13 @@ class MyDepot(
     }
 
     override fun crate(): ItemStack = CRATE
+
+    override fun crateTooltip(): Tooltip =
+        Tooltip(
+            Component.text("Your crate"),
+            contents.map { (good, amount) -> Component.text("$amount ${good.title}") } +
+                Component.text(if (sealed) "Leaves with the next train" else "Seal it to send it", NamedTextColor.GOLD),
+        )
 
     override fun crateItem(index: Int): ItemStack? = line(index)?.let { (good, amount) -> good.stack(amount) }
 
@@ -182,7 +205,7 @@ private const val TRAIN_SECONDS = 45
 private const val CRATE_CAPACITY = 24
 
 private val CRATE by lazy {
-    modelStack("crate", "Your crate", Component.text("Seal it to send it with the next train", NamedTextColor.GRAY))
+    modelStack("crate", "Your crate")
 }
 
 /** A named stack drawn with the example pack's item model `foundry:[model]`. */

@@ -70,6 +70,10 @@ public data class HitboxEntry(
     @SerialName("item_model") val itemModel: String? = null,
     /** Hover tooltip. */
     val tooltip: TooltipEntry? = null,
+    /** The name of the binding that returns the tooltip, instead of [tooltip]. */
+    @SerialName("live_tooltip") val liveTooltip: String? = null,
+    /** The font of tooltip text that sets none; `null` is the client's default. */
+    @SerialName("tooltip_font") val tooltipFont: String? = null,
 )
 
 /**

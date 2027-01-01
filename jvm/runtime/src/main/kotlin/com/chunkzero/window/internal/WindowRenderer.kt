@@ -38,7 +38,7 @@ internal class WindowRenderer<I : Any>(
     private val tints = bindings.tints
     private val bars = bindings.bars
     private val title = WindowTitle(definition, bindings, reactivity)
-    private val hovers = WindowHovers(definition, bindings, locale)
+    private val hovers = WindowHovers(definition, bindings, reactivity, locale)
     private val inventory = WindowInventory(definition, bindings, reactivity, hovers, buildItem, changeTooltip)
 
     /** Selects every switch's case, picks every tint's palette entry, fills every bar, and renders the initial title. */
@@ -94,6 +94,10 @@ internal class WindowRenderer<I : Any>(
 
                     is RenderKey.Bar -> {
                         if (bars.update(key.name)) title.updateBars()
+                    }
+
+                    is RenderKey.Tooltip -> {
+                        hovers.updateTooltip(key.name)
                     }
                 }
             }

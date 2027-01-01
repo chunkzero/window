@@ -38,6 +38,11 @@ internal sealed interface RenderKey {
         val name: String,
     ) : RenderKey
 
+    /** A region's live tooltip. */
+    data class Tooltip(
+        val name: String,
+    ) : RenderKey
+
     /** A bar binding, returning how much of it is filled. */
     data class Bar(
         val name: String,

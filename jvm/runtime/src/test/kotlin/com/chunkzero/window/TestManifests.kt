@@ -249,10 +249,12 @@ object TestManifests {
     private val HOVER_FONTS: HoverFontsEntry =
         HoverFontsEntry(
             boxFont = "window:hover/box",
+            boxEdges = listOf(12, 12),
+            boxTinted = true,
             boxAdvances =
                 (0 until 72).filter { it !in 47..53 }.associate { index ->
                     val column = index % 9
-                    val width = if (column < 2) 4 else 1 shl (column - 2)
+                    val width = if (column < 2) 12 else 1 shl (column - 2)
                     (0xE000 + index).toChar().toString() to width + 1
                 },
             fonts =

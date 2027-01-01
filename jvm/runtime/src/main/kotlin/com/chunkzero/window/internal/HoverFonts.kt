@@ -29,6 +29,12 @@ internal class HoverFonts(
     /** The advance of each glyph of [box] that draws anything. */
     val boxAdvances: Map<String, Int> = entry.boxAdvances
 
+    /** The widths of the left and right edges of the tooltip box. */
+    val boxEdges: Pair<Int, Int> = entry.boxEdges.let { (left, right) -> left to right }
+
+    /** Whether the frame of the tooltip box takes vanilla's colors. */
+    val boxTinted: Boolean = entry.boxTinted
+
     /** The hover font that draws text authored in [font]: itself, or [default]. */
     fun textFont(font: Key?): Key = if (font != null && font.asString() in glyphs) font else default
 

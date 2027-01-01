@@ -148,6 +148,7 @@ const RESERVED_TYPES: &[&str] = &[
     "MinestomHost",
     "Player",
     "String",
+    "Tooltip",
     "Unit",
     "WindowCollection",
     "WindowDefinitions",

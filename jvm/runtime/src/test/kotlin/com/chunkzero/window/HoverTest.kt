@@ -22,6 +22,7 @@ import com.chunkzero.window.manifest.SwitchCaseEntry
 import com.chunkzero.window.manifest.SwitchEntry
 import com.chunkzero.window.manifest.TooltipEntry
 import com.chunkzero.window.manifest.WindowManifest
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldBeIn
@@ -117,7 +118,7 @@ private class Line(
 
                 font == "window:hover/box" -> {
                     val column = (codePoint - 0xE000) % 9
-                    val width = if (column < 2) 4 else 1 shl (column - 2)
+                    val width = if (column < 2) 12 else 1 shl (column - 2)
                     box = minOf(box?.first ?: cursor, cursor) to maxOf(box?.second ?: cursor, cursor + width)
                     width + 1
                 }
@@ -250,6 +251,39 @@ private class GemView(
     }
 }
 
+/** As [withItem], where region "buy" has a live tooltip. */
+private class OfferView(
+    host: FakeHost,
+    dialog: Boolean,
+    offer: Tooltip?,
+    hitbox: HitboxEntry = HitboxEntry(liveTooltip = "offer"),
+    hover: Boolean = true,
+) : TestView(
+        withItem(dialog).let { manifest ->
+            val window = manifest.windows.getValue("w")
+            val buy = window.regions.getValue("buy").copy(hitbox = hitbox)
+            val shown =
+                if (hover) {
+                    window.copy(regions = mapOf("buy" to buy))
+                } else {
+                    window.copy(regions = mapOf("buy" to buy.copy(hover = null)), layers = buy.hover!!.layers)
+                }
+            manifest.copy(windows = mapOf("w" to shown))
+        },
+        host,
+    ) {
+    var offer by state(offer)
+
+    override fun WindowScope<Any>.bind() {
+        slot("stock") { Component.text("a") }
+        switch("owned") { "no" }
+        item("gem") { GEM.copy(style = Key.key("test", "style"), hasMore = true) }
+        tooltip("offer") { offer }
+    }
+}
+
+private val OFFER = Tooltip(Component.text("Offer"), listOf(Component.text("Today only")))
+
 private val GEM = ItemTooltip(Tooltip(Component.text("Gem"), listOf(Component.text("Shines"))), null, hasMore = false)
 
 private fun FakeHost.gem() = container.items[SlotRef(SlotArea.CONTAINER, 1)] as ItemTooltip?
@@ -303,7 +337,7 @@ class HoverTest :
         "a copy of the tooltip's box covers the hover under every line of the tooltip" {
             val lines = show(Component.text("a"), TooltipEntry("Buy", listOf("a".repeat(20), "é한"))).lines()
 
-            lines.map { it.box } shouldContainExactly List(3) { -4 to 124 }
+            lines.map { it.box } shouldContainExactly List(3) { -12 to 132 }
             lines.map { it.cursor } shouldContainExactly List(3) { 0 }
             lines.flatMap { it.plain } shouldContainExactly listOf(0 to "Buy", 0 to "a".repeat(20), 0 to "é한")
             lines.map { it.text.size } shouldContainExactly listOf(1, 0, 0)
@@ -393,7 +427,7 @@ class HoverTest :
                 val line = host.lines().single()
                 line.text.joinToString("") { it.char } shouldBe "wenig"
                 line.plain shouldContainExactly listOf(0 to "wenig")
-                line.box shouldBe (-4 to 30)
+                line.box shouldBe (-12 to 38)
             } finally {
                 GlobalTranslator.translator().removeSource(store)
             }
@@ -466,7 +500,7 @@ class HoverTest :
             title.text.map { it.char } shouldContainExactly listOf("a")
             title.plain shouldContainExactly listOf(0 to "Gem")
             lore.plain shouldContainExactly listOf(0 to "Shines")
-            listOf(title.box, lore.box).distinct() shouldContainExactly listOf(-4 to 36)
+            listOf(title.box, lore.box).distinct() shouldContainExactly listOf(-12 to 44)
 
             view.stock = "b"
             host.scheduler.runAll()
@@ -513,6 +547,98 @@ class HoverTest :
             val line = host.gem()!!.lines().single()
             line.art.size shouldBe 1
             line.box shouldBe null
+        }
+
+        "a live tooltip is sent again when it changes, with a hover that stays without it" {
+            val host = FakeHost()
+            val view = OfferView(host, dialog = false, OFFER)
+            view.open()
+            val (title, line) = host.lines()
+            title.plain shouldContainExactly listOf(0 to "Offer")
+            line.plain shouldContainExactly listOf(0 to "Today only")
+            title.art.map { (glyph) -> glyph } shouldContainExactly listOf(FRAME)
+            title.box shouldBe line.box
+            title.box!!.first shouldBe -12
+
+            host.container.writes.clear()
+            view.offer = Tooltip(Component.text("Sold"))
+            host.scheduler.runAll()
+            host.lines().single().plain shouldContainExactly listOf(0 to "Sold")
+            host.container.writes shouldContainExactly listOf(SlotRef(SlotArea.CONTAINER, 0))
+
+            view.offer = null
+            host.scheduler.runAll()
+            val only = host.lines().single()
+            only.art.size shouldBe 1
+            only.box shouldBe null
+            host.hitbox().tooltipStyle!!.asString() shouldBe "window:hover"
+        }
+
+        "an item on a dialog's region shows the region's live tooltip instead of its own" {
+            val host = FakeHost()
+            val view = OfferView(host, dialog = true, OFFER)
+            view.open()
+            host.gem() shouldBe ItemTooltip(host.hitbox().tooltip, null, hasMore = false)
+            host.gem()!!.lines().map { it.plain.single().second } shouldContainExactly listOf("Offer", "Today only")
+
+            view.offer = null
+            host.scheduler.runAll()
+            host.gem() shouldBe ItemTooltip(host.hitbox().tooltip, Key.key("window", "hover"), hasMore = false)
+        }
+
+        "without a hover, an item on a dialog's region with an empty live tooltip shows nothing" {
+            val host = FakeHost()
+            val view = OfferView(host, dialog = true, null, hover = false)
+            view.open()
+            host.hitbox().tooltip shouldBe null
+            host.gem() shouldBe ItemTooltip(null, null, hasMore = false)
+
+            view.offer = OFFER
+            host.scheduler.runAll()
+            host.gem()!!.lines().map { it.plain.single().second } shouldContainExactly listOf("Offer", "Today only")
+        }
+
+        "an item on a container's region keeps its tooltip also over a live one" {
+            val host = FakeHost()
+            OfferView(host, dialog = false, OFFER).open()
+            host.gem()!!.text shouldBe GEM.text
+        }
+
+        "a region's tooltip font applies to fixed and live tooltips" {
+            val live = HitboxEntry(liveTooltip = "offer", tooltipFont = "window:runes")
+            val host = FakeHost()
+            OfferView(host, dialog = false, OFFER, live, hover = false).open()
+            val offer = host.hitbox().tooltip!!
+            (offer.lines + offer.title).map { it.font()!!.asString() }.distinct() shouldContainExactly
+                listOf("window:runes")
+
+            val fixed =
+                TestManifests.manifest(
+                    regions =
+                        mapOf(
+                            "buy" to
+                                TestManifests.region(
+                                    listOf(0),
+                                    hitbox = HitboxEntry(tooltip = TooltipEntry("Buy"), tooltipFont = "window:runes"),
+                                ),
+                        ),
+                )
+            val other = FakeHost()
+            object : TestView(fixed, other) {
+                override fun WindowScope<Any>.bind() = Unit
+            }.open()
+            other
+                .hitbox()
+                .tooltip!!
+                .title
+                .font()!!
+                .asString() shouldBe "window:runes"
+        }
+
+        "a window does not open without its live tooltips" {
+            val host = FakeHost()
+            val hitbox = HitboxEntry(liveTooltip = "other")
+            shouldThrow<IllegalArgumentException> { OfferView(host, dialog = false, OFFER, hitbox).open() }
         }
 
         "an item on a container's region keeps its tooltip" {

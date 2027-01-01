@@ -164,6 +164,12 @@ pub struct Hitbox {
     /// Hover tooltip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<Tooltip>,
+    /// The entry of the tooltip handle that supplies the tooltip at runtime, instead of `tooltip`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_tooltip: Option<String>,
+    /// The font of tooltip text that names none: a text font's name in a layout, and a font id in the manifest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip_font: Option<String>,
 }
 
 /// A texture reference: the pack-source-relative path of a PNG.
@@ -291,6 +297,8 @@ pub enum HandleKind {
     Tint,
     /// A number from 0 to 1, computed by Kotlin: how much of a bar is filled.
     Fraction,
+    /// A region's tooltip, computed by Kotlin: a title and lines, or none.
+    Tooltip,
 }
 
 impl HandleKind {
@@ -310,6 +318,7 @@ impl HandleKind {
             Self::Builtin => "builtin",
             Self::Tint => "tint",
             Self::Fraction => "fraction",
+            Self::Tooltip => "tooltip",
         }
     }
 }
@@ -336,6 +345,8 @@ pub enum HandleRole {
     Tint,
     /// Fills a bar.
     Bar,
+    /// Supplies the tooltip of regions.
+    Tooltip,
 }
 
 /// One element's use of a handle, bound to the manifest entry `entry`.
@@ -343,7 +354,8 @@ pub enum HandleRole {
 pub struct HandleUse {
     /// How the entry uses the handle.
     pub role: HandleRole,
-    /// The manifest entry key: a slot, sprite slot, item, collection, input, switch, or region action.
+    /// The manifest entry key: a slot, sprite slot, item, collection, input, switch, region action, or
+    /// live tooltip.
     pub entry: String,
     /// The index read from an indexed handle; empty otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

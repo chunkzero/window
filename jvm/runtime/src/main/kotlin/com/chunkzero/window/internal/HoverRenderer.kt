@@ -231,7 +231,7 @@ internal class HoverRenderer(
         ) = line.char(font, codePoint, glyph, color, x + offset, y + offset)
     }
 
-    /** Vanilla's tooltip box around line [index] of [count] lines of [width] px, leaving the cursor where it was. */
+    /** The tooltip box around line [index] of [count] lines of [width] px, leaving the cursor where it was. */
     private fun box(
         index: Int,
         count: Int,
@@ -247,11 +247,13 @@ internal class HoverRenderer(
         val progress = if (count == 1) 0.5f else index.toFloat() / (count - 1)
         val background = boxLayer(row * 2, width)
         val frame = boxLayer(row * 2 + 1, width)
+        val frameColor =
+            if (fonts.boxTinted) TextColor.lerp(progress, FRAME_TOP, FRAME_BOTTOM) else NamedTextColor.WHITE
         return Component
             .text()
             .append(
                 hoverText(background, fonts.box, ShadowColor.none(), NamedTextColor.WHITE),
-                hoverText(frame, fonts.box, ShadowColor.none(), TextColor.lerp(progress, FRAME_TOP, FRAME_BOTTOM)),
+                hoverText(frame, fonts.box, ShadowColor.none(), frameColor),
             ).build()
     }
 
@@ -262,11 +264,11 @@ internal class HoverRenderer(
         val first = BOX_GLYPHS + layer * BOX_COLUMNS
         val text = StringBuilder()
         var cursor = 0
-        var x = -BOX_EDGE
+        val (leftEdge, rightEdge) = fonts.boxEdges
 
         fun piece(
             column: Int,
-            size: Int,
+            x: Int,
         ) {
             val glyph = (first + column).toChar().toString()
             fonts.boxAdvances[glyph]?.let { advance ->
@@ -274,16 +276,16 @@ internal class HoverRenderer(
                 text.append(glyph)
                 cursor = x + advance
             }
-            x += size
         }
-        piece(0, BOX_EDGE)
-        var left = width
-        while (left > 0) {
-            val bit = minOf(BOX_MAX_BIT, 31 - left.countLeadingZeroBits())
-            piece(2 + bit, 1 shl bit)
-            left -= 1 shl bit
+        piece(0, -BOX_OUTSET)
+        var x = leftEdge - BOX_OUTSET
+        val end = width + BOX_OUTSET - rightEdge
+        while (x < end) {
+            val bit = minOf(BOX_MAX_BIT, 31 - (end - x).countLeadingZeroBits())
+            piece(2 + bit, x)
+            x += 1 shl bit
         }
-        piece(1, BOX_EDGE)
+        piece(1, end)
         text.space(-cursor)
         return text.toString()
     }
@@ -309,7 +311,9 @@ internal class HoverRenderer(
 
         const val BOX_GLYPHS = 0xE000
         const val BOX_COLUMNS = 9
-        const val BOX_EDGE = 4
+
+        /** How far the box's sprites reach past the text. */
+        const val BOX_OUTSET = 12
         const val BOX_MAX_BIT = 6
         const val BOX_SINGLE = 0
         const val BOX_FIRST = 1

@@ -1290,10 +1290,8 @@ internal object WindowEntries {
                     defaultAction = null,
                     hitbox = HitboxEntry(
                         itemModel = null,
-                        tooltip = TooltipEntry(
-                            title = "Load into the crate",
-                            lines = emptyList(),
-                        ),
+                        tooltip = null,
+                        liveTooltip = "load_tooltip",
                     ),
                     source = "region `load`",
                     hover = HoverEntry(
@@ -1512,10 +1510,8 @@ internal object WindowEntries {
                     defaultAction = null,
                     hitbox = HitboxEntry(
                         itemModel = null,
-                        tooltip = TooltipEntry(
-                            title = "Seal is on, the crate is full, or it costs too much",
-                            lines = emptyList(),
-                        ),
+                        tooltip = null,
+                        liveTooltip = "load_tooltip",
                     ),
                     source = "region `region~4`",
                 ),
@@ -1544,10 +1540,8 @@ internal object WindowEntries {
                     defaultAction = null,
                     hitbox = HitboxEntry(
                         itemModel = null,
-                        tooltip = TooltipEntry(
-                            title = "Your crate",
-                            lines = listOf("Seal it to send it with the next train"),
-                        ),
+                        tooltip = null,
+                        liveTooltip = "crate_tooltip",
                     ),
                     source = "region `region~5`",
                     hover = HoverEntry(

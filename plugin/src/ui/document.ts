@@ -37,6 +37,7 @@ import type {
     TextFont,
     TextOverflow,
     Tooltip,
+    TooltipValue,
 } from "./types.ts";
 
 /** The authored name of an element, shown in errors and in the inspector. */
@@ -211,7 +212,9 @@ export interface SlotElement extends SlotOptions {
 export interface RegionOptions extends FlexItemOptions, DebugName {
     /** What a click does; omit for a hover-only region. */
     on_click?: ClickAction;
-    tooltip?: string | Tooltip;
+    tooltip?: TooltipValue;
+    /** The font of tooltip text that sets none; the client's default if unset. */
+    tooltip_font?: string;
     /** What the region draws while hovered: an outline, nothing, art, or elements; see `RegionProps.hover`. */
     hover?: HoverGraphic | Element[];
     /** Item model of the hitbox item filling its slots. */
@@ -221,8 +224,9 @@ export interface RegionOptions extends FlexItemOptions, DebugName {
     height?: number;
     style?: StyleValue<ItemStyle>;
 }
-export interface RegionElement extends Omit<RegionOptions, "on_click"> {
+export interface RegionElement extends Omit<RegionOptions, "on_click" | "tooltip"> {
     type: "region";
+    tooltip?: string | Tooltip | HandleJson;
     on_click?: HandleJson;
 }
 

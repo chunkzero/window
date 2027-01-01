@@ -249,6 +249,15 @@ test("window files are compiler inputs and leave the pack", () => {
     assert.deepEqual(removed, ["window/badge.png"]);
 });
 
+test("the pack's tooltip sprites are compiler inputs when hovers cover tooltips", () => {
+    const frame = "assets/minecraft/textures/gui/sprites/tooltip/frame.png";
+    const sources = { [frame]: "png", [`${frame}.mcmeta`]: "{}" };
+    const paths = (options: WindowOptions) =>
+        collectInputs(fake({ "window/a.ts": shop }, sources, options).ctx).files.map((file) => file.path);
+    assert.deepEqual(paths({ coreShaders: { hover: true } }), [frame, `${frame}.mcmeta`]);
+    assert.deepEqual(paths({}), []);
+});
+
 test("the newest format of the pack's range is the compile target", () => {
     const { ctx } = fake({ "window/a.ts": shop }, {}, {}, { min: 61, max: 88 });
     generate(ctx, (_namespace, json) => {

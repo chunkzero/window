@@ -19,6 +19,8 @@ pub struct Workshop {
     /// How full the bar is, from 0 to 1.
     pub progress: f64
     pub ready: bool = false
+    /// A title and the lines under it. Without any there is no tooltip.
+    pub recipe: Vec<mc.Text>
     /// What its cells hold.
     pub shelf: Vec<bloodyhell.Stack>
     /// The cell that is marked.
@@ -256,7 +258,7 @@ impl window.View for Workshop {
         }
         if case_16 {
             d.hover("\u{ea2f}\u{f0003}\u{f0004}\u{f0006}\u{f0007}\u{f0008}\u{f0009}\u{f000a}")
-            d.hovered_hitbox([.Window(10)])
+            d.hovered_hitbox([.Window(10)], v.recipe)
             d.press([.Window(10)], "make")
         }
         if case_8 {
@@ -286,7 +288,7 @@ impl window.View for Workshop {
             d.item([.Window(9)], bloodyhell.Stack {})
         }
         if case_17 {
-            d.item([.Window(11)], bloodyhell.Stack {})
+            d.hitbox([.Window(11)], v.recipe)
         }
         d.header(0, "\u{f0011}\u{f0010}\u{f000f}\u{f000e}\u{f000d}\u{f33b}\u{f0002}\u{f0007}\u{f000a}")
         d.text(window.TextSlot { x: 174, y: -20, width: 40, font: "window:small_caps/y0", shadow: true }, 0xffb20b, mc.Text { text: "Workshop" })

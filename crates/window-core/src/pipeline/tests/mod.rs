@@ -103,6 +103,7 @@ fn sample_window() -> (LaidOutWindow, BTreeMap<String, Texture>) {
         hitbox: Some(Hitbox {
             item_model: None,
             tooltip: Some(Tooltip { title: "Buy".into(), lines: vec!["Spend coins".into()] }),
+            ..Hitbox::default()
         }),
         ..region("buy", Rect::new(8, 18, 16, 16), None)
     }];

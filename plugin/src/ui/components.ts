@@ -12,6 +12,7 @@ import type {
     SectionStyle,
     StyleValue,
     SwitchStyle,
+    InheritedText,
     TextProps,
     TextStyle,
 } from "./styles.ts";
@@ -42,7 +43,7 @@ import type {
     SlotSection,
     TextAlign,
     TextOverflow,
-    Tooltip,
+    TooltipValue,
 } from "./types.ts";
 
 export type Window = WindowDef;
@@ -54,7 +55,7 @@ type Fields = Record<string, unknown>;
 /** Anything JSX can render as a child. Strings become labels; arrays and fragments flatten. */
 export type Child = JsxChild;
 
-export type { TextProps };
+export type { InheritedText, TextProps };
 
 /** The authored name of a primitive, shown in errors and in the inspector. */
 export interface DebugProps {
@@ -147,7 +148,7 @@ export interface BarProps extends ImagePlacement {
 export interface RegionProps extends ItemProps, DebugProps {
     /** What a click does; omit for a hover-only region. */
     onClick?: ClickAction;
-    tooltip?: string | Tooltip;
+    tooltip?: TooltipValue;
     /**
      * What the region draws while one of its slots is hovered: `true` for a 1px white outline, `false` for nothing,
      * art stretched over the region in its own colors, `{ art, fit, tint }` to center or tint it, or a function
@@ -184,7 +185,7 @@ export interface SwitchProps extends ItemProps, DebugProps {
     bind: Ref<"value" | "selection"> | Condition;
     x?: number;
     y?: number;
-    text?: TextProps;
+    text?: InheritedText;
     style?: StyleValue<SwitchStyle>;
     children?: Child;
 }
@@ -194,7 +195,7 @@ export interface SwitchOnProps<V extends string> extends ItemProps, DebugProps {
     on: Ref<"value" | "selection", V>;
     x?: number;
     y?: number;
-    text?: TextProps;
+    text?: InheritedText;
     style?: StyleValue<SwitchStyle>;
     /** The content of each case, keyed by value; every value needs one. */
     children: { readonly [K in NoInfer<V>]: Child };
@@ -205,7 +206,7 @@ export interface SwitchFlagProps extends ItemProps, DebugProps {
     on: Flag | ToggleHandle;
     x?: number;
     y?: number;
-    text?: TextProps;
+    text?: InheritedText;
     style?: StyleValue<SwitchStyle>;
     children: { readonly true: Child; readonly false: Child };
 }
@@ -258,7 +259,7 @@ export interface SectionProps extends DebugProps {
     /** Claim for slots no child owns. Defaults to "unowned". */
     claim?: SlotRectClaim;
     flow?: GridFlow;
-    text?: TextProps;
+    text?: InheritedText;
     style?: StyleValue<SectionStyle>;
     children?: Child;
 }
@@ -273,7 +274,7 @@ export interface InventoryProps extends DebugProps {
     container: ContainerKind;
     bleed?: Insets;
     frame?: ArtRef;
-    text?: TextProps;
+    text?: InheritedText;
     style?: StyleValue<SectionStyle>;
     /** Overrides vars for the whole window. */
     theme?: VarTheme;
@@ -591,7 +592,7 @@ export function Case(props: CaseProps): CaseElement {
 
 /** A switch element drawing `cases`, selected by the handle JSON `binding`. */
 function switchNode(
-    props: ItemProps & DebugProps & { x?: number; y?: number; text?: TextProps },
+    props: ItemProps & DebugProps & { x?: number; y?: number; text?: InheritedText },
     binding: Fields,
     cases: CaseElement[],
 ): Element {

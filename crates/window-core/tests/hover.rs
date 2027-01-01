@@ -16,6 +16,10 @@ fn compile(children: Value, options: Value, pack_format: u32) -> window_core::Re
     compile_project_json(project.to_string().as_bytes(), &CompileInput::new(files))
 }
 
+fn live(id: &str) -> Value {
+    json!({ "kind": "tooltip", "id": id })
+}
+
 /// A 16x16 region over the container slot in column `column` of the first row, with `fields` added.
 fn region(column: i32, fields: Value) -> Value {
     let mut region = json!({ "type": "region", "width": 16, "height": 16 });
@@ -394,4 +398,116 @@ fn a_dialog_and_a_container_draw_the_same_hover_at_the_same_place_with_their_own
     assert!(
         !paths(&compile(json!([window("chest", "generic_9x3", 98, 36)]))).iter().any(|path| path.contains("core/gui"))
     );
+}
+
+/// A shop whose region has a tooltip, in a pack with `files`.
+fn with_tooltip_sprites(files: BTreeMap<String, Vec<u8>>) -> window_core::Result<CompileOutput> {
+    let children = json!([region(0, json!({ "on_click": click("buy"), "tooltip": "Buy" }))]);
+    let project = json!({
+        "windows": [{ "name": "shop", "container": "generic_9x3", "children": children }],
+        "options": { "core_shaders": { "hover": true } },
+        "target": { "pack_format": 88 },
+    });
+    compile_project_json(project.to_string().as_bytes(), &CompileInput::new(files))
+}
+
+const SPRITES: &str = "assets/minecraft/textures/gui/sprites/tooltip";
+
+/// A 40x40 sprite, clear for 5 px and then in rings: 5 px of `ring`, and `middle` inside.
+fn framed(ring: [u8; 4], middle: [u8; 4]) -> Vec<u8> {
+    let color = |x: usize, y: usize| match x.min(y).min(39 - x).min(39 - y) {
+        0..5 => [0; 4],
+        5..10 => ring,
+        _ => middle,
+    };
+    let rgba = (0..40).flat_map(|y| (0..40).flat_map(move |x| color(x, y))).collect();
+    Texture { width: 40, height: 40, rgba }.encode_png().unwrap()
+}
+
+fn pixel(texture: &Texture, x: u32, y: u32) -> [u8; 4] {
+    let at = (y * texture.width + x) as usize * 4;
+    texture.rgba[at..at + 4].try_into().unwrap()
+}
+
+#[test]
+fn the_tooltip_box_looks_like_the_packs_own_sprites() {
+    const RING: [u8; 4] = [200, 100, 0, 255];
+    const MIDDLE: [u8; 4] = [10, 20, 30, 255];
+    let scaling = br#"{ "gui": { "scaling": { "type": "nine_slice", "width": 40, "height": 40, "border": 10 } } }"#;
+    let files = BTreeMap::from([
+        (format!("{SPRITES}/background.png"), framed([0; 4], MIDDLE)),
+        (format!("{SPRITES}/background.png.mcmeta"), scaling.to_vec()),
+        (format!("{SPRITES}/frame.png"), framed(RING, [0; 4])),
+        (format!("{SPRITES}/frame.png.mcmeta"), scaling.to_vec()),
+    ]);
+    let output = with_tooltip_sprites(files).unwrap();
+    window_core::validation::validate_compile_output(&output).assert_valid();
+    let fonts = output.manifest.hover_fonts.as_ref().unwrap();
+    assert_eq!((fonts.box_edges, fonts.box_tinted), ([12, 12], false));
+
+    let sheet = |line: &str| {
+        let path = format!("assets/window/textures/font/hover/box_{line}.png");
+        let file = output.files.iter().find(|file| file.path == path).unwrap();
+        Texture::decode_png(file.contents.as_bytes()).unwrap()
+    };
+    // Each sheet has the background above the frame, and the left edge, the right edge and a middle 64 px apart.
+    let (left, right, middle) = (0, 64, 128);
+    let single = sheet("single");
+    let frame = single.height / 2;
+    assert_eq!(pixel(&single, left + 4, frame + 16), [0; 4]);
+    assert_eq!(pixel(&single, left + 5, frame + 16), RING);
+    assert_eq!(pixel(&single, left + 10, frame + 16), [0; 4]);
+    assert_eq!(pixel(&single, left + 10, 16), MIDDLE);
+    assert_eq!(pixel(&single, right + 6, frame + 16), RING);
+    assert_eq!(pixel(&single, right + 7, frame + 16), [0; 4]);
+    assert_eq!(
+        [4, 5, 9, 10, 21, 22, 26, 27].map(|y| pixel(&single, middle, frame + y)[3]),
+        [0, 255, 255, 0, 0, 255, 255, 0]
+    );
+
+    let edges = |line: &str| {
+        let sheet = sheet(line);
+        let frame = sheet.height / 2;
+        (0..frame).filter(|y| pixel(&sheet, middle, frame + y)[3] > 0).collect::<Vec<_>>()
+    };
+    assert_eq!(edges("first"), [5, 6, 7, 8, 9]);
+    assert!(edges("middle").is_empty());
+    assert_eq!(edges("last"), [10, 11, 12, 13, 14]);
+
+    // Vanilla's box is 4 px around the text, without its corner pixels, and its frame 1 px inside.
+    let vanilla = with_tooltip_sprites(BTreeMap::new()).unwrap();
+    let fonts = vanilla.manifest.hover_fonts.as_ref().unwrap();
+    assert!(fonts.box_tinted);
+    assert_eq!(['\u{e000}', '\u{e001}', '\u{e01b}', '\u{e01c}'].map(|edge| fonts.box_advances[&edge]), [13, 5, 13, 4]);
+}
+
+#[test]
+fn tooltip_sprites_whose_borders_leave_no_middle_are_rejected() {
+    let scaling = br#"{ "gui": { "scaling": { "type": "nine_slice", "width": 40, "height": 40, "border": 20 } } }"#;
+    let files = BTreeMap::from([
+        (format!("{SPRITES}/frame.png"), framed([1; 4], [0; 4])),
+        (format!("{SPRITES}/frame.png.mcmeta"), scaling.to_vec()),
+    ]);
+    let err = with_tooltip_sprites(files).unwrap_err().to_string();
+    assert!(err.contains("frame.png.mcmeta`: the nine-slice borders leave no middle"), "{err}");
+}
+
+#[test]
+fn live_tooltips_are_bound_by_name_and_shared_by_regions() {
+    let children = json!([
+        region(0, json!({ "on_click": click("buy"), "tooltip": live("offer") })),
+        region(1, json!({ "tooltip": live("offer") })),
+    ]);
+    let output = compile(children, json!({}), 88).unwrap();
+    let hitboxes: Vec<_> =
+        output.manifest.windows["shop"].regions.values().map(|region| region.hitbox.as_ref().unwrap()).collect();
+    assert_eq!(hitboxes.len(), 2);
+    for hitbox in hitboxes {
+        assert_eq!((hitbox.live_tooltip.as_deref(), &hitbox.tooltip), (Some("offer"), &None));
+    }
+    let kotlin = generate_kotlin(&output.manifest, "demo", KotlinTarget::Agnostic).unwrap();
+    let view = kotlin.iter().find(|file| file.path == "ShopView.kt").unwrap();
+    let view = String::from_utf8(view.contents.as_bytes().to_vec()).unwrap();
+    assert!(view.contains("protected abstract fun offer(): Tooltip?"), "{view}");
+    assert_eq!(view.matches("tooltip(\"offer\") { offer() }").count(), 1, "{view}");
 }

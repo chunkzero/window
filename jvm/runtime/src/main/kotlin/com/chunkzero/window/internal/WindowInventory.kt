@@ -39,10 +39,13 @@ internal class WindowInventory<I : Any>(
     /** The slots active items and collections own. */
     private var owned: Set<SlotRefEntry> = emptySet()
 
-    /** The hitboxes of regions with a hover, as last built. */
+    /** The hitboxes of regions with a hover or a live tooltip, as last built. */
     private val hoverItems = HashMap<String, HoverItem<I>>()
 
-    /** The regions with a hover that each slot of an item lies on in a dialog, where the item shows their hover too. */
+    /**
+     * The regions with a hover or a live tooltip that each slot of an item lies on in a dialog, where the item shows
+     * them too.
+     */
     private val regionsUnder: Map<SlotRefEntry, List<String>> =
         if (entry.surface.kind != "dialog") {
             emptyMap()
@@ -59,8 +62,8 @@ internal class WindowInventory<I : Any>(
     /** The stacks last rendered into the slots of [regionsUnder], without a hover. */
     private val stacksOnRegions = HashMap<SlotRefEntry, I>()
 
-    /** Parsed manifest tooltips; components are immutable, so they are shared across renders. */
-    private val tooltips = HashMap<TooltipEntry, Tooltip>()
+    /** Parsed manifest tooltips by their font; components are immutable, so they are shared across renders. */
+    private val tooltips = HashMap<Pair<TooltipEntry, String?>, Tooltip>()
 
     private var inputRevisions = 0
     private val items = LinkedHashMap<SlotRef, I?>()
@@ -128,7 +131,7 @@ internal class WindowInventory<I : Any>(
         }
     }
 
-    /** Renders region [name]'s hitbox again after its hover changed, unless it came out the same. */
+    /** Renders region [name]'s hitbox again after its hover or live tooltip changed, unless it came out the same. */
     fun updateHover(name: String) {
         val previous = hoverItems.remove(name)
         if (name !in claimed) return
@@ -140,14 +143,14 @@ internal class WindowInventory<I : Any>(
         }
     }
 
-    /** Renders the stacks on region [name] again, whose hover changed. */
+    /** Renders the stacks on region [name] again, whose hover or live tooltip changed. */
     private fun writeStacksOn(name: String) {
         for ((slot, regions) in regionsUnder) {
             if (name in regions) stacksOnRegions[slot]?.let { writeStack(slot, it) }
         }
     }
 
-    /** Shows [stack] in [slot], with the hover of the active region it lies on. */
+    /** Shows [stack] in [slot], with the hover of the active region it lies on, and its live tooltip instead of its own. */
     private fun writeStack(
         slot: SlotRefEntry,
         stack: I?,
@@ -161,8 +164,23 @@ internal class WindowInventory<I : Any>(
             if (stack == null || region == null) {
                 stack
             } else {
-                changeTooltip(stack) { hovers.itemTooltip(region, it) }
+                changeTooltip(stack) { itemTooltip(region, it) }
             }
+    }
+
+    private fun itemTooltip(
+        region: String,
+        own: ItemTooltip,
+    ): ItemTooltip {
+        if (entry.regions
+                .getValue(region)
+                .hitbox
+                ?.liveTooltip == null
+        ) {
+            return hovers.itemTooltip(region, own)
+        }
+        val hitbox = hoverItem(region).source
+        return ItemTooltip(hitbox.tooltip, hitbox.tooltipStyle, hasMore = false)
     }
 
     /** The active region whose hitbox fills [slot]. */
@@ -229,31 +247,55 @@ internal class WindowInventory<I : Any>(
     /** Region [name]'s hitbox item, which a region with a hover has even without a hitbox entry. */
     private fun regionItem(name: String): I? {
         val region = entry.regions.getValue(name)
-        if (region.hover != null) return hoverItem(name).item
-        return region.hitbox?.let { buildItem(WindowItem.Hitbox(model(it), it.tooltip?.let(::tooltip))) }
+        if (name in hovers.regions) return hoverItem(name).item
+        return region.hitbox?.let { buildItem(WindowItem.Hitbox(model(it), tooltip(it))) }
     }
 
     private fun hoverItem(name: String): HoverItem<I> =
         hoverItems.getOrPut(name) {
-            val hitbox = entry.regions.getValue(name).hitbox
-            val source = hovers.hitbox(name, model(hitbox), hitbox?.tooltip?.let(::tooltip))
+            val region = entry.regions.getValue(name)
+            val (model, tooltip) = model(region.hitbox) to region.hitbox?.let(::tooltip)
+            val source =
+                if (region.hover != null) {
+                    hovers.hitbox(name, model, tooltip)
+                } else {
+                    WindowItem.Hitbox(model, tooltip)
+                }
             HoverItem(source, buildItem(source))
         }
 
     private fun model(hitbox: HitboxEntry?): Key = hitbox?.itemModel?.let(Key::key) ?: definition.hitboxModel
 
-    private fun tooltip(source: TooltipEntry): Tooltip =
-        tooltips.getOrPut(source) {
-            Tooltip(
-                parseTooltipLine(source.title, NamedTextColor.WHITE),
-                source.lines.map { parseTooltipLine(it, NamedTextColor.GRAY) },
-            )
+    /** What the tooltip of a region with [hitbox] says now. */
+    private fun tooltip(hitbox: HitboxEntry): Tooltip? {
+        val font = hitbox.tooltipFont
+        hitbox.liveTooltip?.let { name ->
+            val live = hovers.tooltip(name) ?: return null
+            return tooltip(live.title, live.lines, font)
         }
+        val source = hitbox.tooltip ?: return null
+        return tooltips.getOrPut(source to font) {
+            tooltip(MINI_MESSAGE.deserialize(source.title), source.lines.map(MINI_MESSAGE::deserialize), font)
+        }
+    }
 
-    private fun parseTooltipLine(
-        template: String,
-        defaultColor: TextColor,
-    ): Component = Component.empty().withDefaults(defaultColor).append(MINI_MESSAGE.deserialize(template))
+    private fun tooltip(
+        title: Component,
+        lines: List<Component>,
+        font: String?,
+    ): Tooltip {
+        val key = font?.let(Key::key)
+
+        fun line(
+            text: Component,
+            color: TextColor,
+        ) = Component
+            .empty()
+            .withDefaults(color)
+            .font(key)
+            .append(text)
+        return Tooltip(line(title, NamedTextColor.WHITE), lines.map { line(it, NamedTextColor.GRAY) })
+    }
 
     private class HoverItem<I>(
         val source: WindowItem.Hitbox,

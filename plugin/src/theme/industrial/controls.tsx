@@ -8,7 +8,7 @@ import type { ClickAction, Condition, Selection, Toggle } from "../../bind/handl
 import type { Element } from "../../ui/document.ts";
 import type { Child, DebugProps } from "../../ui/components.ts";
 import type { BoxStyle, CaseStyle, ItemStyle, StyleValue } from "../../ui/styles.ts";
-import type { ArtRef, Hover, Tooltip } from "../../ui/types.ts";
+import type { ArtRef, Hover, TooltipValue } from "../../ui/types.ts";
 import { FACE_KEYS, face, flat, placement } from "./face.ts";
 import type { ControlProps, FaceProps, Layer, StateProps, VariantStyle } from "./face.ts";
 import { styles } from "./styles.ts";
@@ -148,7 +148,7 @@ export function Choice<V extends string>(props: ChoiceProps<V>): Element {
 
 export interface TabProps {
     value: string;
-    tooltip?: string | Tooltip;
+    tooltip?: TooltipValue;
     children?: Child;
 }
 
@@ -168,7 +168,7 @@ export interface TabsProps<V extends string> extends Omit<ControlProps, "tooltip
     /** Art drawn at the selected tab's size. */
     selectedSprite?: ArtRef;
     /** Each tab's tooltip; defaults to the text of its labels. */
-    tooltip?: (value: V) => string | Tooltip;
+    tooltip?: (value: V) => TooltipValue;
     /** Every tab's item model, or each tab's. */
     itemModel?: string | ((value: V) => string);
     /** `base` styles every tab; `selected` and `unselected` add to it in their state. */
@@ -227,7 +227,7 @@ export function Tabs<V extends string>(props: TabsProps<V>): Element[] {
 }
 
 export interface HotspotProps extends ItemStyle, DebugProps {
-    tooltip: string | Tooltip;
+    tooltip: TooltipValue;
     /** What hovering draws over its slots; see `<Region hover>`. */
     hover?: Hover;
     itemModel?: string;

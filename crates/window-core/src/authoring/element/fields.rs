@@ -51,7 +51,8 @@ const FLEX_FIELDS: &[&str] = &["type", "x", "y", "frame", "tint", "style", "chil
 const SWITCH_FIELDS: &[&str] = &["type", "handle", "x", "y", "children", "debug_name"];
 const CASE_FIELDS: &[&str] = &["type", "value", "frame", "tint", "style", "children", "debug_name"];
 const SECTION_FIELDS: &[&str] = &["type", "section", "frame", "outset", "claim", "flow", "children", "debug_name"];
-const REGION_FIELDS: &[&str] = &["type", "on_click", "tooltip", "hover", "item_model", "width", "height", "debug_name"];
+const REGION_FIELDS: &[&str] =
+    &["type", "on_click", "tooltip", "tooltip_font", "hover", "item_model", "width", "height", "debug_name"];
 const SLOT_FIELDS: &[&str] = &[
     "type",
     "handle",
@@ -332,7 +333,15 @@ impl ElementDto {
     }
 
     pub(super) fn tooltip(&self) -> Result<Option<Tooltip>> {
-        self.tooltip.clone().map(TooltipDto::into_tooltip).transpose()
+        Ok(self.tooltip.clone().map(TooltipDto::into_tooltip).transpose()?.flatten())
+    }
+
+    /// The entry of the handle supplying the tooltip.
+    pub(super) fn live_tooltip(&self) -> Option<String> {
+        match &self.tooltip {
+            Some(TooltipDto::Live(handle)) => Some(handle.shared_entry()),
+            _ => None,
+        }
     }
 }
 

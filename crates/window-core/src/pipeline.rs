@@ -37,6 +37,7 @@ mod metrics;
 pub mod preview;
 mod sprites;
 mod switches;
+mod tooltip_box;
 mod vanilla_hud;
 mod window;
 
@@ -259,7 +260,7 @@ fn compile_layouts(
 
     // The glyph sheets of text fonts drawn only in hovers are emitted with the other fonts.
     fonts::emit_fonts(&mut ctx)?;
-    let hover = if hover { Some(ctx.emit_hover_fonts()?) } else { None };
+    let hover = if hover { Some(ctx.emit_hover_fonts(files)?) } else { None };
     let dialogs = windows.iter().any(|w| w.dialog.is_some());
     let hover_shader = hover.as_ref().map(|(_, cells)| HoverShader { cells, dialogs });
     // Shader-placed HUDs were rejected above unless `coreShaders.hud` is on, so without it `huds` holds no rule.
@@ -353,23 +354,29 @@ impl<'a> CompileContext<'a> {
             self.shift_offsets.insert(k);
             return Ok(format!("{}:{}", self.namespace, shifted_suffix(k)));
         };
-        let name = self.known_font(slot, name)?;
+        self.font_row(name, k, &format!("slot `{}`", slot.name))
+    }
+
+    /// Registers text font `name`, which `user` draws with at vertical offset `k`, and returns its id.
+    fn font_row(&mut self, name: &str, k: i32, user: &str) -> Result<String> {
+        let name = self.known_font(name, user)?;
         self.text_font_offsets.insert((name, k));
         Ok(format!("{}:{}", self.namespace, text_font_suffix(name, k)))
     }
 
     /// Registers the hover font `slot` draws with and returns its id.
     fn hover_text_font(&mut self, slot: &SlotIr) -> Result<String> {
-        let name = slot.font.as_deref().map(|name| self.known_font(slot, name)).transpose()?;
+        let name =
+            slot.font.as_deref().map(|name| self.known_font(name, &format!("slot `{}`", slot.name))).transpose()?;
         self.hover_text_fonts.extend(name);
         Ok(hover_fonts::hover_font(self.namespace, name))
     }
 
-    fn known_font(&self, slot: &SlotIr, name: &str) -> Result<&'a str> {
+    fn known_font(&self, name: &str, user: &str) -> Result<&'a str> {
         let found = self.text_fonts.get_key_value(name);
         found
             .map(|(name, _)| name.as_str())
-            .ok_or_else(|| Error::Validation(format!("slot `{}` uses unknown font `{name}`", slot.name)))
+            .ok_or_else(|| Error::Validation(format!("{user} uses unknown font `{name}`")))
     }
 
     /// Registers the sprite font drawn at vertical offset `k` for a slot that can show the `only` sprites (any catalog

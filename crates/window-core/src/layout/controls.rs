@@ -117,10 +117,20 @@ impl<T: LayoutTarget> Solver<'_, T> {
                 self.target.kind()
             )));
         }
+        if region.live_tooltip.is_some() && self.target.container_kind().is_none() && !self.target.has_cells() {
+            return Err(self.target.layout_err(format!(
+                "{source} has a live tooltip, which only container windows and dialogs support; give it a fixed one"
+            )));
+        }
         // Without an item a dialog's cell takes no clicks.
         let clicked = self.target.has_cells() && region.name.is_some();
-        let hitbox = (region.tooltip.is_some() || region.item_model.is_some() || clicked)
-            .then(|| Hitbox { item_model: region.item_model.clone(), tooltip: region.tooltip.clone() });
+        let told = region.tooltip.is_some() || region.live_tooltip.is_some();
+        let hitbox = (told || region.item_model.is_some() || clicked).then(|| Hitbox {
+            item_model: region.item_model.clone(),
+            tooltip: region.tooltip.clone(),
+            live_tooltip: region.live_tooltip.clone(),
+            tooltip_font: region.tooltip_font.clone().filter(|_| told),
+        });
         self.regions.push(RegionIr {
             action: region.name.clone(),
             name,

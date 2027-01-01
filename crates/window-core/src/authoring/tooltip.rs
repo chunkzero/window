@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::element::HandleRefDto;
 use crate::ir::Tooltip;
 use crate::{Error, Result};
 
@@ -7,6 +8,7 @@ use crate::{Error, Result};
 #[serde(untagged)]
 pub(super) enum TooltipDto {
     Title(String),
+    Live(Box<HandleRefDto>),
     Object(TooltipObjectDto),
 }
 
@@ -19,14 +21,16 @@ pub(super) struct TooltipObjectDto {
 }
 
 impl TooltipDto {
-    pub(super) fn into_tooltip(self) -> Result<Tooltip> {
+    /// The fixed tooltip, or `None` for one a handle supplies.
+    pub(super) fn into_tooltip(self) -> Result<Option<Tooltip>> {
         let tooltip = match self {
+            TooltipDto::Live(_) => return Ok(None),
             TooltipDto::Title(title) => Tooltip { title, lines: Vec::new() },
             TooltipDto::Object(TooltipObjectDto { title, lines }) => Tooltip { title, lines },
         };
         if tooltip.title.is_empty() {
             return Err(Error::Validation("tooltip title must not be empty".into()));
         }
-        Ok(tooltip)
+        Ok(Some(tooltip))
     }
 }

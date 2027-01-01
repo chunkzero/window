@@ -137,6 +137,12 @@ class MinestomHostTest :
             (DataComponents.ATTRIBUTE_MODIFIERS in display.hiddenComponents()) shouldBe true
             revealed.get(DataComponents.TOOLTIP_STYLE) shouldBe "window:hover"
 
+            val styled = sword.with(DataComponents.TOOLTIP_STYLE, "test:style")
+            val alone = host.changeTooltip(styled) { ItemTooltip(changed, null, hasMore = false) }
+            alone.has(DataComponents.TOOLTIP_STYLE) shouldBe false
+            val only = alone.get(DataComponents.TOOLTIP_DISPLAY)!!
+            (DataComponents.ATTRIBUTE_MODIFIERS in only.hiddenComponents()) shouldBe true
+
             host.changeTooltip(ItemStack.AIR) { error("an empty item has no tooltip") } shouldBe ItemStack.AIR
         }
     })

@@ -4,7 +4,7 @@ import { containerLayout } from "../../ui/containers.ts";
 import type { ClickAction, Input as InputHandle } from "../../bind/handles.ts";
 import type { Child } from "../../ui/components.ts";
 import type { Window as WindowDef } from "../../ui/document.ts";
-import type { Tooltip } from "../../ui/types.ts";
+import type { TooltipValue } from "../../ui/types.ts";
 import { art } from "./art.ts";
 import { Button } from "./controls.tsx";
 import { Container } from "./layout.tsx";
@@ -23,7 +23,7 @@ export interface PromptProps extends Omit<InventoryProps, "container" | "playerI
     onBack?: ClickAction;
     /** Content of the confirm button; defaults to "OK". */
     confirm?: Child;
-    confirmTooltip?: string | Tooltip;
+    confirmTooltip?: TooltipValue;
     /** Content of the back button; defaults to "<". */
     back?: Child;
     /** Extra window content, drawn after the prompt's. */

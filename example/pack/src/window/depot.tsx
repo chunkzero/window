@@ -26,6 +26,7 @@ import {
     crateFill,
     crateItem,
     crateLine,
+    crateTooltip,
     crateTotal,
     goodName,
     goodNote,
@@ -37,6 +38,7 @@ import {
     loadLabel,
     loadLess,
     loadMore,
+    loadTooltip,
     next,
     page,
     previous,
@@ -126,8 +128,7 @@ function Details() {
                 grow={1}
                 frame={art.buttonAccent}
                 hover={hovers.ring}
-                tooltip="Load into the crate"
-                disabled={{ tooltip: "Seal is on, the crate is full, or it costs too much" }}
+                tooltip={loadTooltip}
             >
                 <Text bind={loadLabel} color="#2a1200" shadow={false} />
             </Button>
@@ -141,10 +142,8 @@ function Crate() {
         <Panel width={110}>
             <Row gap={4} height={40}>
                 <Center width={40} height={40}>
-                    <Hotspot
-                        tooltip={{ title: "Your crate", lines: ["Seal it to send it with the next train"] }}
-                        hover={hovers.ring}
-                    />
+                    {/* The crate shows this tooltip too, as an item on a region with a live one. */}
+                    <Hotspot tooltip={crateTooltip} hover={hovers.ring} />
                     <Items bind={crate} size={40} models={["foundry:crate"]} />
                 </Center>
                 <Column grow={1} gap={4}>

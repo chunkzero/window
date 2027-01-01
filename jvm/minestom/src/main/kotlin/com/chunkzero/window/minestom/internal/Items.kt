@@ -76,8 +76,17 @@ internal fun ItemStack.withTooltip(change: (ItemTooltip) -> ItemTooltip): ItemSt
     val text = next.text ?: return with(DataComponents.TOOLTIP_DISPLAY, display.withHideTooltip(true))
     return with { builder ->
         builder.set(DataComponents.CUSTOM_NAME, text.title).set(DataComponents.LORE, text.lines)
-        next.style?.let { builder.set(DataComponents.TOOLTIP_STYLE, it.asString()) }
-        if (own == null) builder.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(false, TOOLTIP_LINES))
+        val style = next.style
+        if (style == null) {
+            builder.remove(DataComponents.TOOLTIP_STYLE)
+        } else {
+            builder.set(DataComponents.TOOLTIP_STYLE, style.asString())
+        }
+        if (own == null ||
+            (hasMore && !next.hasMore)
+        ) {
+            builder.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(false, TOOLTIP_LINES))
+        }
     }
 }
 

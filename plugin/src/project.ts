@@ -548,6 +548,9 @@ export function collectInputs(ctx: WindowContext): {
         addOnce(path);
         ctx.remove(path);
     }
+    if (ctx.options.coreShaders?.hover === true) {
+        TOOLTIP_SPRITES.forEach(addOnce);
+    }
     const textures = documents.flatMap((doc) => [
         ...Object.values(doc.fonts ?? {}).map((font) => font.texture),
         ...inlineTextures(doc, []),
@@ -560,6 +563,12 @@ export function collectInputs(ctx: WindowContext): {
     }
     return { documents, previews, files, warnings };
 }
+
+/** The sprites of tooltips, whose look the boxes over hovers copy. */
+const TOOLTIP_SPRITES = ["background", "frame"].flatMap((name) => {
+    const path = `assets/minecraft/textures/gui/sprites/tooltip/${name}.png`;
+    return [path, `${path}.mcmeta`];
+});
 
 /** The newest format of the pack's range. rpp's version check ignores pre-release tags, so older hosts are rejected here. */
 function packFormat(format: unknown): number {

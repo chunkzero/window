@@ -76,10 +76,14 @@ pub struct Manifest {
 /// `-2^i` px, for `i` up to 23, and U+F840 + `w` of `4095 * w` px, for `w` from 1 to 32.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoverFontsEntry {
-    /// The font drawing a copy of vanilla's tooltip box, one line of the tooltip at a time. From U+E000 it holds 9
-    /// glyphs for each of the background and then the frame of the box around a tooltip's only line, its first line, a
-    /// line between, and its last line: the 4px left edge, the 4px right edge, and middles of `2^n` px up to 64.
+    /// The font drawing a copy of the tooltip box, one line of the tooltip at a time. From U+E000 it holds 9 glyphs for
+    /// each of the background and then the frame of the box around a tooltip's only line, its first line, a line
+    /// between, and its last line: the left edge, the right edge, and middles of `2^n` px up to 64.
     pub box_font: String,
+    /// The widths of the left and right edges. They start 12 px outside of the text, like the client's tooltip sprites.
+    pub box_edges: [u32; 2],
+    /// Whether the frame is vanilla's, drawn in white to be colored line by line. Otherwise it has its own colors.
+    pub box_tinted: bool,
     /// The advance of each glyph of [`Self::box_font`] that draws anything.
     pub box_advances: BTreeMap<char, u32>,
     /// The glyphs of each hover text font, by font id. A font draws characters it does not list as `hover/default`

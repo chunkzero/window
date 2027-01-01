@@ -142,6 +142,7 @@ impl HandleMember {
             ),
             (has(|h| h.handle.kind == HandleKind::Collection), "com.chunkzero.window.WindowCollection"),
             (has(|h| h.handle.kind == HandleKind::Text), "net.kyori.adventure.text.Component"),
+            (has(|h| h.handle.kind == HandleKind::Tooltip), "com.chunkzero.window.Tooltip"),
         ]
         .into_iter()
         .filter_map(|(used, import)| used.then_some(import))
@@ -250,6 +251,11 @@ impl HandleMember {
                 w,
                 format!("How much of the `{id}` bar is filled, from 0 to 1."),
                 format!("{member}({params}): Float"),
+            ),
+            HandleKind::Tooltip => abstract_fun(
+                w,
+                format!("The `{id}` tooltip, or `null` for none."),
+                format!("{member}({params}): Tooltip?"),
             ),
             HandleKind::Builtin => {}
         }
@@ -373,6 +379,7 @@ fn bind_use(w: &mut KotlinWriter, handle: &HandleMember, use_: &HandleUse, args:
         }
         HandleRole::Tint => w.line(format_args!("tint({entry}) {{ {member}().value }}")),
         HandleRole::Bar => w.line(format_args!("bar({entry}) {{ {member}({args}) }}")),
+        HandleRole::Tooltip => w.line(format_args!("tooltip({entry}) {{ {member}({args}) }}")),
         // A runtime action cannot be bound; the runtime runs it.
         HandleRole::Click if handle.handle.kind == HandleKind::Builtin => {}
         HandleRole::Click => Handler::of(handle, use_, args).call(w, &format!("button({entry}")),

@@ -265,7 +265,7 @@ impl<'a> Painter<'a> {
         let home = self.home("region", name);
         let filled = slots(region.filled_slots());
         let hitbox = region.hitbox.as_ref();
-        let mut looks = String::new();
+        let mut told = None;
         if let Some(tooltip) = hitbox.and_then(|hitbox| hitbox.tooltip.as_ref()) {
             let lines = std::iter::once(&tooltip.title).chain(&tooltip.lines);
             let lines = lines
@@ -275,25 +275,40 @@ impl<'a> Painter<'a> {
                 let source = region.source.as_deref().unwrap_or(name);
                 Error::Validation(format!("the tooltip of {source} in `{}` {error}", self.handles.ty))
             })?;
-            looks = format!(", [{}]", lines.join(", "));
+            told = Some(format!("[{}]", lines.join(", ")));
         }
+        let live = hitbox.and_then(|hitbox| hitbox.live_tooltip.as_ref());
+        if let Some(entry) = live {
+            let (id, _, use_) = self.handles.find(HandleRole::Tooltip, entry)?;
+            let lines = element(&format!("v.{id}"), &use_.at);
+            told = Some(if use_.at.is_empty() { lines } else { format!("{lines} ?? []") });
+        }
+        if let Some(font) = hitbox.and_then(|hitbox| hitbox.tooltip_font.as_ref()) {
+            told = told.map(|lines| format!("window.in_font({lines}, {})", string(font)));
+        }
+        let mut looks = told.as_ref().map_or(String::new(), |lines| format!(", {lines}"));
         if let Some(model) = hitbox.and_then(|hitbox| hitbox.item_model.as_ref()) {
             looks = format!("{}, {}", if looks.is_empty() { ", []" } else { &looks }, string(model));
         }
+        // In a dialog items lie on the region, and show its hover and its live tooltip.
+        let mut items = Vec::new();
+        if scene.window.is_some_and(|(window, _)| window.surface.dialog.is_some()) {
+            items.extend(region.slots.iter().filter(|slot| !region.filled_slots().contains(slot)).copied());
+        }
+        let on_items = match &told {
+            _ if items.is_empty() => None,
+            Some(lines) if live.is_some() => Some(format!("d.hovered_items({}, .Some({lines}))", slots(&items))),
+            _ => region.hover.as_ref().map(|_| format!("d.hovered_items({})", slots(&items))),
+        };
         if let Some(hover) = &region.hover {
             self.call(home.clone(), format!("d.hover({})", string(&hover.text)));
             for layer in &hover.layers {
                 self.layer(layer, scene, true)?;
             }
-            if scene.window.is_some_and(|(window, _)| window.surface.dialog.is_some()) {
-                let filled = region.filled_slots();
-                let items: Vec<_> = region.slots.iter().filter(|slot| !filled.contains(slot)).copied().collect();
-                if !items.is_empty() {
-                    self.call(home.clone(), format!("d.hovered_items({})", slots(&items)));
-                }
-            }
+            on_items.into_iter().for_each(|call| self.call(home.clone(), call));
             self.call(home.clone(), format!("d.hovered_hitbox({filled}{looks})"));
         } else if hitbox.is_some() {
+            on_items.into_iter().for_each(|call| self.call(home.clone(), call));
             self.call(home.clone(), format!("d.hitbox({filled}{looks})"));
         } else if !region.filled_slots().is_empty() {
             self.call(home.clone(), format!("d.item({filled}, bloodyhell.Stack {{}})"));
