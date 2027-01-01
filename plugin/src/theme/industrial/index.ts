@@ -12,5 +12,5 @@ export { Prompt } from "./prompt.tsx";
 export type { PromptProps } from "./prompt.tsx";
 export { Collection, Repeater, Slots } from "./slots.tsx";
 export type { CollectionProps, RepeaterProps, SlotsProps } from "./slots.tsx";
-export { Window } from "./window.tsx";
-export type { WindowProps } from "./window.tsx";
+export { Inventory } from "./inventory.tsx";
+export type { InventoryProps } from "./inventory.tsx";

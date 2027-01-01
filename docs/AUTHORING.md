@@ -9,7 +9,7 @@ path.
 `defineWindows({ windows, huds, fullscreens, sprites, fonts, previews })`, imported from `plugin:window/ui`, listing
 every window, HUD, and [full-screen window](#full-screen-windows) of the pack, the [sprite catalog](#sprite-catalog),
 the [text fonts](#text-fonts), and any [previews](#previews). `windows`, `huds`, and `fullscreens` take definitions or
-the documents `<Window>`, `<Hud>`, `<Fullscreen>`, `raw.ui(...)`, `raw.hud(...)`, and `raw.fullscreen(...)` return.
+the documents `<Inventory>`, `<Hud>`, `<Fullscreen>`, `raw.ui(...)`, `raw.hud(...)`, and `raw.fullscreen(...)` return.
 Lists may nest, so a module default-exporting a fragment or an array of HUDs can be listed as one entry. An entry of the
 wrong kind, such as a HUD in `windows`, is a type error where its type is known and a build error otherwise. Every other
 file under `window/` is an ordinary module, such as one declaring [handles](#handles), that the entry imports.
@@ -26,7 +26,7 @@ export default defineWindows({ sprites: { searchField }, windows: [shop, search]
 ```
 
 Without an entry, every file under `window/` default-exports `raw.ui(...)` or `raw.hud(...)`, or, in a `.tsx` file, a
-[JSX](#jsx-sources) `<Window>`, `<Hud>`, or a fragment of several; the build warns and reads them in path order.
+[JSX](#jsx-sources) `<Inventory>`, `<Hud>`, or a fragment of several; the build warns and reads them in path order.
 
 UIs are written as [JSX](#jsx-sources) from a few [primitives](#primitives), with [handles](#handles) declaring their
 bindings and [`industrial`](#industrial) providing ready-made controls. The function-style [`raw` API](#raw-api) builds
@@ -316,7 +316,7 @@ rpp compiles `.tsx` sources with its own JSX runtime, `rpp:jsx`: each tag calls 
 their `tsconfig.json` `include`. Sources import only Window's components, never a JSX factory.
 
 ```tsx
-import { Box, Text, Window } from "plugin:window/ui";
+import { Box, Inventory, Text } from "plugin:window/ui";
 import { action, collection, selection, text } from "plugin:window/bind";
 import { Button, Collection, Container, Header, Hotbar, Tabs, art } from "plugin:window/theme/industrial";
 
@@ -324,7 +324,7 @@ const category = selection("category", ["all", "gear", "magic"]);
 const products = collection("products", { selectable: true });
 
 export default (
-  <Window name="shop" container="generic_9x6" frame={art.shell} text={{ color: "#ffffff", smallCaps: true }}>
+  <Inventory name="shop" container="generic_9x6" frame={art.shell} text={{ color: "#ffffff", smallCaps: true }}>
     <Header>
       <Text>Foundry Exchange</Text>
     </Header>
@@ -346,7 +346,7 @@ export default (
         Exit
       </Button>
     </Hotbar>
-  </Window>
+  </Inventory>
 );
 ```
 
@@ -401,7 +401,7 @@ Every window is built from a few primitives, which the [`industrial`](#industria
 
 | primitive                                          | `raw` equivalent              | notes                                                                   |
 | -------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| `<Window>`, `<Hud>`                                | `ui`, `hud`                   | roots                                                                   |
+| `<Inventory>`, `<Hud>`                             | `ui`, `hud`                   | roots                                                                   |
 | `<Box>`                                            | `box`                         | flexbox or grid; `frame` is [inline art](#inline-art), `tint` colors it |
 | `<Text>` / `<Text bind>`                           | `text`                        | static text, or dynamic text bound by a `text` handle                   |
 | `<Image art>` / `<Image bind size>`                | `image`                       | art drawn at its own size, or a runtime sprite slot bound by a handle   |
@@ -621,8 +621,8 @@ const s = create({
 - Each primitive takes only the properties it understands, also from styles stored in variables: `<Box>` takes its
   frame, container properties, item properties, and `text`; `<Text>` text and item properties; `<Image>`, `<Region>`,
   and `<Items>` item properties; `<Collection>` also `frame`; `<Switch>` also `text`; `<Case>` and `<Hud>` the box
-  properties except item placement; `<Section>` and `<Window>` `frame` and `text`. A style with `color` on a `<Box>` is
-  a type error. `BoxStyle`, `TextStyle`, `ItemStyle`, and the other `*Style` types name each set.
+  properties except item placement; `<Section>` and `<Inventory>` `frame` and `text`. A style with `color` on a `<Box>`
+  is a type error. `BoxStyle`, `TextStyle`, `ItemStyle`, and the other `*Style` types name each set.
 - `variants({ ... })` marks a group of named styles that a component chooses among. A group is not a style, so it cannot
   be passed to a primitive; pass one of its variants. The names mean nothing to Window: a component declares the ones it
   takes, and the style each must be, with `Variants`:
@@ -641,25 +641,25 @@ function Tab(props: { selected: boolean; style?: Partial<Variants<"base" | "sele
 
 `defineVars` declares vars with their default values, `#rrggbb` colors or numbers. A var stands for its value in styles,
 props, and `shape()` fields, and carries its value's type: a color var is a type error where a number belongs.
-`createTheme(vars, overrides)` overrides some of them, typed by the vars, for the subtree of the `<Window>`, `<Hud>`, or
-`<Box>` whose `theme` it is.
+`createTheme(vars, overrides)` overrides some of them, typed by the vars, for the subtree of the `<Inventory>`, `<Hud>`,
+or `<Box>` whose `theme` it is.
 
 ```tsx
-import { Box, Text, Window, createTheme, defineVars, shape } from "plugin:window/ui";
+import { Box, Inventory, Text, createTheme, defineVars, shape } from "plugin:window/ui";
 
 const colors = defineVars({ face: "#0994c6", text: "#ffffff" });
 const space = defineVars({ pad: 2 });
 const ember = createTheme(colors, { face: "#c0503a" });
 
-<Window name="shop" container="generic_9x6" text={{ color: colors.text }}>
+<Inventory name="shop" container="generic_9x6" text={{ color: colors.text }}>
   <Box frame={shape({ kind: "button", fill: colors.face })} padding={space.pad} />
   <Box theme={ember}>
     <Box frame={shape({ kind: "button", fill: colors.face })} />
   </Box>
-</Window>;
+</Inventory>;
 ```
 
-- `<Window>` and `<Hud>` resolve every var when they are built: each takes its value from the nearest `theme` above
+- `<Inventory>` and `<Hud>` resolve every var when they are built: each takes its value from the nearest `theme` above
   where it is used, or its default. The compiler sees only values, so each resolved art is its own content-hashed art.
 - Inherited `text` styles resolve where the text is, under the text's nearest theme.
 - `derive(get => value)` computes a value from resolved tokens each place it is used; `get` resolves a var under the
@@ -687,7 +687,7 @@ const raised = (fill: Token<Color>) =>
 
 | root                                                 | `raw` equivalent  | notes                                                            |
 | ---------------------------------------------------- | ----------------- | ---------------------------------------------------------------- |
-| `<Window name container frame? bleed? text?>`        | `ui(...)`         | `frame` is drawn first over the GUI grown by `bleed`             |
+| `<Inventory name container frame? bleed? text?>`     | `ui(...)`         | `frame` is drawn first over the GUI grown by `bleed`             |
 | `<Hud name channel? width? height? anchor? offset?>` | `hud(...)`        | children lay out as a column; without a size it fits its content |
 | `<Fullscreen name mode? backdrop?>`                  | `fullscreen(...)` | see [Full-screen windows](#full-screen-windows)                  |
 
@@ -795,12 +795,12 @@ the primitive; a file using both renames one on import.
 ```tsx
 import { Text } from "plugin:window/ui";
 import { action, collection, flag, selection, text } from "plugin:window/bind";
-import { Button, Collection, Container, Hotbar, Tabs, Window, art } from "plugin:window/theme/industrial";
+import { Button, Collection, Container, Hotbar, Inventory, Tabs, art } from "plugin:window/theme/industrial";
 
 const category = selection("category", ["all", "gear", "magic"]);
 const products = collection("products", { selectable: true });
 
-<Window name="shop" container="generic_9x6" title="Foundry Exchange">
+<Inventory name="shop" container="generic_9x6" title="Foundry Exchange">
   <Container frame={art.panel}>
     <Tabs bind={category} span={3}>
       {(value) => <Text>{value}</Text>}
@@ -815,29 +815,29 @@ const products = collection("products", { selectable: true });
       Exit
     </Button>
   </Hotbar>
-</Window>;
+</Inventory>;
 ```
 
-| component                                               | notes                                                                                    |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `Button onClick \| close, enabled?, disabled?`          | `disabled` (`tooltip`, `itemModel`, `frame`) shows while `enabled` is false; no clicks   |
-| `Toggle bind on? off?`                                  | flips a `toggle` handle; `on`/`off` are its states                                       |
-| `Choice bind value selected? unselected?`               | sets a selection to `value`                                                              |
-| `Tabs bind sprite? selectedSprite? tooltip? itemModel?` | one `Choice` per value; children render each value, or are `Tab value tooltip?` elements |
-| `Repeater cell columns rows onClick? item? itemSlot?`   | `onClick` and `item` are shaped `[cells]`; `item` fills the cell's `itemSlot` (1-based)  |
-| `Collection bind`, `Slots span claim?`, `Hotspot`       | industrial slot frames; `Slots claim="all"` blocks clicks on its slots                   |
-| `Window name container title? inventory? frame?`        | the window in industrial's shell; see below                                              |
-| `Prompt name bind onConfirm onBack? label? title?`      | an anvil text prompt in the window; see [Native anvil search](#native-anvil-search)      |
-| `Container`, `Player`, `Hotbar`                         | the slot sections                                                                        |
-| `Header`, `Row`, `Column`, `Grid`, `Center`, `Spacer`   | layout boxes                                                                             |
-| `Show when`                                             | draws its children while a condition holds                                               |
+| component                                                 | notes                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `Button onClick \| close, enabled?, disabled?`            | `disabled` (`tooltip`, `itemModel`, `frame`) shows while `enabled` is false; no clicks   |
+| `Toggle bind on? off?`                                    | flips a `toggle` handle; `on`/`off` are its states                                       |
+| `Choice bind value selected? unselected?`                 | sets a selection to `value`                                                              |
+| `Tabs bind sprite? selectedSprite? tooltip? itemModel?`   | one `Choice` per value; children render each value, or are `Tab value tooltip?` elements |
+| `Repeater cell columns rows onClick? item? itemSlot?`     | `onClick` and `item` are shaped `[cells]`; `item` fills the cell's `itemSlot` (1-based)  |
+| `Collection bind`, `Slots span claim?`, `Hotspot`         | industrial slot frames; `Slots claim="all"` blocks clicks on its slots                   |
+| `Inventory name container title? playerInventory? frame?` | the window in industrial's shell; see below                                              |
+| `Prompt name bind onConfirm onBack? label? title?`        | an anvil text prompt in the window; see [Native anvil search](#native-anvil-search)      |
+| `Container`, `Player`, `Hotbar`                           | the slot sections                                                                        |
+| `Header`, `Row`, `Column`, `Grid`, `Center`, `Spacer`     | layout boxes                                                                             |
+| `Show when`                                               | draws its children while a condition holds                                               |
 
-- `Window` takes the primitive's props except `bleed` and `style`, and places its shell from
+- `Inventory` takes the primitive's props except `bleed` and `style`, and places its shell from
   `containerLayout(container)`: a raised `frame` (default `art.shell`) with corner rivets and a hazard bar along its
   bottom, `title` in a recess along the top edge, a panel under an anvil's input and slots, and a panel under the
-  player's inventory. `inventory={false}` claims the player and hotbar slots instead (so it rejects its own `<Player>`
-  and `<Hotbar>`); an anvil then ends its shell below the slots. That relies on the pack hiding vanilla's anvil art,
-  which any pack with an `<Input>` does. Labels default to white small caps with a shadow.
+  player's inventory. `playerInventory={false}` claims the player and hotbar slots instead (so it rejects its own
+  `<Player>` and `<Hotbar>`); an anvil then ends its shell below the slots. That relies on the pack hiding vanilla's
+  anvil art, which any pack with an `<Input>` does. Labels default to white small caps with a shadow.
 - Controls (`Button`, `Toggle`, `Choice`, `Tabs`, `Repeater` cells) inset their slot cells by 1px, so their face covers
   the 16x16 slot interiors, and center their content in a row (a column in a repeater cell) with centered labels.
   `frame`, `padding`, `gap`, `text`, `tooltip`, and `itemModel` style the face; a state's `frame` or `tooltip` replaces
@@ -1290,13 +1290,13 @@ inventory items are all allowed, since none of them change the title.
 A typical search screen is a title, the input, and buttons on the anvil's three slots. Anvil slots sit at fixed, uneven
 positions, so each button covers one slot and only that slot's 16x16 box takes clicks. A region over the input's slot
 routes its clicks while the input keeps the slot's item, which shows no tooltip. Claiming the player's slots hides their
-items, so the screen ends where the art does. Industrial's `<Window inventory={false}>` claims the player and hotbar
-slots this way, and its `Window` draws the anvil's panel under the input and slots.
+items, so the screen ends where the art does. Industrial's `<Inventory playerInventory={false}>` claims the player and
+hotbar slots this way, and its `Inventory` draws the anvil's panel under the input and slots.
 
-Industrial's `Prompt` is that screen ready-made: an `inventory={false}` anvil `Window` with `<Input bind initial?>`, a
-static `label` left of the field, a back button on the first anvil slot when `onBack` is set, and an `art.buttonAccent`
-confirm button on the third. `back` and `confirm` replace the buttons' content (`"<"` and `"OK"`), `confirmTooltip` sets
-the confirm tooltip, and `children` are drawn after the prompt's own content.
+Industrial's `Prompt` is that screen ready-made: a `playerInventory={false}` anvil `Inventory` with
+`<Input bind initial?>`, a static `label` left of the field, a back button on the first anvil slot when `onBack` is set,
+and an `art.buttonAccent` confirm button on the third. `back` and `confirm` replace the buttons' content (`"<"` and
+`"OK"`), `confirmTooltip` sets the confirm tooltip, and `children` are drawn after the prompt's own content.
 
 ```tsx
 import { Prompt } from "plugin:window/theme/industrial";

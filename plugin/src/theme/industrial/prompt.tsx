@@ -8,10 +8,10 @@ import type { Tooltip } from "../../ui/types.ts";
 import { art } from "./art.ts";
 import { Button } from "./controls.tsx";
 import { Container } from "./layout.tsx";
-import { Window } from "./window.tsx";
-import type { WindowProps } from "./window.tsx";
+import { Inventory } from "./inventory.tsx";
+import type { InventoryProps } from "./inventory.tsx";
 
-export interface PromptProps extends Omit<WindowProps, "container" | "inventory"> {
+export interface PromptProps extends Omit<InventoryProps, "container" | "playerInventory"> {
     /** The `input` handle receiving the typed value. */
     bind: InputHandle;
     initial?: string;
@@ -50,7 +50,7 @@ export function Prompt(props: PromptProps): { windows: WindowDef[] } {
     const { input } = containerLayout("anvil");
     const labelX = 10;
     return (
-        <Window {...rest} container="anvil" inventory={false}>
+        <Inventory {...rest} container="anvil" playerInventory={false}>
             {label === undefined || label === "" ? null : (
                 <Text x={labelX} y={input.y + 4} width={input.x - 5 - labelX} color="#bceeff">
                     {label}
@@ -68,6 +68,6 @@ export function Prompt(props: PromptProps): { windows: WindowDef[] } {
                 </Button>
             </Container>
             {children}
-        </Window>
+        </Inventory>
     ) as unknown as { windows: WindowDef[] };
 }

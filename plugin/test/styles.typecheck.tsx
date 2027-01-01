@@ -9,12 +9,12 @@ import {
     Collection,
     Hud,
     Image,
+    Inventory,
     Items,
     Region,
     Section,
     Switch,
     Text,
-    Window,
 } from "../src/ui/components.ts";
 
 const colors = defineVars({ face: "#0994c6", text: "#ffffff" });
@@ -56,7 +56,7 @@ const s = create({
 
 const wide = Math.random() > 0.5;
 const styled = (
-    <Window name="styled" container="generic_9x3" theme={ember} style={{ text: { color: colors.text } }}>
+    <Inventory name="styled" container="generic_9x3" theme={ember} style={{ text: { color: colors.text } }}>
         <Section of="container" style={{ frame: raised(colors.face) }}>
             <Box style={[s.tab.base, wide && s.wide, null]} theme={roomy}>
                 <Text style={[s.label, s.centered]}>Buy</Text>
@@ -71,7 +71,7 @@ const styled = (
         </Section>
         <Image art={raised(colors.face)} style={s.item} />
         <Text color={colors.text}>Hi</Text>
-    </Window>
+    </Inventory>
 );
 const themedHud = <Hud name="hud" theme={ember} style={{ padding: 2, frame: raised(colors.face) }} />;
 void [styled, themedHud];

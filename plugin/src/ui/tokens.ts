@@ -34,7 +34,7 @@ export type ThemeOverrides<V> = { readonly [K in keyof V]?: V[K] extends Var<inf
 const VAR: unique symbol = Symbol("window.var");
 const THEME: unique symbol = Symbol("window.theme");
 
-/** A theme from `createTheme`: overrides of some vars for the subtree of the `Window`, `Hud`, or `Box` taking it. */
+/** A theme from `createTheme`: overrides of some vars for the subtree of the `Inventory`, `Hud`, or `Box` taking it. */
 export interface VarTheme {
     readonly [THEME]: ReadonlyMap<VarData, unknown>;
 }
@@ -65,7 +65,7 @@ function token<T>(data: VarData): Var<T> {
     return Object.freeze({
         [VAR]: data,
         toJSON(): never {
-            throw new Error(`var \`${data.name}\` was not resolved; use it inside a Window or Hud`);
+            throw new Error(`var \`${data.name}\` was not resolved; use it inside a window or HUD`);
         },
     }) as unknown as Var<T>;
 }
@@ -87,7 +87,7 @@ export function defineVars<const T extends Record<string, VarValue>>(defaults: T
     return Object.freeze(out) as Vars<T>;
 }
 
-/** A theme overriding some of `vars`; pass it to the `theme` prop of a `Window`, `Hud`, or `Box`. */
+/** A theme overriding some of `vars`; pass it to the `theme` prop of an `Inventory`, `Hud`, or `Box`. */
 export function createTheme<V extends Record<string, Var<Color> | Var<number>>, O extends ThemeOverrides<V>>(
     vars: V,
     overrides: O & { readonly [K in keyof O]: K extends keyof V ? O[K] : never },

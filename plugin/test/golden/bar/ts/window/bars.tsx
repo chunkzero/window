@@ -1,4 +1,4 @@
-import { Bar, Box, Hud, Switch, Text, Window, shape } from "plugin:window/ui";
+import { Bar, Box, Hud, Inventory, Switch, Text, shape } from "plugin:window/ui";
 import { flag, fraction, tint } from "plugin:window/bind";
 
 const tone = tint("tone", { ok: "#3ddc84", warn: "#ffb020", danger: "#ff4d4d" });
@@ -13,7 +13,7 @@ const capsule = shape({ kind: "panel", fill: "#ffffff", border_color: "#b0b0b0",
 // Bars in a window and in a shader-placed HUD: plain, tinted by a handle or a fixed color, and in a switch case.
 export default (
     <>
-        <Window name="furnace" container="generic_9x3">
+        <Inventory name="furnace" container="generic_9x3">
             <Box x={8} y={18} gap={2}>
                 <Bar bind={fraction("progress")} width={100} height={6} fill={fill} track={track} tint={tone} />
                 <Bar bind={fraction("fuel")} width={24} height={5} fill={capsule} tint="#ff8040" />
@@ -21,7 +21,7 @@ export default (
                     {{ true: <Bar bind={charge.at(1)} width={9} height={2} fill={fill} />, false: null }}
                 </Switch>
             </Box>
-        </Window>
+        </Inventory>
 
         <Hud name="vitals" anchor="bottom" offset={[0, -60]} gap={2}>
             <Text>Health</Text>

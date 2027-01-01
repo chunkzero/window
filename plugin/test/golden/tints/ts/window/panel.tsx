@@ -1,4 +1,4 @@
-import { Box, Case, Hud, Image, Switch, Text, Window } from "plugin:window/ui";
+import { Box, Case, Hud, Image, Inventory, Switch, Text } from "plugin:window/ui";
 import { flag, sprite, text } from "plugin:window/bind";
 
 import { dot, pill, plate, tone } from "./art.ts";
@@ -6,7 +6,7 @@ import { dot, pill, plate, tone } from "./art.ts";
 // Tinted art among untinted art and text, in a window and in a shader-placed HUD.
 export default (
     <>
-        <Window name="panel" container="generic_9x3" frame={plate}>
+        <Inventory name="panel" container="generic_9x3" frame={plate}>
             <Box x={8} y={18} direction="row" gap={4} align="center">
                 <Box frame={pill} tint="#4080ff" padding={3}>
                     <Text color="#ffffff">Fixed</Text>
@@ -25,7 +25,7 @@ export default (
                     <Case value="false" />
                 </Switch>
             </Box>
-        </Window>
+        </Inventory>
 
         <Hud name="wave" anchor="bottom" offset={[0, -60]} text={{ color: tone, shadow: true }}>
             <Box frame={pill} tint={tone} padding={3} direction="row" gap={3} align="center">

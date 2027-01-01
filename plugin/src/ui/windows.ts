@@ -8,7 +8,7 @@ import type { Art, TextFont } from "./types.ts";
  * may nest, so a default-exported fragment or array can be listed as one entry.
  */
 export interface WindowsDefinition {
-    /** `<Window>` and `ui()` documents, or window definitions. */
+    /** `<Inventory>` and `ui()` documents, or window definitions. */
     windows?: readonly unknown[];
     /** `<Hud>` and `hud()` documents, or HUD definitions. */
     huds?: readonly unknown[];

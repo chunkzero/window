@@ -99,7 +99,7 @@ export interface SwitchStyle extends ItemStyle {
 export interface CollectionStyle extends ItemStyle {
     frame?: ArtRef;
 }
-/** Style properties of `<Section>`, `<Window>`, and the raw `ui` and `hud`. */
+/** Style properties of `<Section>`, `<Inventory>`, and the raw `ui` and `hud`. */
 export interface SectionStyle {
     frame?: ArtRef;
     text?: TextProps;

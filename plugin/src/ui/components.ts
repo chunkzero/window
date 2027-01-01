@@ -252,7 +252,7 @@ export interface SectionOfProps extends SectionProps {
     of: SlotSection;
 }
 
-export interface WindowProps extends DebugProps {
+export interface InventoryProps extends DebugProps {
     name: string;
     container: ContainerKind;
     bleed?: Insets;
@@ -348,7 +348,7 @@ function renderNodes(children: Child): RenderNode[] {
 function nodes(children: Child): Element[] {
     return renderNodes(children).map((node) => {
         if (!("type" in node) || node.type === "case") {
-            throw new Error("Window/Hud/Fullscreen roots belong in fragments, and <Case> inside <Switch>");
+            throw new Error("Inventory/Hud/Fullscreen roots belong in fragments, and <Case> inside <Switch>");
         }
         return node;
     });
@@ -640,9 +640,9 @@ export function Input(props: InputProps): Element {
 }
 
 /** A container window. Default-export it from a `.tsx` file under `window/`. */
-export function Window(input: WindowProps): { windows: WindowDef[] } {
-    const props = withStyle(input, STYLE_KEYS.section!, "Window");
-    requireName(props.name, "Window");
+export function Inventory(input: InventoryProps): { windows: WindowDef[] } {
+    const props = withStyle(input, STYLE_KEYS.section!, "Inventory");
+    requireName(props.name, "Inventory");
     const def = clean({
         name: props.name,
         container: props.container,

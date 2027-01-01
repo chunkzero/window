@@ -5,12 +5,12 @@ import {
     Collection,
     Container,
     Hotbar,
+    Inventory,
     Player,
     Row,
     Show,
     Tabs,
     Toggle,
-    Window,
     art,
 } from "plugin:window/theme/industrial";
 
@@ -67,7 +67,7 @@ function LampToggle(props: { bind: ToggleHandle; title: string; tooltip: string 
 const { player } = containerLayout("generic_9x6").sections;
 
 export default (
-    <Window name="shop" container="generic_9x6" title="Foundry Exchange">
+    <Inventory name="shop" container="generic_9x6" title="Foundry Exchange">
         <Row x={52} y={player.bounds.y - 8} gap={4}>
             {Array.from({ length: 8 }, () => (
                 <Image art={ventSlot} />
@@ -167,5 +167,5 @@ export default (
                 Exit
             </Button>
         </Hotbar>
-    </Window>
+    </Inventory>
 );

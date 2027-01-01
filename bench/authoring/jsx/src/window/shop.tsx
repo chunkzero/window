@@ -1,4 +1,4 @@
-import { Box, Image, Text, Window, derive, texture } from "plugin:window/ui";
+import { Box, Image, Inventory, Text, derive, texture } from "plugin:window/ui";
 import { action, collection, flag, selection, sprite, text, toggle } from "plugin:window/bind";
 import type { ToggleHandle } from "plugin:window/bind";
 import {
@@ -70,7 +70,7 @@ const rivets: [number, number][] = [
 ];
 
 export default (
-    <Window
+    <Inventory
         name="shop"
         container="generic_9x6"
         frame={art.shell}
@@ -165,5 +165,5 @@ export default (
                 Exit
             </Button>
         </Hotbar>
-    </Window>
+    </Inventory>
 );

@@ -86,7 +86,7 @@ function isFields(value: unknown): value is Fields {
 }
 
 /**
- * The one window, HUD, or full-screen window `value` defines: a `<Window>`, `<Hud>`, `<Fullscreen>`, `ui()`, `hud()` or
+ * The one window, HUD, or full-screen window `value` defines: an `<Inventory>`, `<Hud>`, `<Fullscreen>`, `ui()`, `hud()` or
  * `fullscreen()` document, or a bare window or HUD definition.
  */
 function target(value: unknown): Preview["target"] {
@@ -106,7 +106,7 @@ function target(value: unknown): Preview["target"] {
         }
     }
     throw new Error(
-        "preview() takes one window, HUD, or full-screen window: a <Window>, <Hud>, <Fullscreen>, ui(), hud() or " +
+        "preview() takes one window, HUD, or full-screen window: an <Inventory>, <Hud>, <Fullscreen>, ui(), hud() or " +
             "fullscreen() document, or a window or HUD definition",
     );
 }
