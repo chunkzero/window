@@ -7,12 +7,13 @@ path.
 
 `window/index.ts` (or `window/index.tsx`) is the entry: it default-exports
 `defineWindows({ windows, huds, fullscreens, sprites, fonts, previews })`, imported from `plugin:window/ui`, listing
-every window, HUD, and [full-screen window](#full-screen-windows) of the pack, the [sprite catalog](#sprite-catalog),
-the [text fonts](#text-fonts), and any [previews](#previews). `windows`, `huds`, and `fullscreens` take definitions or
-the documents `<Inventory>`, `<Hud>`, `<Fullscreen>`, `raw.ui(...)`, `raw.hud(...)`, and `raw.fullscreen(...)` return.
-Lists may nest, so a module default-exporting a fragment or an array of HUDs can be listed as one entry. An entry of the
-wrong kind, such as a HUD in `windows`, is a type error where its type is known and a build error otherwise. Every other
-file under `window/` is an ordinary module, such as one declaring [handles](#handles), that the entry imports.
+every window, [dialog](#dialogs), HUD, and [full-screen window](#full-screen-windows) of the pack, the
+[sprite catalog](#sprite-catalog), the [text fonts](#text-fonts), and any [previews](#previews). Dialogs go in
+`windows`. `windows`, `huds`, and `fullscreens` take definitions or the documents `<Inventory>`, `<Dialog>`, `<Hud>`,
+`<Fullscreen>`, `raw.ui(...)`, `raw.hud(...)`, and `raw.fullscreen(...)` return. Lists may nest, so a module
+default-exporting a fragment or an array of HUDs can be listed as one entry. An entry of the wrong kind, such as a HUD
+in `windows`, is a type error where its type is known and a build error otherwise. Every other file under `window/` is
+an ordinary module, such as one declaring [handles](#handles), that the entry imports.
 
 ```ts
 import { defineWindows } from "plugin:window/ui";
@@ -26,7 +27,8 @@ export default defineWindows({ sprites: { searchField }, windows: [shop, search]
 ```
 
 Without an entry, every file under `window/` default-exports `raw.ui(...)` or `raw.hud(...)`, or, in a `.tsx` file, a
-[JSX](#jsx-sources) `<Inventory>`, `<Hud>`, or a fragment of several; the build warns and reads them in path order.
+[JSX](#jsx-sources) `<Inventory>`, `<Dialog>`, `<Hud>`, or a fragment of several; the build warns and reads them in path
+order.
 
 UIs are written as [JSX](#jsx-sources) from a few [primitives](#primitives), with [handles](#handles) declaring their
 bindings and [`industrial`](#industrial) providing ready-made controls. The function-style [`raw` API](#raw-api) builds
@@ -60,6 +62,7 @@ window({
   experimental: { anvilUpdates: true },
   size: { report: true, budget: 3_000_000 },
   previews: { output: "build/previews" },
+  clientAssets: "minecraft/client.jar",
   kotlin: { package: "com.example.generated", output: "src/main/kotlin/generated", target: "minestom" },
 });
 ```
@@ -75,6 +78,8 @@ window({
 - `size.budget`: a positive byte count. A build whose output exceeds it fails, stating the budget, the total, the
   overage, and the breakdown. Omitted means no limit.
 - `previews.output`: the directory, relative to the project root, that [previews](#previews) are written to.
+- `clientAssets`: your own copy of the Minecraft client, as in [`previews.assets`](#the-real-minecraft-font-and-items),
+  which defaults to it. A [dialog](#dialogs) that shows vanilla items needs it.
 - `kotlin`: generate Kotlin bindings into `output`; `target` is `minestom` or `agnostic`.
 - `blood: { namespace, output }`: generate Blood for bloodyhell servers into `output`; see
   [Blood and bloodyhell](BLOOD.md). It can be set together with `kotlin`.
@@ -201,7 +206,7 @@ Each entry's value is typed by its handle, and a handle the entry omits takes it
 | `tint`       | one of its palette entry names       | its first palette entry                    |
 | `fraction`   | a number from 0 to 1                 | `1`: the bar is full                       |
 | `sprite`     | a catalog sprite name, of its `only` | no sprite                                  |
-| `items`      | an item id, or whether it holds one  | `true`: some item                          |
+| `items`      | an item, or whether it holds one     | `true`: some item                          |
 | `collection` | `{ count?, items?, selected? }`      | every cell holds an item; none is selected |
 | `input`      | the typed string                     | the input's `initial`                      |
 
@@ -252,11 +257,12 @@ preview(shop, [
 ]);
 ```
 
-`items` fills the collection's leading cells and sets its `count` unless you give one. An item id is the name of an item
-definition (`assets/<namespace>/items/<name>.json`), in the `minecraft` namespace when it names none. The pack's own
-definitions, models and textures come first, so custom items work too; list a plugin that generates them before Window.
-An id that neither has fails the build. Items are drawn at the preview's `scale`, as the client draws a plain, unused
-one at that GUI scale, except that:
+`items` fills the collection's leading cells and sets its `count` unless you give one. An item is an id, or
+`{ item, count }`; only [dialogs](#dialogs) draw the count. An item id is the name of an item definition
+(`assets/<namespace>/items/<name>.json`), in the `minecraft` namespace when it names none. The pack's own definitions,
+models and textures come first, so custom items work too; list a plugin that generates them before Window. An id that
+neither has fails the build. Items are drawn at the preview's `scale`, as the client draws a plain, unused one at that
+GUI scale, except that:
 
 - items the client draws in code keep the outline: chests, shulker boxes, banners, shields, heads, decorated pots,
   conduits, and copper golem statues;
@@ -401,7 +407,7 @@ Every window is built from a few primitives, which the [`industrial`](#industria
 
 | primitive                                          | `raw` equivalent              | notes                                                                   |
 | -------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| `<Inventory>`, `<Hud>`                             | `ui`, `hud`                   | roots                                                                   |
+| `<Inventory>`, `<Dialog>`, `<Hud>`                 | `ui`, `hud`                   | roots                                                                   |
 | `<Box>`                                            | `box`                         | flexbox or grid; `frame` is [inline art](#inline-art), `tint` colors it |
 | `<Text>` / `<Text bind>`                           | `text`                        | static text, or dynamic text bound by a `text` handle                   |
 | `<Image art>` / `<Image bind size>`                | `image`                       | art drawn at its own size, or a runtime sprite slot bound by a handle   |
@@ -446,7 +452,7 @@ A section cell spans its slots' 18x18 boxes, while a control's face covers their
 
 With the plugin option `coreShaders: { hover: true }`, the client draws an outline or authored art over a region while
 the cursor is over one of its slots. Vanilla highlights only the single hovered slot, which
-`vanilla: { slotHighlight: false }` removes. This option is for container windows:
+`vanilla: { slotHighlight: false }` removes. This option is for container windows and [dialogs](#dialogs):
 [full-screen windows](#full-screen-windows) outline their controls without it, with the same `hover` prop and default
 but none of the limits below.
 
@@ -688,6 +694,7 @@ const raised = (fill: Token<Color>) =>
 | root                                                 | `raw` equivalent  | notes                                                            |
 | ---------------------------------------------------- | ----------------- | ---------------------------------------------------------------- |
 | `<Inventory name container frame? bleed? text?>`     | `ui(...)`         | `frame` is drawn first over the GUI grown by `bleed`             |
+| `<Dialog name>`                                      | `ui(...)`         | see [Dialogs](#dialogs)                                          |
 | `<Hud name channel? width? height? anchor? offset?>` | `hud(...)`        | children lay out as a column; without a size it fits its content |
 | `<Fullscreen name mode? backdrop?>`                  | `fullscreen(...)` | see [Full-screen windows](#full-screen-windows)                  |
 
@@ -731,6 +738,71 @@ applies to windows and every HUD. Text is not limited this way and may continue 
 HUD is not limited by where the actionbar sits: with the default `sourceBottom` of 59, row 0 is baked 72 px above the
 bottom of the GUI (59 plus Minecraft's 13 px actionbar inset), and rows from 72 on are baked below the screen edge,
 which the client still draws once the shader has moved them.
+
+### Dialogs
+
+`<Dialog name>` lays its children out on a 388x170 canvas drawn in Minecraft's own dialog screen, more than twice the
+width of a chest. Its children lay out as a column in a root box that fills the canvas and takes box props such as
+`gap`, `align`, `frame`, `text`, and `theme`. List it in `defineWindows({ windows })`.
+
+```tsx
+<Dialog name="market" text={{ color: "#ffffff", shadow: true }}>
+  <Row height={17}>
+    <Tabs bind={category} width={58} height={17}>
+      {(value) => labels[value]}
+    </Tabs>
+  </Row>
+  <Row grow={1} margin={{ top: 10 }} gap={8}>
+    <Collection bind={products} columns={3} rows={2} size={32} gap={2} models={productModels} />
+    <Column frame={art.panel} grow={1} padding={8} gap={6}>
+      <Items bind={selected} size={64} models={productModels} />
+      <Text bind={price} width={120} />
+      <Button onClick={buy} enabled={canBuy} width={120} height={20} tooltip="Buy one">
+        Buy
+      </Button>
+    </Column>
+  </Row>
+  <Footer width={150} frame={art.button}>
+    Back
+  </Footer>
+</Dialog>
+```
+
+Text, images, bars, switches, tints, regions, [hovers](#hover), tooltips, `toggle` and `selection` state, and the
+[industrial](#industrial) controls work as in an inventory window, and the generated view is a window view. What
+differs:
+
+- **No slots**: `<Section>`, `slots`, and `pattern` are build errors. Regions lie at any pixel, so give controls a
+  `width` and `height`, or let them fill a box. Two that overlap are a build error, except in cases that exclude each
+  other; a region under items takes their clicks, as over slots.
+- **Items**: `<Items>` shows one stack and `<Collection>` a grid of `columns` by `rows`, `gap` pixels apart. `size` is
+  the side of each item in pixels, 16 by default. The pack draws them, so each element lists the `models` it can show: a
+  stack's `item_model`, which is its item's id unless the server sets another. A stack with any other model leaves its
+  cell empty, and the runtime warns once. Definitions come from the pack or from [`clientAssets`](#plugin-options). A
+  `<Repeater item>` takes `models` too.
+- **Look of items**: counts are drawn, except in rows 0 to 16. There is no enchantment glint or durability bar, and what
+  a model reads from its stack, such as dye, potion colors, or armor trims, shows its default. Player heads work, but
+  all heads on a page show the skin of the first.
+- **Clicks**: only a plain click. Action handlers get no `Click`; right clicks, shift, and the scroll wheel never reach
+  the server.
+- **Rows 17 to 26 take no clicks**, since the client leaves a gap there. Art and text may cross it; a region or an item
+  that does is a build error.
+- **Bound text is always cut to its width** with an ellipsis, and nothing may leave the canvas: a longer line would
+  break the page.
+- **No text input**: open an `<Inventory container="anvil">` for that.
+
+`<Footer width>` draws the button under the canvas, which the client keeps at the bottom of the screen. It is 20 pixels
+high and up to 388 wide, and its children are centered by default; they may be text, art, and live values, but nothing
+to click. Clicking it closes the dialog, as Escape does. Without a `<Footer>` there is a button one pixel wide that
+draws nothing.
+
+With `coreShaders.hover`, the pack also hides the white frame that the client draws around the part of a dialog clicked
+last. Without it, that frame is visible.
+
+The page needs a GUI at least 403 pixels wide and 236 high: a narrower one cuts off its right side, and a lower one
+scrolls. Every change sends the whole page again, at most once per tick, so avoid values that change every tick.
+
+The server side is in the README's [Dialogs](../README.md#dialogs).
 
 ### Full-screen windows
 

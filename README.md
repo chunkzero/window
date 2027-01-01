@@ -4,12 +4,14 @@ Custom Minecraft UIs for [Minestom](https://minestom.net) and [bloodyhell](https
 servers, with no client mods.
 
 You describe a UI in TypeScript. Window compiles it into resource-pack fonts and shaders that vanilla clients draw
-through the inventory title and HUD, and generates a typed Kotlin view for each window. You implement the view on the
-server. If you rename a button in the UI, the server code stops compiling instead of breaking at runtime.
+through the inventory title, the dialog screen, and the HUD, and generates a typed Kotlin view for each window. You
+implement the view on the server. If you rename a button in the UI, the server code stops compiling instead of breaking
+at runtime.
 
 Inventory UIs support real items, scrolling collections, paging, toggles, choices, tooltips, and native anvil text
-input. HUDs are positioned with core shaders and rendered by the server whenever it wants to update them. Full-screen
-windows are drawn over the whole screen with no screen open, and the player aims a cursor by turning.
+input. Dialogs draw the same controls on a larger canvas, with items at any size. HUDs are positioned with core shaders
+and rendered by the server whenever it wants to update them. Full-screen windows are drawn over the whole screen with no
+screen open, and the player aims a cursor by turning.
 
 > [!WARNING]
 >
@@ -147,8 +149,8 @@ Confirm(MyHost(player)) { buySword(player) }.open()
 To write a host, see [Hosts](docs/ARCHITECTURE.md#hosts).
 
 Servers in Blood on [bloodyhell](https://github.com/chunkzero/bloodyhell) use the plugin's `blood` option instead of
-`kotlin`, and a runtime of their own. It covers inventory windows, anvil input, and HUDs, but not full-screen windows.
-See [Blood and bloodyhell](docs/BLOOD.md). The rest of this page is about Kotlin.
+`kotlin`, and a runtime of their own. It covers inventory windows, anvil input, dialogs, and HUDs, but not full-screen
+windows. See [Blood and bloodyhell](docs/BLOOD.md). The rest of this page is about Kotlin.
 
 Window is not thread-safe. Open window views and write their `state` only on the thread that serves the player, such as
 Minestom's event handlers and `player.scheduler()`; Window schedules window re-renders on that thread too.
@@ -197,6 +199,36 @@ You own the rest:
 - Creating the boss bar or sidebar, showing it to players, and hiding it again.
 - Per-player state and cleanup, such as stopping the resend task when the player leaves.
 - Threading: a `HudView` or `HudStack` is not thread-safe, so render it from one thread at a time.
+
+## Dialogs
+
+A [`<Dialog>`](docs/AUTHORING.md#dialogs) is a window drawn in Minecraft's dialog screen instead of a container. Its
+view is used like any other:
+
+```kotlin
+class Market(player: Player) : MarketView(player) {
+    private var bought by state(0)
+
+    override fun price(): Component = Component.text("$bought bought")
+
+    override fun onBuy() {
+        bought++
+    }
+}
+
+Market(player).open()
+```
+
+- Opening a dialog replaces the player's open window, and the other way round.
+- A change to what it draws replaces the page at the end of the tick, without moving the cursor.
+- Escape and the footer both close it, and `onClose` runs once. An update sent before the server learned of it can show
+  the page again for a moment; the server then closes it. That close also takes away a screen the player opened within
+  the same round trip, such as chat.
+- Clicks that are not from the open dialog are ignored.
+- It needs the pack, like every window. A player without it sees boxes in place of the page.
+
+To turn an inventory window into a dialog, change its root to `<Dialog name>`, lay it out without `<Section>`s, list the
+`models` of its items, and drop the `Click` parameter of its action handlers.
 
 ## Full-screen windows
 
@@ -299,6 +331,8 @@ The compiler still emits packs for older clients; the glyph metrics are the same
 | 89 to 103   | 26.3, snapshots  | yes                       | no                | no                                       |
 | 85 to 88    | 26.2 (88)        | yes                       | yes               | yes                                      |
 | 9 to 84     | 26.1.x and older | yes                       | yes               | no                                       |
+
+Dialogs are built for 26.4.1 and have not been tried on older clients.
 
 Core shaders fit one row of the table, so a pack that uses them needs a build per client version; for a `pack.format`
 range they are generated for its `max`. Serving older clients also requires a server that speaks their protocol; the

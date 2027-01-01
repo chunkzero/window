@@ -521,6 +521,47 @@ Notes:
 - Generated Kotlin is deterministic: files use stable iteration order, fixed headers, and `\n` endings. Legacy JSON
   serializers should keep sorted keys so identical inputs stay byte-identical.
 
+## Dialogs
+
+A window whose `surface.kind` is `dialog` has a `surface.dialog`, and its slots are all in the `container` area: slot
+`i` is `cells[i]`. The screen is a `minecraft:notice` with two bodies and `after_action: "none"`:
+
+```jsonc
+"surface": {
+  "kind": "dialog",
+  "container": "dialog",
+  "size": [388, 170],
+  "title_origin": [-1, 4],
+  "dialog": {
+    "top": { "width": 398, "end": "…" }, // a plain_message: the title, the hits of cells that are `above`, and `end`
+    "main": { "width": 395, "end": "…" }, // the description of an item body: the other hits, the counts, and `end`
+    "scene": "window:dialog/market", // the item_model of that body's item; absent when no cell shows items
+    "cells": [
+      { "x": 4, "y": 1, "width": 40, "height": 16, "lead": "…", "hit": "…", "above": true }, // a region
+      {
+        "x": 300, "y": 100, "width": 32, "height": 32, "lead": "…",
+        "hit": "…",
+        "models": ["minecraft:diamond"],
+        "count": { "right": 331, "font": "window:y94" },
+      },
+    ],
+    "footer": { "width": 150, "origin": [194, 182], "static": "…", "layers": [] }, // absent without a <Footer>
+  },
+},
+```
+
+- Every text here advances by nothing, except `end`, which advances by exactly the width of the body's line. The client
+  centers and wraps lines, so nothing else may move the cursor.
+- `hit` is invisible. The runtime sends it with the cell's click action and the tooltip of its stack, in the order of
+  `cells`: the client gives a click to the last one under the mouse. A cell without a stack gets none. `lead` holds the
+  spacers before it and must not carry the click, since the client finds spacers under the mouse too.
+- The scene's stack names each cell's item model in `custom_model_data.strings`, at the cell's index, and an empty
+  string draws nothing. Its `profile` is the skin of every player head.
+- `count` places the stack's count, when above 1, ending `right` pixels from the start of the main line.
+- The button is the notice's `action`, one pixel wide without a `footer`. Its label starts at `footer.origin`, from
+  which the footer's `layers` and `static` are placed; they are not in the window's `layers`. Its action also runs on
+  Escape, so the host closes the screen whenever it receives it.
+
 ## Hovers
 
 `regions.*.hover` leads the title of the region's hitbox item's tooltip, filling its slots even without `hitbox`, and

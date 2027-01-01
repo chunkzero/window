@@ -96,6 +96,11 @@ An export contains:
 No network destination or automatic uploader exists. The inspector retains only bounded in-memory histories, and
 disconnecting clears negotiated server frames.
 
+## Dialogs
+
+A [dialog](AUTHORING.md#dialogs) is reported like an inventory window, with the art and text of its footer as layers
+after its own. The glyphs that take its clicks, and its items, are not layers.
+
 ## Adding a regression fixture
 
 `just mc-validation` builds this inspector with its optional validation extension. The extension is enabled by
