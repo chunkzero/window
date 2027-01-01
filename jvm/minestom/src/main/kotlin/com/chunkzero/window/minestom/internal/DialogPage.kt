@@ -28,6 +28,8 @@ internal data class DialogPage(
     val footer: Component?,
     /** The stack of every cell. */
     val stacks: List<ItemStack>,
+    /** The URL each cell of a link opens, or `null` for nothing. */
+    val links: Map<Int, String?>,
 )
 
 /**
@@ -77,9 +79,14 @@ internal fun dialog(
             page.title,
             page.stacks.mapIndexed { index, stack ->
                 if (stack.isAir) return@mapIndexed null
-                val payload = MinestomAdventure.wrapNbt(clicks.payload(index))
+                val click =
+                    if (index in page.links) {
+                        page.links[index]?.let { ClickEvent.openUrl(it) }
+                    } else {
+                        ClickEvent.custom(DialogClicks.KEY, MinestomAdventure.wrapNbt(clicks.payload(index)))
+                    }
                 val count = if (models[index].isEmpty()) 1 else stack.amount()
-                DialogCell(ClickEvent.custom(DialogClicks.KEY, payload), tooltip(stack), count)
+                DialogCell(click, tooltip(stack), count)
             },
         )
     val scene = DialogBody.PlainMessage(texts.main, entry.main.width)

@@ -118,6 +118,9 @@ public abstract class DepotView(protected val player: Player) : WindowView<ItemS
     /** Render the `train` text. */
     protected abstract fun train(): Component
 
+    /** The http or https URL a click on `train_page` opens, or `null` for none. */
+    protected abstract fun trainPage(): String?
+
     final override fun WindowScope<ItemStack>.bind() {
         slot("balance") { balance() }
         switch("can_load") { canLoad().toString() }
@@ -215,6 +218,7 @@ public abstract class DepotView(protected val player: Player) : WindowView<ItemS
         }
         slot("status") { status() }
         slot("train") { train() }
+        link("train_page") { trainPage() }
     }
 
     public companion object {

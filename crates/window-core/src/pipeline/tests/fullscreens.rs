@@ -151,6 +151,9 @@ fn rejects_items_runtime_sprites_and_hitbox_models() {
     let live = json!({ "type": "region", "width": 20, "height": 20, "tooltip": { "kind": "tooltip", "id": "offer" } });
     let error = reject(live).to_string();
     assert!(error.contains("has a live tooltip, which only container windows and dialogs support"), "{error}");
+    let link = json!({ "type": "region", "width": 20, "height": 20, "on_click": { "kind": "link", "id": "store" } });
+    let error = reject(link).to_string();
+    assert!(error.contains("opens a link, which only dialogs support"), "{error}");
     let error = reject(sprite).to_string();
     assert!(
         error.contains("cannot contain runtime sprite slot `icon`: full-screen windows draw no runtime"),

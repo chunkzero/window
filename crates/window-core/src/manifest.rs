@@ -504,6 +504,9 @@ pub struct RegionEntry {
     /// The runtime action, such as `window:close`, run when no handler is bound to [`Self::action`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_action: Option<String>,
+    /// The name of the binding that returns the web page a click opens, instead of [`Self::action`]. Only in dialogs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
     /// The hitbox item filling [`Self::filled_slots`]; absent leaves them empty unless [`Self::hover`] is present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hitbox: Option<Hitbox>,

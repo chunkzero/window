@@ -122,7 +122,7 @@ fn validate_regions(window: &WindowEntry, paths: &CasePaths, claims: &mut SlotCl
         let owner = format!("region `{name}`");
         claims.fill(&owner, path, region.filled_slots(), report);
         validate_fill_slots(claims.window_name, name, region, report);
-        if region.action.is_some() {
+        if region.action.is_some() || region.link.is_some() {
             for slot in &region.slots {
                 claims.route(*slot, path, &owner, report);
             }

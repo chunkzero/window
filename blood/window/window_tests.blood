@@ -194,7 +194,7 @@ test "a dialog's page has its items, clicks and footer" {
         x.lore = [mc.Text.of("Shines")]
     }
     let p = dialog([gem], "b")
-    let n = page(p).nbt(p.title, p.items, 7)
+    let n = page(p).nbt(p.title, p.items, p.links, 7)
     let (top, scene, main) = (dig(n, ["body", "0", "contents", "extra"]), dig(n, ["body", "1", "item", "components"]), dig(n, ["body", "1", "description", "contents", "extra"]))
     let (.List(above), .List(over)) = (top, main) else { return assert false }
     assert dig(above[above.len() - 2], ["text"]) == .Str("T") && dig(above[above.len() - 1], ["text"]) == .Str("\n")
@@ -216,6 +216,42 @@ test "a dialog's page has its items, clicks and footer" {
     let footer = page(p).footer.to_plain()
     assert footer.contains("\u{e001}") && footer.contains("Leave") && footer.contains(space(STEPS[..], 6))
     for part in [dig(n, ["body", "0", "contents"]), dig(n, ["body", "1", "description", "contents"]), dig(n, ["action"]), dig(n, ["title"])] { assert holds_compounds(part) }
+}
+
+/// A dialog whose first two cells open `url`, the second with an item, and whose third buys something.
+priv fn linked(url: Option<str>) -> Painted {
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, title_end: "", cells: [DialogCell { hit: "A" }, DialogCell { hit: "B", models: ["s:gem"] }, DialogCell { hit: "C" }] })
+    d.item([.Window(1)], bloodyhell.Stack.of(mc.item.PAPER).with { x => x.model = .Some("s:gem") })
+    d.hitbox([.Window(0), .Window(2)], [mc.Text.of("Tip")])
+    d.press([.Window(2)], "buy")
+    d.link([.Window(0), .Window(1), .Window(2)], "store", url)
+    d.press([.Window(0)], "late")
+    d.done()
+}
+
+priv fn over(p: Painted) -> mc.Nbt { dig(page(p).nbt(p.title, p.items, p.links, 7), ["body", "1", "description", "contents", "extra"]) }
+
+test "a link's cells open its page, and the server takes no clicks on them" {
+    let p = linked(.Some("https://example.com/store?from=game"))
+    for cell in ["1", "3"] {
+        let event = dig(over(p), [cell.clone(), "click_event"])
+        assert dig(event, ["action"]) == .Str("open_url") && dig(event, ["url"]) == .Str("https://example.com/store?from=game") && event.get_view("payload").is_none()
+    }
+    assert dig(over(p), ["5", "click_event", "payload"]) == .Ints([7, 2])
+    assert !p.presses.contains(.Window(0)) && !p.presses.contains(.Window(1)) && p.presses.contains(.Window(2)) && p.bad_links.is_empty()
+    // One that isn't a web page counts as none, which leaves the tooltip.
+    let cases: Vec<(Option<str>, u64)> = [(.None, 0), (.Some("store"), 1)]
+    for (url, bad) in cases {
+        let p = linked(url)
+        let hit = dig(over(p), ["1"])
+        assert hit.get_view("click_event").is_none() && hit.get_view("hover_event").is_some() && dig(over(p), ["3"]).get_view("click_event").is_none()
+        assert p.bad_links.len() == bad
+    }
+}
+
+test "only what clients read as a web page is one" {
+    for url in ["http://a", "HTTPS://Example.com", "https://a.b:80/c%20d/?q=[1]&r=?/#e[0]", "https://a.b#c", "https://münchen.de/straße", "http://u@a_b/~x/(y)"] { assert is_web(url) }
+    for url in ["", "example.com", "ftp://a.b", "javascript:alert(1)", "https:", "https://", "https:///a", "https://?a", "https://a b", "https://a.b/c d", "https://a.b/%", "https://a.b/%4", "https://a.b/%zz", "https://a.b/[1]", "https://a.b/#c#d", "https://a.b/<c>", "https://a.b/\n", "https://a.b/\u{2003}", "https://a.b/\u{85}", "https://a.b/\"", "https://a.b/\\", " https://a.b"] { assert !is_web(url) }
 }
 
 test "the shader can tell a dialog's letters from an inventory's" {

@@ -152,6 +152,19 @@ public interface WindowScope<I : Any> {
     )
 
     /**
+     * Binds the web page that a click on a region of a dialog opens to a [render] lambda returning its http or https
+     * URL, or `null` for none, when there is nothing to click. The lambda is re-invoked whenever a reactive state it
+     * reads changes. The client asks the player before it opens the page, and the server is not told of the click.
+     * Another value counts as `null` and is logged.
+     *
+     * @throws IllegalArgumentException if [name] is not a link of the window.
+     */
+    public fun link(
+        name: String,
+        render: () -> String?,
+    )
+
+    /**
      * Binds a native anvil rename field. The handler receives each value the player types. With
      * experimental anvil updates, the text the client sends back after a reopen is not passed on.
      */

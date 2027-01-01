@@ -13,7 +13,8 @@ export type HandleKind =
     | "builtin"
     | "tint"
     | "fraction"
-    | "tooltip";
+    | "tooltip"
+    | "link";
 
 /** The extent of an indexed handle: `[n]` or `[rows, columns]`. */
 export type Shape = readonly [number] | readonly [number, number];
@@ -52,8 +53,8 @@ export type Set = Omit<Ref<"selection">, "assigns"> & { readonly set: string; re
 
 /** A Boolean a `<Show when>` or `<Button enabled>` reads. */
 export type Condition = Ref<"flag" | "toggle"> | Is;
-/** What a click does: call an action, change UI-owned state, or run a runtime action. */
-export type ClickAction = Ref<"action" | "builtin" | "toggle"> | Set;
+/** What a click does: call an action, change UI-owned state, run a runtime action, or open a web page. */
+export type ClickAction = Ref<"action" | "builtin" | "toggle" | "link"> | Set;
 
 export type Flag = Ref<"flag">;
 export type Toggle = Ref<"toggle">;
@@ -69,6 +70,7 @@ export type Input = Ref<"input">;
 export type Builtin = Ref<"builtin">;
 export type Fraction = Ref<"fraction">;
 export type LiveTooltip = Ref<"tooltip">;
+export type Link = Ref<"link">;
 
 export interface Value<V extends string = string> extends Ref<"value", V> {
     readonly values: readonly V[];
@@ -316,6 +318,17 @@ export function action<const S extends Shape>(id: string, options: { shape: S })
 export function action(id: string, options?: { shape?: Shape }): unknown {
     requireId(id, "action");
     return shaped({ kind: "action", id } as Action, options?.shape, none);
+}
+
+/**
+ * The web page a click in a dialog opens, an http or https URL: `protected abstract fun store(): String?`. The client
+ * asks the player first, and the server is not told of the click. With `null` there is nothing to click.
+ */
+export function link(id: string): Link;
+export function link<const S extends Shape>(id: string, options: { shape: S }): Indexed<Link, S>;
+export function link(id: string, options?: { shape?: Shape }): unknown {
+    requireId(id, "link");
+    return shaped({ kind: "link", id } as Link, options?.shape, none);
 }
 
 /** An anvil text input: `protected abstract fun onQueryChanged(value: String)`. */

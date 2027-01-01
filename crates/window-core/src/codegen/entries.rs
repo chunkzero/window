@@ -319,6 +319,10 @@ pub(super) fn region_entry_expr(region: &RegionEntry, level: usize) -> String {
         .arg("defaultAction", optional_string_expr(region.default_action.as_ref()))
         .arg("hitbox", optional_hitbox_expr(region.hitbox.as_ref(), inner))
         .arg("source", optional_string_expr(region.source.as_ref()));
+    let call = match &region.link {
+        Some(link) => call.arg("link", kt_string(link)),
+        None => call,
+    };
     match &region.hover {
         Some(hover) => call.arg("hover", hover_entry_expr(hover, inner)).finish(),
         None => call.finish(),

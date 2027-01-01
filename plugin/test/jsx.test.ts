@@ -7,6 +7,7 @@ import {
     builtin,
     collection,
     fraction,
+    link,
     selection,
     sprite,
     text,
@@ -258,6 +259,14 @@ test("a region takes a live tooltip, one per cell of a shaped handle", () => {
         tooltip: { kind: "tooltip", id: "offer", at: [1], shape: [3] },
     });
     assert.throws(() => Region({ tooltip: text("offer") as never }), /region tooltip/);
+});
+
+test("a region opens a link, one per cell of a shaped handle", () => {
+    const store = link("store", { shape: [3] });
+    assert.deepEqual(Region({ onClick: store.at(1) }), {
+        type: "region",
+        on_click: { kind: "link", id: "store", at: [1], shape: [3] },
+    });
 });
 
 test("an image binds a sprite handle as a sized runtime slot", () => {

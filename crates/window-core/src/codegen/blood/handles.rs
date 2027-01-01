@@ -127,6 +127,11 @@ impl<'a> Handles<'a> {
                     "Vec<mc.Text>".into(),
                     String::new(),
                 ),
+                HandleKind::Link => (
+                    "The http or https URL that a click opens. Without one there is nothing to click.",
+                    "Option<str>".into(),
+                    String::new(),
+                ),
                 HandleKind::Action | HandleKind::Builtin => unreachable!("has no field"),
             };
             if !doc.is_empty() {

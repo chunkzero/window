@@ -122,6 +122,12 @@ impl<T: LayoutTarget> Solver<'_, T> {
                 "{source} has a live tooltip, which only container windows and dialogs support; give it a fixed one"
             )));
         }
+        if region.link && !self.target.has_cells() {
+            return Err(self.target.layout_err(format!(
+                "{source} opens a link, which only dialogs support; use an action in a {}",
+                self.target.kind()
+            )));
+        }
         // Without an item a dialog's cell takes no clicks.
         let clicked = self.target.has_cells() && region.name.is_some();
         let told = region.tooltip.is_some() || region.live_tooltip.is_some();
@@ -132,7 +138,8 @@ impl<T: LayoutTarget> Solver<'_, T> {
             tooltip_font: region.tooltip_font.clone().filter(|_| told),
         });
         self.regions.push(RegionIr {
-            action: region.name.clone(),
+            action: region.name.clone().filter(|_| !region.link),
+            link: region.name.clone().filter(|_| region.link),
             name,
             rect,
             slots,
@@ -220,6 +227,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
             unowned: claim == SlotRectClaim::Unowned,
             action: None,
             default_action: None,
+            link: None,
             hitbox: None,
             hover: None,
             source: source.to_string(),

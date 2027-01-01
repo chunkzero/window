@@ -12,7 +12,7 @@ import {
     Text,
     shape,
 } from "plugin:window/ui";
-import { action, collection, fraction, items, text, toggle, tooltip } from "plugin:window/bind";
+import { action, collection, fraction, items, link, text, toggle, tooltip } from "plugin:window/bind";
 
 const panel = shape({ kind: "panel", fill: "#303030" });
 const cell = shape({ kind: "slot" });
@@ -21,7 +21,7 @@ const sorted = toggle("sorted");
 
 const offers = tooltip("offers", { shape: [2] });
 
-// Tabs above the gap between the client's two bodies, items of several sizes, a region around an item, a switch, and a
+// Tabs and a link above the gap between the client's two bodies, items of several sizes, a region around an item, a switch, and a
 // header and a footer with live text. Tooltips are fixed in a font of their own, or live. The art is wider than one font
 // glyph.
 export default (
@@ -35,6 +35,10 @@ export default (
             <Box width={60} height={16} frame={panel} justify="center" align="center">
                 <Region onClick={action("tab")} tooltip="Buy" />
                 <Text color="#ffffff">Goods</Text>
+            </Box>
+            <Box width={60} height={16} frame={panel} justify="center" align="center">
+                <Region onClick={link("store")} tooltip="Opens the store" />
+                <Text color="#ffffff">Store</Text>
             </Box>
         </Box>
         <Box grow={1} padding={{ top: 13, left: 8, right: 8, bottom: 8 }} gap={8}>

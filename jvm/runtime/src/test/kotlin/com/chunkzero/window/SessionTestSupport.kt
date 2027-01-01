@@ -94,6 +94,7 @@ internal class FakeContainer : OpenDialog<Any> {
         private set
     val headers = mutableListOf<Component>()
     val footers = mutableListOf<Component>()
+    val links = mutableListOf<Map<Int, String?>>()
     val titles = mutableListOf<Component>()
     val items = mutableMapOf<SlotRef, Any>()
 
@@ -136,6 +137,10 @@ internal class FakeContainer : OpenDialog<Any> {
         this.size = size
         this.listener = listener
         titles += title
+    }
+
+    override fun setLinks(links: Map<Int, String?>) {
+        this.links += links
     }
 
     override fun setTitle(title: Component) {

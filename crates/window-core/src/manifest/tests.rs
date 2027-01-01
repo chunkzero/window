@@ -108,6 +108,7 @@ fn sample_buy_region() -> RegionEntry {
         fill_slots: None,
         action: Some("buy".into()),
         default_action: None,
+        link: None,
         hitbox: Some(Hitbox { item_model: Some("demo:gui/buy".into()), ..Hitbox::default() }),
         hover: None,
         source: Some("region `buy`".into()),

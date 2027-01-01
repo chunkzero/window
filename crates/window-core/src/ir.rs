@@ -299,6 +299,8 @@ pub enum HandleKind {
     Fraction,
     /// A region's tooltip, computed by Kotlin: a title and lines, or none.
     Tooltip,
+    /// The web page a region's clicks open, computed by Kotlin: a URL, or none.
+    Link,
 }
 
 impl HandleKind {
@@ -319,6 +321,7 @@ impl HandleKind {
             Self::Tint => "tint",
             Self::Fraction => "fraction",
             Self::Tooltip => "tooltip",
+            Self::Link => "link",
         }
     }
 }
@@ -347,6 +350,8 @@ pub enum HandleRole {
     Bar,
     /// Supplies the tooltip of regions.
     Tooltip,
+    /// Supplies the web page a region's clicks open.
+    Link,
 }
 
 /// One element's use of a handle, bound to the manifest entry `entry`.
@@ -354,8 +359,8 @@ pub enum HandleRole {
 pub struct HandleUse {
     /// How the entry uses the handle.
     pub role: HandleRole,
-    /// The manifest entry key: a slot, sprite slot, item, collection, input, switch, region action, or
-    /// live tooltip.
+    /// The manifest entry key: a slot, sprite slot, item, collection, input, switch, region action or
+    /// link, or live tooltip.
     pub entry: String,
     /// The index read from an indexed handle; empty otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -494,9 +499,12 @@ pub struct RegionIr {
     pub action: Option<String>,
     /// The runtime action, such as `window:close`, run when no handler is bound to [`Self::action`].
     pub default_action: Option<String>,
+    /// The binding supplying the web page a click opens, instead of [`Self::action`].
+    pub link: Option<String>,
     /// The hitbox item filling the region's slots; `None` leaves them empty.
     pub hitbox: Option<Hitbox>,
-    /// The authored `hover`: what the region draws while hovered. `None` outlines a region with an action.
+    /// The authored `hover`: what the region draws while hovered. `None` outlines a region with an action
+    /// or link.
     pub hover: Option<HoverIr>,
     /// The authored element this region comes from, such as ``region `buy` ``.
     pub source: String,

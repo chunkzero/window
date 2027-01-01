@@ -18,6 +18,8 @@ import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
 import com.chunkzero.window.manifest.SlotEntry
 import com.chunkzero.window.manifest.SurfaceEntry
+import com.chunkzero.window.manifest.SwitchCaseEntry
+import com.chunkzero.window.manifest.SwitchEntry
 import com.chunkzero.window.manifest.WindowManifest
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -130,6 +132,34 @@ class DialogTest :
             layout.sceneModel(0, "window:gui/hitbox") shouldBe ""
         }
 
+        "a link opens its page from every cell on it, and the view is not told of the click" {
+            val host = FakeHost()
+            val view = LinkView(host)
+            view.open()
+
+            host.container.links.last() shouldBe mapOf(0 to "https://example.com/a", 1 to "https://example.com/a")
+            host.container.clickContainer(0)
+            host.container.clickContainer(1)
+            host.container.clickContainer(2)
+            view.events shouldBe listOf("buy")
+
+            view.store = "HTTP://example.com"
+            host.scheduler.runAll()
+            host.container.links.last() shouldBe mapOf(0 to "HTTP://example.com", 1 to "HTTP://example.com")
+
+            for (none in listOf(null, "", "example.com", "ftp://example.com", "https://", "https://example.com/a b")) {
+                view.store = "https://example.com"
+                host.scheduler.runAll()
+                view.store = none
+                host.scheduler.runAll()
+                host.container.links.last() shouldBe mapOf(0 to null, 1 to null)
+            }
+
+            view.open = false
+            host.scheduler.runAll()
+            host.container.links.last() shouldBe emptyMap()
+        }
+
         "a refused dialog leaves the view closed" {
             val host = FakeHost().apply { refuseOpen = true }
             val view = MarketView(host)
@@ -158,6 +188,24 @@ private open class MarketView(
 
     override fun onClose() {
         events += "close"
+    }
+}
+
+private class LinkView(
+    host: FakeHost,
+) : TestView(LINKS, host) {
+    val events = mutableListOf<String>()
+    var store by state<String?>("https://example.com/a")
+    var open by state(true)
+
+    override fun WindowScope<Any>.bind() {
+        slot("note") { Component.text("Note") }
+        slot("leave") { Component.text("Leave") }
+        slot("heading") { Component.text("Market") }
+        switch("open") { open.toString() }
+        link("store") { store }
+        button("buy") { events += "buy" }
+        collectionItem("stock") { "item $it" }
     }
 }
 
@@ -226,4 +274,31 @@ private val DIALOG: WindowManifest =
         val window = manifest.windows.getValue("w")
         val surface = SurfaceEntry("dialog", "dialog", listOf(388, 170), listOf(-1, 4), dialog)
         manifest.copy(windows = mapOf("w" to window.copy(surface = surface)))
+    }
+
+/** [DIALOG] with a link on its first two cells while `open`, and a button on the last. */
+private val LINKS: WindowManifest =
+    run {
+        val window = DIALOG.windows.getValue("w")
+        val case = SwitchCaseEntry("true", regions = listOf("store"))
+        DIALOG.copy(
+            windows =
+                mapOf(
+                    "w" to
+                        window.copy(
+                            regions =
+                                mapOf(
+                                    "store" to
+                                        TestManifests
+                                            .region(listOf(0, 1), hitbox = HitboxEntry(), fillSlots = listOf(0))
+                                            .copy(link = "store"),
+                                    "buy" to TestManifests.region(listOf(2), action = "buy", fillSlots = emptyList()),
+                                ),
+                            collections =
+                                window.collections.mapValues { (_, collection) -> collection.copy(action = false) },
+                            switches = mapOf("open" to SwitchEntry(listOf(case, SwitchCaseEntry("false")))),
+                            layers = window.layers + LayerEntry(LayerKind.SWITCH, "open"),
+                        ),
+                ),
+        )
     }

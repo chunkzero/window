@@ -93,6 +93,7 @@ internal open class ContainerWindowSession<I : Any>(
     private var sentTitle: Component? = null
     private var sentHeader: Component? = null
     private var sentFooter: Component? = null
+    private var sentLinks: Map<Int, String?> = emptyMap()
 
     private val frames =
         SessionFrames(
@@ -157,6 +158,7 @@ internal open class ContainerWindowSession<I : Any>(
                 throw failure
             }
         send { deliver(renderer.seedItems()) }
+        sendLinks()
         sentTitle = title.component
         sentHeader = header?.component
         sentFooter = footer?.component
@@ -188,6 +190,7 @@ internal open class ContainerWindowSession<I : Any>(
 
     private fun deliver(frame: WindowFrame<I>) {
         deliver(frame.writes)
+        sendLinks()
         val stripsChanged = sendStrips(frame.header?.component, frame.footer?.component)
         if (stripsChanged && frame.title.component == sentTitle) observeUpdate(frame.title)
         sendTitle(frame.title)
@@ -205,6 +208,15 @@ internal open class ContainerWindowSession<I : Any>(
         sentHeader = header
         sentFooter = footer
         return true
+    }
+
+    /** Sends the links of a dialog when what one opens, or where one is, changed. */
+    private fun sendLinks() {
+        val dialog = container as? OpenDialog<I> ?: return
+        val links = routes.links(renderer::link)
+        if (closed || links == sentLinks) return
+        dialog.setLinks(links)
+        sentLinks = links
     }
 
     protected fun deliver(writes: SlotWrites<I>) {

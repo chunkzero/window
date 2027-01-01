@@ -51,6 +51,8 @@ public data class RegionEntry(
     val action: String? = null,
     /** The runtime action, such as `window:close`, run when no handler is bound to [action]. */
     @SerialName("default_action") val defaultAction: String? = null,
+    /** The name of the binding that returns the web page a click opens, instead of [action]. Only in dialogs. */
+    val link: String? = null,
     /** The item filling [filledSlots]; `null` leaves them empty unless [hover] is set. */
     val hitbox: HitboxEntry? = null,
     /** What is drawn over the window while one of its [filledSlots] is hovered. */

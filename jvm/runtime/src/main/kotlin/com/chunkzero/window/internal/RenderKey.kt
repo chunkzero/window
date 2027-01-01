@@ -43,6 +43,11 @@ internal sealed interface RenderKey {
         val name: String,
     ) : RenderKey
 
+    /** The web page a region's clicks open. */
+    data class Link(
+        val name: String,
+    ) : RenderKey
+
     /** A bar binding, returning how much of it is filled. */
     data class Bar(
         val name: String,

@@ -1,6 +1,6 @@
 /** Industrial's slot controls: collections, slot frames, and repeated cells. */
 import { Box, Collection as CollectionPrimitive, Items, Region } from "../../ui/components.ts";
-import type { Action, Indexed, Items as ItemsHandle } from "../../bind/handles.ts";
+import type { Action, Indexed, Items as ItemsHandle, Link } from "../../bind/handles.ts";
 import type { Element } from "../../ui/document.ts";
 import { derive } from "../../ui/tokens.ts";
 import type { Child, CollectionProps as CollectionPrimitiveProps, DebugProps } from "../../ui/components.ts";
@@ -63,8 +63,8 @@ export interface RepeaterProps extends ItemStyle, DebugProps {
     rows: number;
     /** Sizes the grid at 18px per slot instead of letting its section area or content size it; for full-screen windows. */
     fixed?: boolean;
-    /** An action indexed by cell; a click calls it with the clicked cell's index. */
-    onClick?: Indexed<Action, readonly [number]>;
+    /** An action or link indexed by cell; a click calls the action with the clicked cell's index. */
+    onClick?: Indexed<Action, readonly [number]> | Indexed<Link, readonly [number]>;
     tooltip?: TooltipValue | ((i: number) => TooltipValue);
     /** What hovering draws over a cell; see `<Region hover>`. A function gets the cell's index. */
     hover?: HoverGraphic | ((i: number) => Child);

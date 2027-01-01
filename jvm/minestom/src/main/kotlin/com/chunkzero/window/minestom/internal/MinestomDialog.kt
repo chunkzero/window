@@ -47,6 +47,7 @@ internal class MinestomDialog private constructor(
 ) : OpenDialog<ItemStack> {
     private val clicks = DialogClicks(RANDOM.nextLong())
     private val stacks = Array(layout.entry.cells.size) { ItemStack.AIR }
+    private var links: Map<Int, String?> = emptyMap()
     private var sent: DialogPage? = null
     private var sendScheduled = false
     private var node: EventNode<PlayerEvent>? = null
@@ -66,6 +67,11 @@ internal class MinestomDialog private constructor(
 
     override fun setFooter(footer: Component) {
         this.footer = footer
+        scheduleSend()
+    }
+
+    override fun setLinks(links: Map<Int, String?>) {
+        this.links = links
         scheduleSend()
     }
 
@@ -106,7 +112,7 @@ internal class MinestomDialog private constructor(
 
     private fun send() {
         if (node == null) return
-        val page = DialogPage(title, header, footer, stacks.toList())
+        val page = DialogPage(title, header, footer, stacks.toList(), links)
         if (page == sent) return
         val show = ShowDialogPacket(dialog(layout, page, clicks))
         val covered = screen.covered

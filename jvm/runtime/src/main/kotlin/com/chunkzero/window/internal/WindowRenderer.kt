@@ -26,9 +26,9 @@ internal class WindowFrame<I : Any>(
  * bound providers under [reactivity]'s dependency capture and returns what to show; delivering it is up to the caller.
  */
 internal class WindowRenderer<I : Any>(
-    definition: WindowDefinition,
+    private val definition: WindowDefinition,
     private val bindings: WindowBindings<I>,
-    reactivity: Reactivity,
+    private val reactivity: Reactivity,
     /** The player's language. */
     locale: () -> Locale,
     buildItem: (WindowItem) -> I,
@@ -41,6 +41,9 @@ internal class WindowRenderer<I : Any>(
     private val hovers = WindowHovers(definition, bindings, reactivity, locale)
     private val inventory = WindowInventory(definition, bindings, reactivity, hovers, buildItem, changeTooltip)
 
+    /** What each link opens now; `null` for nothing. */
+    private val links = HashMap<String, String?>()
+
     /** Selects every switch's case, picks every tint's palette entry, fills every bar, and renders the initial title. */
     fun seedTitle(): ComposedRender {
         for (name in switches.names) switches.update(name)
@@ -52,6 +55,7 @@ internal class WindowRenderer<I : Any>(
 
     /** Renders every manifest-owned inventory slot; call after [seedTitle]. */
     fun seedItems(): SlotWrites<I> {
+        for (name in bindings.links.keys) updateLink(name)
         hovers.seed()
         inventory.seed()
         return inventory.drain()
@@ -99,6 +103,10 @@ internal class WindowRenderer<I : Any>(
                     is RenderKey.Tooltip -> {
                         hovers.updateTooltip(key.name)
                     }
+
+                    is RenderKey.Link -> {
+                        updateLink(key.name)
+                    }
                 }
             }
         } finally {
@@ -125,6 +133,15 @@ internal class WindowRenderer<I : Any>(
 
     /** Composes the current footer of a dialog; `null` without one. */
     fun footer(): ComposedRender? = title.composeFooter()
+
+    /** The URL link [name] opens now; `null` for none. */
+    fun link(name: String): String? = links.getValue(name)
+
+    private fun updateLink(name: String) {
+        val render = bindings.links.getValue(name)
+        val url = reactivity.withRendering(RenderKey.Link(name), render)
+        links[name] = url?.let { definition.dialog?.webPage(name, it) }
+    }
 
     fun setItem(
         name: String,

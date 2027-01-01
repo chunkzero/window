@@ -10,6 +10,8 @@ pub struct Workshop {
     pub can_make: bool
     pub can_next: bool
     pub can_previous: bool
+    /// The http or https URL that a click opens. Without one there is nothing to click.
+    pub guide: Option<str>
     pub kind: WorkshopKind = .All
     pub leave: mc.Text
     pub make_label: mc.Text
@@ -76,6 +78,7 @@ impl window.View for Workshop {
                 window.DialogCell { lead: "\u{f0011}\u{f000d}", hit: "\u{f582}\u{f0003}\u{f0009}\u{f000a}", above: true },
                 window.DialogCell { lead: "\u{f0012}\u{f000d}\u{f000c}", hit: "\u{f582}\u{f0003}\u{f0004}\u{f0008}\u{f000a}", above: true },
                 window.DialogCell { lead: "\u{f0012}\u{f000d}\u{f000c}", hit: "\u{f582}\u{f0003}\u{f0004}\u{f0008}\u{f000a}", above: true },
+                window.DialogCell { lead: "\u{f0012}\u{f000f}\u{f000e}\u{f000c}", hit: "\u{f502}\u{f0003}\u{f0004}\u{f0005}\u{f0007}\u{f0008}\u{f000a}" },
                 window.DialogCell { lead: "\u{f000d}\u{f000b}", hit: "\u{e4bf}\u{f0005}\u{f0007}\u{f0009}" },
                 window.DialogCell { lead: "\u{f000d}\u{f000b}", hit: "\u{e4bf}\u{f0005}\u{f0007}\u{f0009}" },
                 window.DialogCell { lead: "\u{f0011}\u{f0010}\u{f000b}", hit: "\u{e4bf}\u{f0003}\u{f0008}\u{f0009}" },
@@ -222,10 +225,14 @@ impl window.View for Workshop {
         if case_17 {
             d.text(window.TextSlot { x: 178, y: 139, width: 180, align: .Center, font: "window:small_caps/y135", shadow: true, ellipsis: true }, 0xffffff, v.make_label)
         }
-        d.item([.Window(20)], v.thing)
-        d.cells([.Window(21), .Window(22), .Window(23)], v.needs)
-        d.cells([.Window(14), .Window(15), .Window(16), .Window(17), .Window(18), .Window(19)], v.shelf)
-        d.press_cells([.Window(14), .Window(15), .Window(16), .Window(17), .Window(18), .Window(19)], "shelf")
+        d.item([.Window(21)], v.thing)
+        d.cells([.Window(22), .Window(23), .Window(24)], v.needs)
+        d.cells([.Window(15), .Window(16), .Window(17), .Window(18), .Window(19), .Window(20)], v.shelf)
+        d.press_cells([.Window(15), .Window(16), .Window(17), .Window(18), .Window(19), .Window(20)], "shelf")
+        d.hover("\u{e75e}\u{f0004}\u{f0006}\u{f0009}\u{f000a}")
+        d.hovered_items([.Window(21)])
+        d.hovered_hitbox([.Window(6)])
+        d.link([.Window(6), .Window(21)], "guide", v.guide)
         if case_0 {
             d.hover("\u{ea9f}\u{f0005}\u{f0006}\u{f0007}\u{f0008}\u{f0009}\u{f000a}")
             d.hovered_hitbox([.Window(0)], [mc.Text { text: "All" }])
@@ -258,37 +265,37 @@ impl window.View for Workshop {
         }
         if case_16 {
             d.hover("\u{ea2f}\u{f0003}\u{f0004}\u{f0006}\u{f0007}\u{f0008}\u{f0009}\u{f000a}")
-            d.hovered_hitbox([.Window(10)], v.recipe)
-            d.press([.Window(10)], "make")
+            d.hovered_hitbox([.Window(11)], v.recipe)
+            d.press([.Window(11)], "make")
         }
         if case_8 {
             d.hover("\u{ea37}\u{f0005}\u{f0008}\u{f000a}")
-            d.hovered_hitbox([.Window(8)])
-            d.press([.Window(8)], "next")
+            d.hovered_hitbox([.Window(9)])
+            d.press([.Window(9)], "next")
         }
         if case_6 {
             d.hover("\u{f7fc}\u{f0005}\u{f0008}\u{f000a}")
-            d.hovered_hitbox([.Window(6)])
-            d.press([.Window(6)], "previous")
+            d.hovered_hitbox([.Window(7)])
+            d.press([.Window(7)], "previous")
         }
         if case_10 {
             d.hover("\u{f4a7}\u{f0003}\u{f000a}")
-            d.hovered_hitbox([.Window(12)], [mc.Text { text: "Shows all" }])
-            d.press([.Window(12)], "ready", if v.ready { 0 } else { 1 })
+            d.hovered_hitbox([.Window(13)], [mc.Text { text: "Shows all" }])
+            d.press([.Window(13)], "ready", if v.ready { 0 } else { 1 })
         }
         if case_11 {
             d.hover("\u{f4a7}\u{f0003}\u{f000a}")
-            d.hovered_hitbox([.Window(13)], [mc.Text { text: "Hides what you lack parts for" }])
-            d.press([.Window(13)], "ready", if v.ready { 0 } else { 1 })
+            d.hovered_hitbox([.Window(14)], [mc.Text { text: "Hides what you lack parts for" }])
+            d.press([.Window(14)], "ready", if v.ready { 0 } else { 1 })
         }
         if case_7 {
-            d.item([.Window(7)], bloodyhell.Stack {})
+            d.item([.Window(8)], bloodyhell.Stack {})
         }
         if case_9 {
-            d.item([.Window(9)], bloodyhell.Stack {})
+            d.item([.Window(10)], bloodyhell.Stack {})
         }
         if case_17 {
-            d.hitbox([.Window(11)], v.recipe)
+            d.hitbox([.Window(12)], v.recipe)
         }
         d.header(0, "\u{f0011}\u{f0010}\u{f000f}\u{f000e}\u{f000d}\u{f33b}\u{f0002}\u{f0007}\u{f000a}")
         d.text(window.TextSlot { x: 174, y: -20, width: 40, font: "window:small_caps/y0", shadow: true }, 0xffb20b, mc.Text { text: "Workshop" })

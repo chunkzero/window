@@ -225,6 +225,7 @@ fn base_entry(region: &RegionIr) -> RegionEntry {
         fill_slots: None,
         action: region.action.clone(),
         default_action: region.default_action.clone(),
+        link: region.link.clone(),
         hitbox: region.hitbox.clone(),
         hover: None,
         source: Some(region.source.clone()),

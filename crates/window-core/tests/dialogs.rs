@@ -3,9 +3,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
+use window_core::codegen::{KotlinTarget, generate_blood, generate_kotlin};
 use window_core::font::{GLYPH_BASE, GLYPH_END};
 use window_core::manifest::{DialogCellEntry, DialogEntry, Manifest, SlotAreaEntry, WindowEntry};
-use window_core::pipeline::{CompileInput, CompileOutput, compile_project_json};
+use window_core::pipeline::{CompileInput, CompileOutput, OutputFile, compile_project_json};
 
 fn dialog(children: Value) -> Value {
     json!({ "name": "market", "container": "dialog", "children": children })
@@ -332,4 +333,42 @@ fn the_scene_picks_every_cells_item_by_the_index_of_the_cell() {
     for part in ["dialog `market`", "`minecraft:diamond`", "`assets/minecraft/items/diamond.json`", "`clientAssets`"] {
         assert!(error.contains(part), "{error}");
     }
+}
+
+#[test]
+fn a_link_takes_the_clicks_of_its_region_and_the_items_on_it() {
+    let store = |i: u32| {
+        json!({
+            "type": "flex", "x": 60 * i, "y": 40, "style": { "width": 40, "height": 40 },
+            "children": [{ "type": "region", "on_click": { "kind": "link", "id": "store", "shape": [2], "at": [i] } }],
+        })
+    };
+    let output = compile(dialog(json!([store(0), store(1), at(4, 44, item("prize", 16))]))).unwrap();
+    let (window, _) = market(&output);
+    let region = &window.regions["store[0]"];
+    assert_eq!((region.link.as_deref(), &region.action), (Some("store[0]"), &None));
+    assert_eq!(region.slots.len(), 2, "an item on a region takes its clicks");
+    assert!(region.hitbox.is_some(), "a cell takes clicks by the item in it");
+
+    let text = |file: &OutputFile| String::from_utf8(file.contents.as_bytes().to_vec()).unwrap();
+    let kotlin = generate_kotlin(&output.manifest, "demo", KotlinTarget::Agnostic).unwrap();
+    let view = text(kotlin.iter().find(|file| file.path == "MarketView.kt").unwrap());
+    assert!(view.contains("protected abstract fun store(index: Int): String?"), "{view}");
+    assert!(view.contains("link(\"store[$index]\") { store(index) }"), "{view}");
+    let blood = generate_blood(&output.manifest, "ui").unwrap();
+    let blood = text(blood.iter().find(|file| file.path == "market.blood").unwrap());
+    for line in ["pub store: Vec<Option<str>>", "\"store[1]\", v.store.get_cloned(1) ?? .None)"] {
+        assert!(blood.contains(line), "`{line}` is missing from {blood}");
+    }
+    assert!(!blood.contains("    Store"), "a game is not told of the click: {blood}");
+}
+
+#[test]
+fn only_dialogs_have_links() {
+    let region = json!({ "type": "region", "on_click": { "kind": "link", "id": "store" }, "width": 20, "height": 20 });
+    let chest = json!({ "name": "chest", "container": "generic_9x1", "children": [
+        { "type": "flex", "x": 8, "y": 18, "children": [region] },
+    ] });
+    let message = error(chest);
+    assert!(message.contains("region `store` opens a link, which only dialogs support"), "{message}");
 }

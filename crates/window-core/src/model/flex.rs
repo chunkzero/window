@@ -71,6 +71,8 @@ pub struct Region {
     pub name: Option<String>,
     /// The runtime action its clicks run, such as `window:close`, for a region bound to a builtin.
     pub default_action: Option<String>,
+    /// Whether the click entry supplies a web page to open, instead of handling the click.
+    pub link: bool,
     /// Fixed size; `None` fills the parent box.
     pub size: Option<Size>,
     pub tooltip: Option<Tooltip>,
