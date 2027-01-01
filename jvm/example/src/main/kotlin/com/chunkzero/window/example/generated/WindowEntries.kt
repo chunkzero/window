@@ -8,6 +8,7 @@ import com.chunkzero.window.manifest.DialogCellEntry
 import com.chunkzero.window.manifest.DialogCountEntry
 import com.chunkzero.window.manifest.DialogEntry
 import com.chunkzero.window.manifest.DialogFooterEntry
+import com.chunkzero.window.manifest.DialogHeaderEntry
 import com.chunkzero.window.manifest.AnvilInputEntry
 import com.chunkzero.window.manifest.ArtEntry
 import com.chunkzero.window.manifest.BarEntry
@@ -640,6 +641,14 @@ internal object WindowEntries {
                             ),
                         ),
                     ),
+                    header = DialogHeaderEntry(
+                        origin = listOf(0, -20),
+                        end = "\uDB80\uDC13\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0D\uDB80\uDC0C",
+                        static = "\uDB80\uDC11\uDB80\uDC10\uDB80\uDC0F\uDB80\uDC0C\uF7F6\uDB80\uDC02\uDB80\uDC06\uDB80\uDC09\uDB80\uDC0A",
+                        layers = listOf(
+                            LayerEntry(LayerKind.SLOT, "label_19"),
+                        ),
+                    ),
                     footer = DialogFooterEntry(
                         width = 200,
                         origin = listOf(194, 182),
@@ -980,6 +989,23 @@ internal object WindowEntries {
                     strikethrough = false,
                     obfuscated = false,
                     text = "Seal crate",
+                    shaderMarker = null,
+                    shaderColor = null,
+                ),
+                "label_19" to SlotEntry(
+                    x = 162,
+                    y = -20,
+                    width = 65,
+                    align = Align.LEFT,
+                    font = "window:small_caps/y0",
+                    color = "#ffb20b",
+                    shadow = true,
+                    bold = false,
+                    italic = false,
+                    underlined = false,
+                    strikethrough = false,
+                    obfuscated = false,
+                    text = "Foundry depot",
                     shaderMarker = null,
                     shaderColor = null,
                 ),

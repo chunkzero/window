@@ -23,9 +23,9 @@ internal data class ComposedRender(
     val component: Component,
     val layers: List<RenderLayerTrace>,
 ) {
-    /** This title, traced with the layers of [footer], if any, after its own. */
-    fun tracedWith(footer: ComposedRender?): ComposedRender =
-        if (footer == null) this else copy(layers = layers + footer.layers)
+    /** This title, traced with the layers of [strips], a dialog's header and footer, after its own. */
+    fun tracedWith(vararg strips: ComposedRender?): ComposedRender =
+        copy(layers = layers + strips.flatMap { it?.layers.orEmpty() })
 }
 
 /**

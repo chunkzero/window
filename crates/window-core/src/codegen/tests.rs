@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use crate::ir::{Align, CLOSE_ACTION, FullscreenMode, Handle, HandleKind, HandleRole, HandleUse};
 use crate::manifest::{
-    AnvilInputEntry, CollectionEntry, DialogBodyEntry, DialogEntry, FontMetricsEntry, FullscreenEntry,
-    FullscreenSurfaceEntry, HudEntry, HudSurfaceEntry, ItemEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry,
-    SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, VERSION, WindowEntry,
+    AnvilInputEntry, CollectionEntry, DialogBodyEntry, DialogEntry, DialogHeaderEntry, FontMetricsEntry,
+    FullscreenEntry, FullscreenSurfaceEntry, HudEntry, HudSurfaceEntry, ItemEntry, Manifest, RegionEntry,
+    SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry,
+    VERSION, WindowEntry,
 };
 use crate::pipeline::OutputFile;
 
@@ -329,8 +330,10 @@ fn dialog_handlers_receive_no_click() {
         .collect();
     let mut market = window("dialog", [388, 170], [-1, 4]);
     let body = DialogBodyEntry { width: 398, end: String::new() };
+    let header =
+        DialogHeaderEntry { origin: [0, -20], static_text: String::new(), layers: Vec::new(), end: "e".into() };
     market.surface.dialog =
-        Some(DialogEntry { top: body.clone(), main: body, scene: None, cells: Vec::new(), footer: None });
+        Some(DialogEntry { top: body.clone(), main: body, scene: None, cells: Vec::new(), header, footer: None });
     market.handles = BTreeMap::from([
         ("buy".into(), handle(HandleKind::Action, &[(HandleRole::Click, "buy")])),
         ("pick".into(), pick),

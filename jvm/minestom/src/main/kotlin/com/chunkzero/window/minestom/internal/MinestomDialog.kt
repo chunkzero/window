@@ -41,6 +41,7 @@ internal class MinestomDialog private constructor(
     private val player: Player,
     private val layout: DialogLayout,
     private var title: Component,
+    private var header: Component,
     private var footer: Component?,
     private val screen: DialogScreen,
 ) : OpenDialog<ItemStack> {
@@ -55,6 +56,11 @@ internal class MinestomDialog private constructor(
 
     override fun setTitle(title: Component) {
         this.title = title
+        scheduleSend()
+    }
+
+    override fun setHeader(header: Component) {
+        this.header = header
         scheduleSend()
     }
 
@@ -100,7 +106,7 @@ internal class MinestomDialog private constructor(
 
     private fun send() {
         if (node == null) return
-        val page = DialogPage(title, footer, stacks.toList())
+        val page = DialogPage(title, header, footer, stacks.toList())
         if (page == sent) return
         val show = ShowDialogPacket(dialog(layout, page, clicks))
         val covered = screen.covered
@@ -160,6 +166,7 @@ internal class MinestomDialog private constructor(
             player: Player,
             layout: DialogLayout,
             title: Component,
+            header: Component,
             footer: Component?,
             listener: ContainerListener,
         ): MinestomDialog {
@@ -168,7 +175,7 @@ internal class MinestomDialog private constructor(
             check(player.openInventory(screen) && player.openInventory === screen) {
                 "Opening a dialog for ${player.username} was cancelled or redirected by an inventory open listener"
             }
-            return MinestomDialog(player, layout, title, footer, screen).also {
+            return MinestomDialog(player, layout, title, header, footer, screen).also {
                 it.listen(listener)
                 it.scheduleSend()
             }

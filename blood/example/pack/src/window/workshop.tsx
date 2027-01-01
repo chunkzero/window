@@ -1,4 +1,4 @@
-import { Bar, Box, Collection, Dialog, Footer, Image, Items, Switch, Text, shape } from "plugin:window/ui";
+import { Bar, Box, Collection, Dialog, Footer, Header, Image, Items, Switch, Text, shape } from "plugin:window/ui";
 import { Button, Collection as Shelf, Column, Row, Tabs, Toggle, art } from "plugin:window/theme/industrial";
 
 import {
@@ -40,6 +40,11 @@ const picked = shape({
 
 export default (
     <Dialog name="workshop" direction="column" gap={11} text={{ color: "#ffffff", shadow: true, smallCaps: true }}>
+        <Header>
+            <Row width={140} height={22} frame={art.panel} justify="center">
+                <Text color="#ffb20b">Workshop</Text>
+            </Row>
+        </Header>
         <Row height={16} gap={2}>
             <Tabs bind={kind} width={64} height={16} tooltip={(value) => names[value]} hover>
                 {(value) => <Text>{names[value]}</Text>}

@@ -11,6 +11,7 @@ import com.chunkzero.window.manifest.DialogCellEntry
 import com.chunkzero.window.manifest.DialogCountEntry
 import com.chunkzero.window.manifest.DialogEntry
 import com.chunkzero.window.manifest.DialogFooterEntry
+import com.chunkzero.window.manifest.DialogHeaderEntry
 import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
@@ -416,6 +417,7 @@ private val DIALOG: WindowManifest =
                         stock,
                         stock.copy(x = 50, hit = "c"),
                     ),
+                header = DialogHeaderEntry(origin = listOf(0, -20), end = "e", static = "h"),
                 footer =
                     DialogFooterEntry(
                         width = 100,

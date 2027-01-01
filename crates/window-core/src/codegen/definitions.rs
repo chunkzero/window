@@ -118,7 +118,9 @@ fn window_imports(manifest: &Manifest) -> Vec<&'static str> {
     });
     let has_layers = any(&|w| {
         !w.layers.is_empty()
-            || w.surface.dialog.as_ref().and_then(|d| d.footer.as_ref()).is_some_and(|f| !f.layers.is_empty())
+            || w.surface.dialog.as_ref().is_some_and(|d| {
+                !d.header.layers.is_empty() || d.footer.as_ref().is_some_and(|footer| !footer.layers.is_empty())
+            })
             || w.regions.values().any(|r| r.hover.as_ref().is_some_and(|h| !h.layers.is_empty()))
     });
     [
@@ -129,6 +131,7 @@ fn window_imports(manifest: &Manifest) -> Vec<&'static str> {
         (dialogs(&|d| d.cells.iter().any(|cell| cell.count.is_some())), "DialogCountEntry"),
         (dialogs(&|_| true), "DialogEntry"),
         (dialogs(&|d| d.footer.is_some()), "DialogFooterEntry"),
+        (dialogs(&|_| true), "DialogHeaderEntry"),
         (any(&|w| !w.inputs.is_empty()), "AnvilInputEntry"),
         (any(&|w| !w.art.is_empty()), "ArtEntry"),
         (any(&|w| w.art.values().any(|art| art.bar.is_some())), "BarEntry"),

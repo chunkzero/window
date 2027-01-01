@@ -188,6 +188,8 @@ struct WindowDto {
     frame: Option<ArtRefDto>,
     #[serde(default)]
     children: Vec<ElementDto>,
+    #[serde(default)]
+    header: Vec<ElementDto>,
     footer: Option<FooterDto>,
     debug_name: Option<String>,
 }
@@ -349,18 +351,25 @@ impl WindowDto {
                 dialog::CANVAS.width
             )));
         }
-        // The footer shares the dialog's handles.
+        if surface != Surface::Dialog && !self.header.is_empty() {
+            return Err(Error::Validation(format!("{owner} has a header; only dialogs have one")));
+        }
+        // The header and the footer share the dialog's handles.
         let canvas_children = children.len();
+        children.extend(self.header);
+        let header_end = children.len();
         children.extend(self.footer.into_iter().flat_map(|footer| footer.children));
         intern_art(&mut children[canvas_children..], art).map_err(in_window)?;
         let handles = collect_handles(&mut children, &owner, false)?;
-        let footer_children = children.split_off(canvas_children);
+        let footer_children = children.split_off(header_end);
+        let header_children = children.split_off(canvas_children);
         Ok(Window {
             name: self.name,
             surface,
             bleed: self.bleed.into_insets(),
             frame: self.frame.map(|frame| frame.name()).transpose()?,
             children: convert_children(children)?,
+            header: convert_children(header_children)?,
             footer: footer_width
                 .map(|width| Ok::<_, Error>(Footer { width, children: convert_children(footer_children)? }))
                 .transpose()?,

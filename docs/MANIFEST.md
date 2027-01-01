@@ -545,6 +545,7 @@ A window whose `surface.kind` is `dialog` has a `surface.dialog`, and its slots 
         "count": { "right": 331, "font": "window:y94" },
       },
     ],
+    "header": { "origin": [0, -20], "static": "…", "layers": [], "end": "…" }, // the dialog's title
     "footer": { "width": 150, "origin": [194, 182], "static": "…", "layers": [] }, // absent without a <Footer>
   },
 },
@@ -558,6 +559,9 @@ A window whose `surface.kind` is `dialog` has a `surface.dialog`, and its slots 
 - The scene's stack names each cell's item model in `custom_model_data.strings`, at the cell's index, and an empty
   string draws nothing. Its `profile` is the skin of every player head.
 - `count` places the stack's count, when above 1, ending `right` pixels from the start of the main line.
+- The title is `header.static` and the header's `layers`, placed from `header.origin`, and then `header.end`. The client
+  centers the title together with its own button, 30 px with the gap between them, so `end` is as wide as the rest of
+  the canvas. Only `end` is set without a `<Header>`.
 - The button is the notice's `action`, one pixel wide without a `footer`. Its label starts at `footer.origin`, from
   which the footer's `layers` and `static` are placed; they are not in the window's `layers`. Its action also runs on
   Escape, so the host closes the screen whenever it receives it.

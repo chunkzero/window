@@ -91,6 +91,7 @@ internal open class ContainerWindowSession<I : Any>(
             }
         }
     private var sentTitle: Component? = null
+    private var sentHeader: Component? = null
     private var sentFooter: Component? = null
 
     private val frames =
@@ -146,27 +147,30 @@ internal open class ContainerWindowSession<I : Any>(
         bindInput()
 
         val title = renderer.seedTitle()
+        val header = renderer.header()
         val footer = renderer.footer()
         container =
             try {
-                show(title.component, footer?.component)
+                show(title.component, header?.component, footer?.component)
             } catch (failure: Throwable) {
                 closed = true
                 throw failure
             }
         send { deliver(renderer.seedItems()) }
         sentTitle = title.component
+        sentHeader = header?.component
         sentFooter = footer?.component
-        frames.observe(title.tracedWith(footer), RenderFrameReason.OPEN)
+        frames.observe(title.tracedWith(header, footer), RenderFrameReason.OPEN)
         view.invokeOnOpen()
     }
 
     private fun show(
         title: Component,
+        header: Component?,
         footer: Component?,
     ): OpenContainer<I> {
         val dialog = definition.dialog
-        if (dialog != null) return host.openDialog(dialog, title, footer, listener)
+        if (dialog != null) return host.openDialog(dialog, title, checkNotNull(header), footer, listener)
         return host.open(checkNotNull(definition.kind), title, listener)
     }
 
@@ -184,13 +188,23 @@ internal open class ContainerWindowSession<I : Any>(
 
     private fun deliver(frame: WindowFrame<I>) {
         deliver(frame.writes)
-        val footer = frame.footer
-        if (footer != null && footer.component != sentFooter && !closed) {
-            (container as OpenDialog<I>).setFooter(footer.component)
-            sentFooter = footer.component
-            if (frame.title.component == sentTitle) observeUpdate(frame.title)
-        }
+        val stripsChanged = sendStrips(frame.header?.component, frame.footer?.component)
+        if (stripsChanged && frame.title.component == sentTitle) observeUpdate(frame.title)
         sendTitle(frame.title)
+    }
+
+    /** Sends the [header] and [footer] of a dialog that changed; false when none did. */
+    private fun sendStrips(
+        header: Component?,
+        footer: Component?,
+    ): Boolean {
+        val dialog = container as? OpenDialog<I> ?: return false
+        if (closed || (header == sentHeader && footer == sentFooter)) return false
+        if (header != null && header != sentHeader) dialog.setHeader(header)
+        if (footer != null && footer != sentFooter) dialog.setFooter(footer)
+        sentHeader = header
+        sentFooter = footer
+        return true
     }
 
     protected fun deliver(writes: SlotWrites<I>) {
@@ -211,7 +225,7 @@ internal open class ContainerWindowSession<I : Any>(
     }
 
     private fun observeUpdate(title: ComposedRender) =
-        frames.observe(title.tracedWith(renderer.footer()), RenderFrameReason.REACTIVE_UPDATE)
+        frames.observe(title.tracedWith(renderer.header(), renderer.footer()), RenderFrameReason.REACTIVE_UPDATE)
 
     /**
      * Runs [action], which seeds the opened container or changes its title; false when it was

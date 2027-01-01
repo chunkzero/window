@@ -3,7 +3,8 @@
 //! A dialog page has two bodies. The first is one line of text that draws everything a container screen draws in its
 //! title. The second is an item, which draws every item of the page, with a description lying over it that takes the
 //! clicks. The client leaves a gap between bodies, where nothing takes clicks, and keeps a strip below them for the
-//! exit button, whose label draws the footer.
+//! exit button, whose label draws the footer. The strip above them has the dialog's title, which draws the header, and
+//! right of it the client's own button to leave.
 
 use crate::geometry::{Point, Rect, Size};
 
@@ -69,6 +70,21 @@ pub(crate) const BUTTON_HEIGHT: u32 = 20;
 
 /// Where the button's label starts drawing: labels are centered, and the footer advances by nothing.
 pub(crate) const FOOTER_ORIGIN: Point = Point::new((CANVAS.width / 2) as i32, FOOTER.y + 12);
+
+/// The strip the title and the client's own button are in, placed right above the canvas. The client keeps it at the
+/// top of the screen, so on a tall screen there is room between the two.
+pub(crate) const HEADER: Rect = Rect::new(0, -HEADER_HEIGHT, CANVAS.width, HEADER_HEIGHT as u32);
+
+/// Where the title starts drawing. The client centers it together with its button, so this is the canvas's left edge only
+/// for a title as wide as [`TITLE_WIDTH`].
+pub(crate) const HEADER_ORIGIN: Point = Point::new(0, HEADER.y + 13);
+
+/// The client's own button, whose place follows from the title's width.
+pub(crate) const LEAVE_BUTTON: Rect =
+    Rect::new((CANVAS.width - BUTTON_HEIGHT) as i32, HEADER.y + 7, BUTTON_HEIGHT, BUTTON_HEIGHT);
+
+/// What a title has to advance by for it and the button, 10 px apart, to span the canvas.
+pub(crate) const TITLE_WIDTH: i32 = LEAVE_BUTTON.x - 10;
 
 /// The exit button of `width`.
 pub(crate) const fn button(width: u32) -> Rect {

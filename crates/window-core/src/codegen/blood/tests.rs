@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use crate::codegen::tests::{file_contents, handle, manifest, shop_window, slot, status_hud, window};
 use crate::ir::{Align, HandleKind, HandleRole, Layer};
 use crate::manifest::{
-    DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry, Manifest, SwitchCaseEntry,
-    SwitchEntry, WindowEntry,
+    DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry, DialogHeaderEntry, Manifest,
+    SwitchCaseEntry, SwitchEntry, WindowEntry,
 };
 
 use super::{generate_blood, markup};
@@ -55,7 +55,7 @@ fn windows_become_a_struct_and_an_enum() {
 }
 
 #[test]
-fn dialogs_draw_their_footer_last_and_from_its_own_origin() {
+fn dialogs_draw_their_header_and_footer_last_and_from_their_own_origins() {
     let body = |width| DialogBodyEntry { width, end: "\n".into() };
     let cell = |hit: &str, models: &[&str]| DialogCellEntry {
         x: 0,
@@ -72,11 +72,18 @@ fn dialogs_draw_their_footer_last_and_from_its_own_origin() {
     window.surface.size = [388, 170];
     window.surface.title_origin = [-1, 4];
     window.slots.insert("leave".into(), slot(140, 182, 100, Align::Center, "window:y0", "#ffffff", Some("Leave")));
+    window.slots.insert("title".into(), slot(0, -20, 388, Align::Center, "window:y0", "#ffffff", Some("Shop")));
     window.surface.dialog = Some(DialogEntry {
         top: body(398),
         main: body(395),
         scene: Some("window:dialog/shop".into()),
         cells: vec![cell("a", &[]), cell("b", &["minecraft:egg", "shop:coin"])],
+        header: DialogHeaderEntry {
+            origin: [0, -20],
+            static_text: "h".into(),
+            layers: vec![Layer::Slot("title".into())],
+            end: "e".into(),
+        },
         footer: Some(DialogFooterEntry {
             width: 150,
             origin: [194, 182],
@@ -91,12 +98,15 @@ fn dialogs_draw_their_footer_last_and_from_its_own_origin() {
         r#"            top: window.DialogBody { width: 398, end: "\u{a}" },"#,
         r#"            scene: "window:dialog/shop","#,
         r#"            button: 150,"#,
+        r#"            title_end: "e","#,
         r#"                window.DialogCell { lead: " ", hit: "a", above: true },"#,
         r#"                window.DialogCell { lead: " ", hit: "b", models: ["minecraft:egg", "shop:coin"], count: .Some(window.DialogCount { right: 17, font: "window:y9" }) },"#,
     ] {
         assert!(shop.lines().any(|it| it == line), "`{line}` is missing from {shop}");
     }
-    let (_, footer) = shop.split_once("        d.footer(194, \"f\")\n").unwrap();
+    let (header, footer) = shop.split_once("        d.footer(194, \"f\")\n").unwrap();
+    let (_, header) = header.split_once("        d.header(0, \"h\")\n").unwrap();
+    assert!(header.contains("text: \"Shop\"") && header.lines().count() == 1, "{header}");
     let mut rest = footer.lines();
     assert!(rest.next().unwrap().contains("text: \"Leave\""), "{footer}");
     assert_eq!(rest.next().unwrap(), "        d.done()", "{footer}");

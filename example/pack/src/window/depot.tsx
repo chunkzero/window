@@ -1,4 +1,4 @@
-import { Bar, Box, Dialog, Footer, Image, Items, Switch, Text } from "plugin:window/ui";
+import { Bar, Box, Dialog, Footer, Header, Image, Items, Switch, Text } from "plugin:window/ui";
 import type { Child } from "plugin:window/ui";
 import {
     Button,
@@ -177,6 +177,11 @@ function Crate() {
 
 export default (
     <Dialog name="depot" text={{ color: "#ffffff", shadow: true, smallCaps: true }}>
+        <Header>
+            <Row frame={art.panel} width={160} height={22} justify="center">
+                <Text color={gold}>Foundry depot</Text>
+            </Row>
+        </Header>
         <Row height={17}>
             <Tabs bind={shelf} width={58} height={17} tooltip={(value) => shelves[value].tooltip}>
                 {(value) => shelves[value].label}

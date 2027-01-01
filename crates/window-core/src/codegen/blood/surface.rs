@@ -69,6 +69,7 @@ fn dialog(w: &mut BloodWriter, page: &DialogEntry) {
     if let Some(footer) = &page.footer {
         w.line(format_args!("button: {},", footer.width));
     }
+    w.line(format_args!("title_end: {},", string(&page.header.end)));
     w.open("cells: [");
     for cell in &page.cells {
         let mut fields = format!("lead: {}, hit: {}", string(&cell.lead), string(&cell.hit));
@@ -243,7 +244,15 @@ impl<'a> Painter<'a> {
             let model = input.item_model.as_ref().map_or(String::new(), |model| format!(", {}", string(model)));
             self.call(None, format!("d.field({}, {}, v.{id}{model})", input.slot.index, string(id)));
         }
-        if let Some(footer) = window.surface.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()) {
+        let Some(dialog) = &window.surface.dialog else { return Ok(()) };
+        let header = &dialog.header;
+        if !header.static_text.is_empty() || !header.layers.is_empty() {
+            self.call(None, format!("d.header({}, {})", header.origin[0], string(&header.static_text)));
+            for layer in &header.layers {
+                self.layer(layer, &scene, false)?;
+            }
+        }
+        if let Some(footer) = &dialog.footer {
             self.call(None, format!("d.footer({}, {})", footer.origin[0], string(&footer.static_text)));
             for layer in &footer.layers {
                 self.layer(layer, &scene, false)?;

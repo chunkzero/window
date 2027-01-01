@@ -70,11 +70,12 @@ internal class FakeHost : WindowHost<Any> {
     override fun openDialog(
         layout: DialogLayout,
         title: Component,
+        header: Component,
         footer: Component?,
         listener: ContainerListener,
     ): OpenDialog<Any> {
         check(!refuseOpen) { "open refused" }
-        return container.also { it.openDialog(layout, title, footer, listener) }
+        return container.also { it.openDialog(layout, title, header, footer, listener) }
     }
 
     override fun item(item: WindowItem): Any = item
@@ -91,6 +92,7 @@ internal class FakeHost : WindowHost<Any> {
 internal class FakeContainer : OpenDialog<Any> {
     override var size: Int = 0
         private set
+    val headers = mutableListOf<Component>()
     val footers = mutableListOf<Component>()
     val titles = mutableListOf<Component>()
     val items = mutableMapOf<SlotRef, Any>()
@@ -109,10 +111,12 @@ internal class FakeContainer : OpenDialog<Any> {
     fun openDialog(
         layout: DialogLayout,
         title: Component,
+        header: Component,
         footer: Component?,
         listener: ContainerListener,
     ) {
         open(layout.entry.cells.size, title, listener)
+        setHeader(header)
         footer?.let(::setFooter)
     }
 
@@ -136,6 +140,10 @@ internal class FakeContainer : OpenDialog<Any> {
 
     override fun setTitle(title: Component) {
         titles += title
+    }
+
+    override fun setHeader(header: Component) {
+        headers += header
     }
 
     override fun setFooter(footer: Component) {

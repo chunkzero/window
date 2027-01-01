@@ -98,8 +98,8 @@ disconnecting clears negotiated server frames.
 
 ## Dialogs
 
-A [dialog](AUTHORING.md#dialogs) is reported like an inventory window, with the art and text of its footer as layers
-after its own. The glyphs that take its clicks, and its items, are not layers.
+A [dialog](AUTHORING.md#dialogs) is reported like an inventory window, with the art and text of its header and footer as
+layers after its own. The glyphs that take its clicks, and its items, are not layers.
 
 ## Adding a regression fixture
 

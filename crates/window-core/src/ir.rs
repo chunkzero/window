@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::geometry::{Insets, Rect};
+use crate::dialog;
+use crate::geometry::{Insets, Point, Rect};
 use crate::inventory::InventorySlotRef;
 use crate::model::{GeneratedStyle, TextFit};
 use crate::surface::Surface;
@@ -618,9 +619,9 @@ pub struct LaidOutWindow {
     pub switches: Vec<SwitchIr>,
     /// Art layers, document order.
     pub art: Vec<ArtIr>,
-    /// Runtime layers in authored tree order, without those of hovers and of the footer.
+    /// Runtime layers in authored tree order, without those of hovers and of a dialog's header and footer.
     pub layers: Vec<Layer>,
-    /// The cells and footer of a dialog.
+    /// The cells, header, and footer of a dialog.
     pub dialog: Option<DialogIr>,
     /// Typed handles by id.
     pub handles: BTreeMap<String, Handle>,
@@ -637,9 +638,16 @@ impl LaidOutWindow {
         }
     }
 
-    /// The runtime layers the footer draws, instead of the title.
-    pub fn footer_layers(&self) -> &[Layer] {
-        self.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()).map_or(&[], |footer| &footer.layers)
+    /// Where the text drawing `layer` starts.
+    pub(crate) fn origin_of(&self, layer: &Layer) -> Point {
+        let strip = self.dialog.as_ref().and_then(|dialog| {
+            if dialog.header.layers.contains(layer) {
+                return Some(dialog::HEADER_ORIGIN);
+            }
+            let footer = dialog.footer.as_ref()?;
+            footer.layers.contains(layer).then_some(dialog::FOOTER_ORIGIN)
+        });
+        strip.unwrap_or_else(|| self.surface.title_origin())
     }
 }
 
@@ -648,6 +656,8 @@ impl LaidOutWindow {
 pub struct DialogIr {
     /// Every region, item, and collection cell, in document order. A cell's index is its container slot.
     pub cells: Vec<CellIr>,
+    /// The elements of the title, which may be none.
+    pub header: HeaderIr,
     /// The elements of the exit button, if it has any.
     pub footer: Option<FooterIr>,
 }
@@ -661,6 +671,15 @@ pub struct CellIr {
     pub hit: Rect,
     /// The item models it can show; none for a region, whose stack is never drawn.
     pub models: Vec<String>,
+}
+
+/// The elements of a dialog's title.
+#[derive(Clone, Debug, Default)]
+pub struct HeaderIr {
+    /// Static draws in paint order.
+    pub draws: Vec<Draw>,
+    /// Runtime layers in authored tree order.
+    pub layers: Vec<Layer>,
 }
 
 /// The elements of a dialog's exit button.

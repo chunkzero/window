@@ -24,6 +24,7 @@ import net.minestom.server.item.component.CustomModelData
 /** What a dialog shows: two equal pages look the same to the client. */
 internal data class DialogPage(
     val title: Component,
+    val header: Component,
     val footer: Component?,
     /** The stack of every cell. */
     val stacks: List<ItemStack>,
@@ -84,7 +85,7 @@ internal fun dialog(
     val scene = DialogBody.PlainMessage(texts.main, entry.main.width)
     return Dialog.Notice(
         DialogMetadata(
-            Component.empty(),
+            page.header,
             null,
             true,
             false,

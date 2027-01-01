@@ -179,7 +179,7 @@ impl java.Tap for Game {
 `tap` hands what it finds to the game's own `on` as a `.Message`, from which `hear` makes the act.
 
 - Minecraft doesn't say how a player clicked in a dialog, so `click` is always `.Left`.
-- Both Esc and the footer leave the dialog, and `Closed` comes once.
+- Esc, the footer, and a region that closes the window all leave the dialog, and `Closed` comes once.
 - The pack draws the items, and only those with a model from the element's `models`: a stack's `model`, or else its
   item. Any other leaves its cell empty. `Windows.warnings` notes each such model once, and builds other than for
   release print it too.

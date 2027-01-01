@@ -27,15 +27,15 @@ use crate::authoring::ParsedProject;
 use crate::dialog;
 use crate::geometry::{Insets, Point, Rect, Size};
 use crate::ir::{
-    AnvilInputIr, ArtIr, CellIr, CollectionIr, DialogIr, Draw, FooterIr, ItemIr, LaidOutFullscreen, LaidOutHud,
-    LaidOutWindow, Layer, RegionIr, SlotIr, SpriteSlotIr, SwitchIr,
+    AnvilInputIr, ArtIr, CellIr, CollectionIr, DialogIr, Draw, FooterIr, HeaderIr, ItemIr, LaidOutFullscreen,
+    LaidOutHud, LaidOutWindow, Layer, RegionIr, SlotIr, SpriteSlotIr, SwitchIr,
 };
 use crate::model::{Element, Footer, Fullscreen, Hud, TextStyle, Window};
 use crate::surface::Surface;
 use crate::text_font::{TextFont, TextFonts};
 use crate::vanilla;
 
-use self::target::{DialogTarget, FullscreenTarget, HudTarget, LayoutTarget, WindowTarget};
+use self::target::{DialogPart, DialogTarget, FullscreenTarget, HudTarget, LayoutTarget, WindowTarget};
 
 /// Solve layout for every window in the project.
 ///
@@ -117,24 +117,32 @@ fn solve_window(
     Ok(laid_out(window, solver.finish(), None))
 }
 
-/// Solves a dialog and then its footer, whose layers and static draws are its own.
+/// Solves a dialog and then its header and footer, whose layers and static draws are their own.
 fn solve_dialog(
     project: &ParsedProject,
     window: &Window,
     texture_size: &dyn Fn(&str) -> Option<Size>,
     fonts: &TextFonts,
 ) -> Result<LaidOutWindow> {
-    let target = DialogTarget { name: &window.name, footer: false };
+    let target = DialogTarget { name: &window.name, part: DialogPart::Canvas };
     let canvas = target.bounds();
     let mut solver = Solver::new(project, texture_size, fonts, target);
     if let Some(frame) = &window.frame {
         solver.emit_frame(frame, canvas, None, &format!("dialog frame `{frame}`"))?;
     }
     solver.place_children(&window.children, canvas)?;
-    let footer = window.footer.as_ref().map(|footer| solver.place_footer(footer)).transpose()?;
+    let (draws, layers) = solver.place_strip(DialogPart::Header, &window.header, dialog::HEADER)?;
+    let header = HeaderIr { draws, layers };
+    let footer = match &window.footer {
+        None => None,
+        Some(Footer { width, children }) => {
+            let (draws, layers) = solver.place_strip(DialogPart::Footer, children, dialog::button(*width))?;
+            Some(FooterIr { width: *width, draws, layers })
+        }
+    };
     let mut solved = solver.finish();
     let cells = order_cells(&mut solved);
-    Ok(laid_out(window, solved, Some(DialogIr { cells, footer })))
+    Ok(laid_out(window, solved, Some(DialogIr { cells, header, footer })))
 }
 
 /// The cells in the order the client has to find them, which the slots of `solved` follow: of the cells under the mouse
@@ -180,17 +188,17 @@ fn laid_out(window: &Window, solved: Solved, dialog: Option<DialogIr>) -> LaidOu
 }
 
 impl Solver<'_, DialogTarget<'_>> {
-    /// Lays out the exit button: what it draws becomes the footer's own.
-    fn place_footer(&mut self, footer: &Footer) -> Result<FooterIr> {
+    /// Lays out `children`, which are `part` of the dialog, in `rect`, and returns what they draw as their own.
+    fn place_strip(&mut self, part: DialogPart, children: &[Element], rect: Rect) -> Result<(Vec<Draw>, Vec<Layer>)> {
         let outer = (take(&mut self.draws), take(&mut self.layers), take(&mut self.art_run));
-        self.target.footer = true;
-        let placed = self.place_children(&footer.children, dialog::button(footer.width));
-        self.target.footer = false;
+        self.target.part = part;
+        let placed = self.place_children(children, rect);
+        self.target.part = DialogPart::Canvas;
         let draws = replace(&mut self.draws, outer.0);
         let layers = replace(&mut self.layers, outer.1);
         self.art_run = outer.2;
         placed?;
-        Ok(FooterIr { width: footer.width, draws, layers })
+        Ok((draws, layers))
     }
 }
 

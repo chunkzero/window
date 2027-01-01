@@ -6,6 +6,7 @@ import com.chunkzero.window.internal.Containers
 import com.chunkzero.window.internal.HoverRenderer
 import com.chunkzero.window.internal.TitleComposer
 import com.chunkzero.window.internal.footerLayers
+import com.chunkzero.window.internal.headerLayers
 import com.chunkzero.window.internal.requireLayers
 import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.SurfaceEntry
@@ -47,17 +48,28 @@ public class WindowDefinition(
     /** The kind of container to open; `null` for a dialog. */
     internal val kind: ContainerKind? = if (dialog == null) Containers.kind(entry.surface.container) else null
 
+    /** Composes the header of a dialog; `null` for a container. */
+    internal val headerComposer: TitleComposer? =
+        entry.surface.dialog
+            ?.header
+            ?.let { TitleComposer(manifest, entry, it.static, it.origin[0]) }
+
     /** Composes the footer of a dialog; `null` without one. */
     internal val footerComposer: TitleComposer? =
         entry.surface.dialog
             ?.footer
             ?.let { TitleComposer(manifest, entry, it.static, it.origin[0]) }
 
+    private val headerLayers = entry.headerLayers.toSet()
     private val footerLayers = entry.footerLayers.toSet()
 
-    /** What renders [layer], which is in the footer or the title. */
+    /** What renders [layer], which is in the header, the footer, or the title. */
     internal fun composer(layer: LayerEntry): TitleComposer =
-        footerComposer?.takeIf { layer in footerLayers } ?: composer
+        when (layer) {
+            in headerLayers -> headerComposer
+            in footerLayers -> footerComposer
+            else -> null
+        } ?: composer
 
     internal val hovers: HoverRenderer by lazy { HoverRenderer(this) }
 

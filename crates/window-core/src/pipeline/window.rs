@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use crate::dialog;
 use crate::geometry::{Point, Rect};
 use crate::ir::{Align, LaidOutWindow, Layer, Rgb, SlotIr, sprite_slot_only, tint_palettes};
 use crate::manifest::{
@@ -32,16 +31,14 @@ pub(super) fn compile_window(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, la
     } else {
         bake::bake_empty()
     };
-    let origin_of =
-        |layer: &Layer| if w.footer_layers().contains(layer) { dialog::FOOTER_ORIGIN } else { title_origin };
+    let origin_of = |layer: &Layer| w.origin_of(layer);
     let prefix = window_key_prefix(&w.name);
     let hovers = HoverLayers::of(w);
     let surface = Surface {
         pane: pane(w),
         key_prefix: &prefix,
         file_base: &w.name,
-        origin: title_origin,
-        footer: w.footer_layers(),
+        origin_of: &origin_of,
         hovers: Some(&hovers),
     };
     let switches = ctx.switch_entries(&surface, &w.switches, &layers.cases)?;

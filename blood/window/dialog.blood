@@ -29,11 +29,14 @@ pub struct Dialog {
     pub cells: Vec<DialogCell>
     /// The width of the button that leaves.
     pub button: i32 = 1
+    /// What ends the title. Clients center the title by its width.
+    pub title_end: str
 }
 
 /// A dialog with what its cells hold.
 struct Page {
     dialog: Dialog
+    header: mc.Text = mc.Text {}
     footer: mc.Text = mc.Text {}
     /// The model each cell shows, or nothing.
     models: Vec<str> = []
@@ -52,13 +55,28 @@ pub fn Draw.dialog<P: Pack>(move pack: P, name: str, size: (i32, i32), origin: i
     Draw.on(pack, name, .Dialog(Page { dialog }), size, origin)
 }
 
+/// What is drawn from here on is in the dialog's title, which starts at `origin`.
+pub fn Draw.header<P: Pack>(mut d: Draw<P>, origin: i32, art: str) { d.start(.Header, origin, art) }
+
 /// What is drawn from here on is on the button that leaves, whose label starts at `origin`.
-pub fn Draw.footer<P: Pack>(mut d: Draw<P>, origin: i32, art: str) {
-    d.painted.title = d.strip.text()
-    d.strip.runs.clear()
+pub fn Draw.footer<P: Pack>(mut d: Draw<P>, origin: i32, art: str) { d.start(.Footer, origin, art) }
+
+priv fn Draw.start<P: Pack>(mut d: Draw<P>, part: Part, origin: i32, art: str) {
+    d.end_part()
+    d.part = part
     d.origin = origin
-    d.in_footer = true
     d.art(art)
+}
+
+/// Keeps what was drawn since the last part started.
+fn Draw.end_part<P>(mut d: Draw<P>) {
+    let text = d.strip.text()
+    d.strip.runs.clear()
+    match d.part {
+        .Body => d.painted.title = text
+        .Header => d.header = text
+        .Footer => d.footer = text
+    }
 }
 
 priv fn model_of(x: bloodyhell.Extra, item: mc.Item) -> str {
@@ -116,7 +134,7 @@ fn Page.nbt(g: Page, title: mc.Text, items: Map<bloodyhell.Slot, bloodyhell.Stac
     if head is .Some(profile) { item.push(("minecraft:profile", profile.clone())) }
     // A notice has a button that Esc presses too, and nothing else below its bodies.
     .Compound([
-        ("type", .Str("minecraft:notice")), ("title", text_nbt(mc.Text {})), ("pause", .Byte(0)), ("after_action", .Str("none")),
+        ("type", .Str("minecraft:notice")), ("title", text_nbt(mc.Text { extra: [g.header.clone(), mc.Text.of(g.dialog.title_end)] })), ("pause", .Byte(0)), ("after_action", .Str("none")),
         ("action", .Compound([("label", text_nbt(g.footer)), ("width", .Int(g.dialog.button)), ("action", answer("type", "minecraft:custom", [session]))])),
         ("body", .List([
             .Compound([("type", .Str("minecraft:plain_message")), ("width", .Int(g.dialog.top.width)), ("contents", g.dialog.top.nbt(title, above))]),

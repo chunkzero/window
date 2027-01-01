@@ -1,4 +1,4 @@
-//! The screen of a dialog: the invisible glyphs taking the clicks of its cells, and its footer.
+//! The screen of a dialog: the invisible glyphs taking the clicks of its cells, its header, and its footer.
 
 use std::collections::BTreeSet;
 
@@ -7,12 +7,14 @@ use crate::dialog::{self, TextBody};
 use crate::font::{shifted_suffix, spacers_for};
 use crate::geometry::{Point, Rect, Size};
 use crate::ir::{Align, CellIr, DialogIr, LaidOutWindow, SpriteSlotIr};
-use crate::manifest::{DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry};
+use crate::manifest::{
+    DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry, DialogHeaderEntry,
+};
 use crate::size::{Pane, Part};
 use crate::{Error, Result, bake};
 
 use super::CompileContext;
-use super::glyphs::{Layers, MAX_GLYPH_SIZE, footer_key};
+use super::glyphs::{Layers, MAX_GLYPH_SIZE, footer_key, header_key};
 
 pub(super) mod scene;
 
@@ -69,25 +71,33 @@ impl CompileContext<'_> {
             cells.push(DialogCellEntry { x, y, width, height, lead, hit, above, models, count });
         }
         let scene = scene::drawn(dialog);
+        let mut bake = |art: &Option<Composite>, origin: Point, part: &str, key: String| match art {
+            Some(art) if art.has_content => {
+                self.bake_composite(art, origin, pane, &format!("{}_{part}", w.name), key, Part::static_art(pane))
+            }
+            _ => Ok(bake::bake_empty()),
+        };
+        let header = DialogHeaderEntry {
+            origin: [dialog::HEADER_ORIGIN.x, dialog::HEADER_ORIGIN.y],
+            static_text: bake(&layers.header, dialog::HEADER_ORIGIN, "header", header_key(&w.name))?,
+            layers: dialog.header.layers.clone(),
+            end: spacers_for(dialog::TITLE_WIDTH),
+        };
         let footer = match &dialog.footer {
             None => None,
-            Some(footer) => {
-                let static_text = match &layers.footer {
-                    Some(art) if art.has_content => {
-                        let (file, key) = (format!("{}_footer", w.name), footer_key(&w.name));
-                        self.bake_composite(art, dialog::FOOTER_ORIGIN, pane, &file, key, Part::static_art(pane))?
-                    }
-                    _ => bake::bake_empty(),
-                };
-                let origin = [dialog::FOOTER_ORIGIN.x, dialog::FOOTER_ORIGIN.y];
-                Some(DialogFooterEntry { width: footer.width, origin, static_text, layers: footer.layers.clone() })
-            }
+            Some(footer) => Some(DialogFooterEntry {
+                width: footer.width,
+                origin: [dialog::FOOTER_ORIGIN.x, dialog::FOOTER_ORIGIN.y],
+                static_text: bake(&layers.footer, dialog::FOOTER_ORIGIN, "footer", footer_key(&w.name))?,
+                layers: footer.layers.clone(),
+            }),
         };
         Ok(DialogEntry {
             top: body_entry(&dialog::TOP),
             main: body_entry(&dialog::MAIN),
             scene: scene.then(|| scene::id(self.namespace, &w.name)),
             cells,
+            header,
             footer,
         })
     }

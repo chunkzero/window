@@ -17,7 +17,7 @@ example/
 │   │       ├── shop.tsx        # paged catalog, selections, toggles, and buttons
 │   │       ├── search.tsx      # linked native-anvil catalog search
 │   │       ├── upgrades.tsx    # themed workshop: styles, vars, cards with a face per stage, choices, and a hotspot
-│   │       ├── depot.tsx       # dialog: a paged shelf, a large sample, a crate with a seal, and a live footer
+│   │       ├── depot.tsx       # dialog: a paged shelf, a large sample, a crate with a seal, a header, and a live footer
 │   │       ├── lobby.tsx       # full-screen main menu: paged worlds, in-place renaming, tooltips, and a ready switch
 │   │       ├── lookout.tsx     # locked-mode full-screen window with a signal bar
 │   │       ├── storefront.tsx  # locked-mode web-style store: tabs, live search, a scrolling grid and cart

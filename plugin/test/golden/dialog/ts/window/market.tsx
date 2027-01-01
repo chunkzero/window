@@ -1,4 +1,17 @@
-import { Bar, Box, Case, Collection, Dialog, Footer, Items, Region, Switch, Text, shape } from "plugin:window/ui";
+import {
+    Bar,
+    Box,
+    Case,
+    Collection,
+    Dialog,
+    Footer,
+    Header,
+    Items,
+    Region,
+    Switch,
+    Text,
+    shape,
+} from "plugin:window/ui";
 import { action, collection, fraction, items, text, toggle } from "plugin:window/bind";
 
 const panel = shape({ kind: "panel", fill: "#303030" });
@@ -6,10 +19,15 @@ const cell = shape({ kind: "slot" });
 const fill = shape({ kind: "panel", fill: "#3ddc84", border_width: 0 });
 const sorted = toggle("sorted");
 
-// Tabs above the gap between the client's two bodies, items of several sizes, a region around an item, a switch and a
-// footer with live text. The art is wider than one font glyph.
+// Tabs above the gap between the client's two bodies, items of several sizes, a region around an item, a switch, and a
+// header and a footer with live text. The art is wider than one font glyph.
 export default (
     <Dialog name="market" frame={panel}>
+        <Header>
+            <Box width={120} height={22} frame={panel} justify="center" align="center">
+                <Text bind={text("title")} width={110} align="center" color="#ffffff" />
+            </Box>
+        </Header>
         <Box height={17} gap={2} align="start">
             <Box width={60} height={16} frame={panel} justify="center" align="center">
                 <Region onClick={action("tab")} tooltip="Goods" />

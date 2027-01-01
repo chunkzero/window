@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::ir::Layer;
 
 /// The screen of a dialog, which is a `minecraft:notice`: two bodies of text, of which the second describes the item
-/// drawing the page's items, and the exit button. Every text here starts where its body's line starts.
+/// drawing the page's items, the title above them, and the exit button. Every text here starts where its body's line
+/// starts.
 ///
 /// The button's action also runs on Esc. Its `after_action` is `none`, so the host has to close the screen when it
 /// receives the action.
@@ -22,7 +23,9 @@ pub struct DialogEntry {
     /// The cells, in the order their `hit` texts have to be written: the client gives a click to the last one under the
     /// mouse. A cell's index is its container slot.
     pub cells: Vec<DialogCellEntry>,
-    /// What the exit button draws; `None` for a button that is all but invisible.
+    /// The dialog's title.
+    pub header: DialogHeaderEntry,
+    /// What the exit button draws; `None` for a button one pixel wide.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footer: Option<DialogFooterEntry>,
 }
@@ -66,6 +69,21 @@ pub struct DialogCountEntry {
     pub right: i32,
     /// The font placing it.
     pub font: String,
+}
+
+/// What the title of a dialog draws.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DialogHeaderEntry {
+    /// Where the title starts drawing. Its slots and art are placed from here, not from the surface's title origin.
+    pub origin: [i32; 2],
+    /// The net-zero text of its static art.
+    #[serde(default, rename = "static", skip_serializing_if = "String::is_empty")]
+    pub static_text: String,
+    /// Its runtime layers in authored tree order. They are not among the window's `layers`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<Layer>,
+    /// The text that ends it, after any number of net-zero texts. Its width decides where the client puts the title.
+    pub end: String,
 }
 
 /// What the exit button of a dialog draws.

@@ -19,6 +19,8 @@ pub(super) struct Layers {
     pub(super) base: Composite,
     pub(super) cases: Vec<Vec<Composite>>,
     pub(super) art: Vec<Composite>,
+    /// The static art of a dialog's header.
+    pub(super) header: Option<Composite>,
     /// The static art of a dialog's footer.
     pub(super) footer: Option<Composite>,
 }
@@ -26,7 +28,8 @@ pub(super) struct Layers {
 impl Layers {
     /// Every composite with content.
     pub(super) fn composites(&self) -> impl Iterator<Item = &Composite> {
-        let all = std::iter::once(&self.base).chain(self.cases.iter().flatten()).chain(&self.art).chain(&self.footer);
+        let strips = self.header.iter().chain(&self.footer);
+        let all = std::iter::once(&self.base).chain(self.cases.iter().flatten()).chain(&self.art).chain(strips);
         all.filter(|comp| comp.has_content)
     }
 }
@@ -49,9 +52,11 @@ pub(super) fn compose_layers(
         .iter()
         .map(|w| {
             let layers = layers(&w.name, &w.draws, &w.switches, &w.art, textures, &mut cache)?;
-            let footer = w.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref());
-            let footer = footer.map(|footer| compose_draws_cached(&footer.draws, &w.name, textures, &mut cache));
-            Ok(Layers { footer: footer.transpose()?, ..layers })
+            let Some(dialog) = &w.dialog else { return Ok(layers) };
+            let mut compose = |draws: &[Draw]| compose_draws_cached(draws, &w.name, textures, &mut cache);
+            let header = Some(compose(&dialog.header.draws)?);
+            let footer = dialog.footer.as_ref().map(|footer| compose(&footer.draws)).transpose()?;
+            Ok(Layers { header, footer, ..layers })
         })
         .collect::<Result<_>>()?;
     let huds = huds
@@ -80,7 +85,7 @@ fn layers(
         })
         .collect::<Result<_>>()?;
     let art = art.iter().map(|art| compose_draws_cached(&art.draws, name, textures, cache)).collect::<Result<_>>()?;
-    Ok(Layers { base: compose_draws_cached(draws, name, textures, cache)?, cases, art, footer: None })
+    Ok(Layers { base: compose_draws_cached(draws, name, textures, cache)?, cases, art, header: None, footer: None })
 }
 
 /// Allocate codepoints across the whole build: one key per static, case, or art layer composite
@@ -111,8 +116,10 @@ pub(super) fn allocate_codepoints(
         if let Some(dialog) = &w.dialog {
             keys.extend(super::dialog::hit_keys(dialog));
         }
-        if let Some(footer) = layers.footer.as_ref().filter(|footer| footer.has_content) {
-            composite_keys(&mut keys, footer_key(&w.name), footer, true);
+        for (key, art) in [(header_key(&w.name), &layers.header), (footer_key(&w.name), &layers.footer)] {
+            if let Some(art) = art.as_ref().filter(|art| art.has_content) {
+                composite_keys(&mut keys, key, art, true);
+            }
         }
     }
     for (h, layers) in huds.iter().zip(&composites.huds) {
@@ -208,6 +215,11 @@ pub(super) fn art_key(prefix: &str, art: &str) -> String {
 /// The codepoint allocation key for a window's static composite.
 pub(super) fn static_key(window: &str) -> String {
     format!("{}/static", window_key_prefix(window))
+}
+
+/// The codepoint allocation key for the static composite of a dialog's header.
+pub(super) fn header_key(window: &str) -> String {
+    format!("{}/header", window_key_prefix(window))
 }
 
 /// The codepoint allocation key for the static composite of a dialog's footer.

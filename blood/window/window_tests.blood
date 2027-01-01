@@ -168,7 +168,7 @@ priv fn dig(n: mc.Nbt, path: [str]) -> mc.Nbt {
 priv fn dialog(stacks: [bloodyhell.Stack], note: str) -> Painted {
     let models: Vec<str> = ["minecraft:stone", "s:gem"]
     let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog {
-        top: DialogBody { width: 400, end: "\n" }, main: DialogBody { width: 390, end: "|" }, scene: "s:scene", button: 150,
+        top: DialogBody { width: 400, end: "\n" }, main: DialogBody { width: 390, end: "|" }, scene: "s:scene", button: 150, title_end: "=",
         cells: [DialogCell { lead: "<", hit: "T", above: true }, DialogCell { hit: "A", models: models.clone(), count: .Some(DialogCount { right: 20, font: "s:y0" }) }, DialogCell { hit: "B", models }],
     })
     d.art("\u{e000}")
@@ -176,12 +176,14 @@ priv fn dialog(stacks: [bloodyhell.Stack], note: str) -> Painted {
     d.hitbox([.Window(0)], [mc.Text.of("Tip")])
     d.press([.Window(0)], "tab")
     d.cells([.Window(1), .Window(2)], stacks)
+    d.header(0, "\u{e002}")
+    d.text(SLOT, 0xffffff, mc.Text.of("Shop"))
     d.footer(4, "\u{e001}")
     d.text(SLOT, 0xffffff, mc.Text.of("Leave"))
     d.done()
 }
 
-priv fn page(p: Painted) -> Page { if p.screen is .Dialog(page) { page.clone() } else { Page { dialog: Dialog { top: DialogBody { width: 0, end: "" }, main: DialogBody { width: 0, end: "" }, cells: [] } } } }
+priv fn page(p: Painted) -> Page { if p.screen is .Dialog(page) { page.clone() } else { Page { dialog: Dialog { top: DialogBody { width: 0, end: "" }, main: DialogBody { width: 0, end: "" }, title_end: "", cells: [] } } } }
 
 test "a dialog's page has its items, clicks and footer" {
     let gem = bloodyhell.Stack.of(mc.item.PAPER, 12).with { x =>
@@ -204,14 +206,17 @@ test "a dialog's page has its items, clicks and footer" {
     assert dig(over[2], ["extra", "1", "text"]) == .Str("12") && dig(over[2], ["extra", "0", "text"]) == .Str(space(STEPS[..], 8))
     assert dig(n, ["action", "action", "payload"]) == .Ints([7]) && dig(n, ["action", "width"]) == .Int(150)
     let drawn = p.title.to_plain()
-    assert drawn.contains("\u{e000}") && !drawn.contains("\u{e001}") && !drawn.contains("Leave") && !drawn.contains("\n")
+    assert drawn.contains("\u{e000}") && !drawn.contains("\u{e001}") && !drawn.contains("Leave") && !drawn.contains("Shop") && !drawn.contains("\n")
+    let header = page(p).header.to_plain()
+    assert header.contains("\u{e002}") && header.contains("Shop") && !header.contains("Leave")
+    assert dig(n, ["title", "extra", "1", "text"]) == .Str("=")
     let footer = page(p).footer.to_plain()
     assert footer.contains("\u{e001}") && footer.contains("Leave") && footer.contains(space(STEPS[..], 6))
     for part in [dig(n, ["body", "0", "contents"]), dig(n, ["body", "1", "description", "contents"]), dig(n, ["action"]), dig(n, ["title"])] { assert holds_compounds(part) }
 }
 
 test "the shader can tell a dialog's letters from an inventory's" {
-    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, cells: [] })
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, title_end: "", cells: [] })
     d.hover("")
     d.hover_text(TextSlot { x: 194, y: 80, width: 40, font: "s:y0" }, 0xffffff, mc.Text.of("a"))
     assert d.hover.cursor == 4096 * 3584 + 6
@@ -219,7 +224,7 @@ test "the shader can tell a dialog's letters from an inventory's" {
 
 /// The stack of a cell on a region with a hover.
 priv fn hovered(stack: bloodyhell.Stack) -> bloodyhell.Stack {
-    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, cells: [] })
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, title_end: "", cells: [] })
     d.item([.Window(1)], stack)
     d.hover("\u{e000}")
     d.hovered_items([.Window(1), .Window(2)])

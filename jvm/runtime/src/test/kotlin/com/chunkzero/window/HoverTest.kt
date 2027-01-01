@@ -11,6 +11,7 @@ import com.chunkzero.window.manifest.BarEntry
 import com.chunkzero.window.manifest.DialogBodyEntry
 import com.chunkzero.window.manifest.DialogCellEntry
 import com.chunkzero.window.manifest.DialogEntry
+import com.chunkzero.window.manifest.DialogHeaderEntry
 import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.HoverEntry
 import com.chunkzero.window.manifest.ItemEntry
@@ -211,7 +212,9 @@ private fun withItem(dialog: Boolean): WindowManifest {
     val manifest = manifest(layers = listOf(LayerEntry(LayerKind.SLOT, "stock"), LayerEntry(LayerKind.SWITCH, "owned")))
     val window = manifest.windows.getValue("w")
     val cell = DialogCellEntry(0, 0, 18, 18, "", "x", above = false)
-    val entry = DialogEntry(DialogBodyEntry(400, ""), DialogBodyEntry(390, ""), cells = listOf(cell, cell))
+    val header = DialogHeaderEntry(listOf(0, -20), "")
+    val entry =
+        DialogEntry(DialogBodyEntry(400, ""), DialogBodyEntry(390, ""), cells = listOf(cell, cell), header = header)
     val buy = window.regions.getValue("buy")
     val slots = listOf(TestManifests.containerSlot(0), TestManifests.containerSlot(1))
     return manifest.copy(

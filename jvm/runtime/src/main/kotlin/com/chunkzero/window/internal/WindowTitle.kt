@@ -10,8 +10,8 @@ import com.chunkzero.window.manifest.WindowEntry
 import net.kyori.adventure.text.Component
 
 /**
- * The net-zero segments of one window's title and, for a dialog, its footer. They compose above the static chrome in
- * the order of the window's layers, leaving out entries of inactive switch cases; a switch layer draws its active
+ * The net-zero segments of one window's title and, for a dialog, its header and footer. They compose above the static
+ * chrome in the order of the window's layers, leaving out entries of inactive switch cases; a switch layer draws its active
  * case's art.
  */
 internal class WindowTitle(
@@ -26,6 +26,7 @@ internal class WindowTitle(
     private val hoverSlots = entry.hoverLayers.names(LayerKind.SLOT)
     private val segments = HashMap<String, RenderedSegment>()
     private var title: ComposedRender? = null
+    private var header: ComposedRender? = null
     private var footer: ComposedRender? = null
 
     /**
@@ -34,6 +35,15 @@ internal class WindowTitle(
      */
     fun compose(): ComposedRender =
         title ?: definition.composer.compose(definition.name, entry.layers.mapNotNull(::layer)).also { title = it }
+
+    /** Composes the current segments of the header, as [compose] does the title's; `null` for a container. */
+    fun composeHeader(): ComposedRender? {
+        header?.let { return it }
+        val composer = definition.headerComposer ?: return null
+        val render = composer.compose("${definition.name}/header", entry.headerLayers.mapNotNull(::layer))
+        val end = checkNotNull(entry.surface.dialog).header.end
+        return render.copy(component = composer.spaced(listOf(render.component), end)).also { header = it }
+    }
 
     /** Composes the current segments of the footer, as [compose] does the title's; `null` without a footer. */
     fun composeFooter(): ComposedRender? {
@@ -143,6 +153,7 @@ internal class WindowTitle(
 
     private fun invalidate() {
         title = null
+        header = null
         footer = null
     }
 
@@ -168,7 +179,7 @@ internal class WindowTitle(
 
 private val EMPTY_STYLE = RenderStyleTrace(color = "#ffffff", shadow = false)
 
-/** A segment of [layer] that draws nothing, with its cursor reset at the origin of the title or footer it is in. */
+/** A segment of [layer] that draws nothing, with its cursor reset at the origin of the title, header, or footer it is in. */
 internal fun WindowDefinition.emptyTitleSegment(
     layer: LayerEntry,
     semanticId: String,
