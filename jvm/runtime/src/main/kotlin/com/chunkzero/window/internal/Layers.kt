@@ -6,13 +6,13 @@ import com.chunkzero.window.manifest.LayerKind
 import com.chunkzero.window.manifest.WindowEntry
 
 /**
- * Checks that the layers of this window and its regions' hovers together list every slot, sprite slot, switch, selectable
+ * Checks that the layers of this window, its footer, and its regions' hovers together list every slot, sprite slot, switch, selectable
  * collection, and art layer once.
  */
 internal fun WindowEntry.requireLayers(name: String) =
     requireLayers(
         "window '$name'",
-        layers + regions.values.flatMap { it.hover?.layers.orEmpty() },
+        layers + footerLayers + regions.values.flatMap { it.hover?.layers.orEmpty() },
         mapOf(
             LayerKind.SLOT to slots.keys,
             LayerKind.SPRITE_SLOT to spriteSlots.keys,
@@ -21,6 +21,14 @@ internal fun WindowEntry.requireLayers(name: String) =
             LayerKind.ART to art.keys,
         ),
     )
+
+/** The layers of a dialog's footer, which are not among the window's own. */
+internal val WindowEntry.footerLayers: List<LayerEntry>
+    get() =
+        surface.dialog
+            ?.footer
+            ?.layers
+            .orEmpty()
 
 /** Checks that this HUD's layers list every slot, switch, and art layer once. */
 internal fun HudEntry.requireLayers(name: String) =

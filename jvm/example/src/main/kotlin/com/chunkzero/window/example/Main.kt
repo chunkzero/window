@@ -35,8 +35,8 @@ import java.nio.file.Path
  * ```
  *
  * Then connect a Minecraft 26.4.1 client and the shop opens on spawn. Reopen it with `/shop` or the hotbar emerald, open
- * the workshop with `/upgrades` or the shop's Workshop button, and the full-screen windows with `/lobby`, `/lookout`, and
- * `/store`.
+ * the workshop with `/upgrades` or the shop's Workshop button, the depot, a dialog, with `/depot`, and the full-screen
+ * windows with `/lobby`, `/lookout`, and `/store`.
  */
 fun main() {
     val server = MinecraftServer.init()
@@ -118,7 +118,10 @@ private val SHOP_ITEM by lazy {
         .build()
 }
 
-/** Reopens the shop from `/shop` or by using the hotbar emerald handed out on first spawn; `/upgrades` opens the workshop. */
+/**
+ * Reopens the shop from `/shop` or by using the hotbar emerald handed out on first spawn; `/upgrades` opens the workshop
+ * and `/depot` the depot.
+ */
 private fun registerShopAccess(market: Market) {
     val command = Command("shop")
     command.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { openShop(it, market) } }
@@ -126,6 +129,9 @@ private fun registerShopAccess(market: Market) {
     val upgrades = Command("upgrades")
     upgrades.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyUpgrades(it, market).open() } }
     MinecraftServer.getCommandManager().register(upgrades)
+    val depot = Command("depot")
+    depot.setDefaultExecutor { sender, _ -> (sender as? Player)?.let { MyDepot(it, market).open() } }
+    MinecraftServer.getCommandManager().register(depot)
     MinecraftServer.getGlobalEventHandler().addListener(PlayerUseItemEvent::class.java) { event ->
         if (event.itemStack.getTag(SHOP_ITEM_TAG) == true) openShop(event.player, market)
     }

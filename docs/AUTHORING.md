@@ -940,6 +940,8 @@ For what handles generate in Blood, see [Blood and bloodyhell](BLOOD.md#windows)
 - Each use of a handle is one entry of the compiled definition, named after the handle: `title`, then `title~2`,
   `title~3` for later uses in the same window. A condition's entry is named `id?value` (`category?gear`), and a click
   setting a selection `id=value`. Generated views bind every entry; hand-written views bind them by these names.
+- In a dialog only a plain click exists, so `action` handlers take no `Click`: `onBuy()`, and `onBuy(index)` for an
+  indexed handle. A collection still gets one, never a shift or right click.
 - `toggle` and `selection` are runtime state the UI owns. `initial` defaults to `false` or the first value. A click that
   changes the state calls `on…Changed(value)` afterwards; assigning the property from Kotlin does not. HUDs cannot use
   them.

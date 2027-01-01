@@ -5,36 +5,40 @@ import com.chunkzero.window.diagnostics.RenderLayerKind
 import com.chunkzero.window.diagnostics.RenderLayerTrace
 import com.chunkzero.window.diagnostics.RenderStyleTrace
 import com.chunkzero.window.manifest.ArtEntry
+import com.chunkzero.window.manifest.DialogCountEntry
 import com.chunkzero.window.manifest.SlotEntry
 import com.chunkzero.window.manifest.SpriteSlotEntry
 import com.chunkzero.window.manifest.WindowEntry
 import com.chunkzero.window.manifest.WindowManifest
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
 
 /**
- * Composes a window title [Component] from the baked static chrome plus per-slot net-zero segments.
+ * Composes a window title [Component] from the baked static chrome plus per-slot net-zero segments; the footer of a
+ * dialog is composed the same way from its own static chrome and origin.
  *
  * The static string is sent verbatim in the manifest's main [WindowManifest.font]; it already
- * begins and ends at `title_origin.x` (net-zero). Each slot fill is bracketed by spacers so the
- * cursor returns to `title_origin.x` afterwards, letting segments compose in any order. Slot text
+ * begins and ends at the origin (net-zero). Each slot fill is bracketed by spacers so the
+ * cursor returns to the origin afterwards, letting segments compose in any order. Slot text
  * uses the slot's shifted font and color as fallbacks. Runtime-supplied Adventure component styling
  * is preserved, and width is measured from each text run's effective font/bold state.
  */
 internal class TitleComposer(
     manifest: WindowManifest,
     private val window: WindowEntry,
+    private val static: String = window.static,
+    val originX: Int = window.surface.titleOrigin[0],
 ) {
     private val font: String = manifest.font
     private val sprites = manifest.sprites
-    private val originX: Int = window.surface.titleOrigin[0]
     private val spacers = Spacers(manifest.spacers)
     private val fonts = FontRegistry.fromManifest(manifest)
     private val spacerStyle = baseStyle(font, NamedTextColor.WHITE)
 
     /** The static-chrome component (font applied), with no slot segments. */
-    val staticComponent: Component = Component.text(window.static).style(spacerStyle)
+    val staticComponent: Component = Component.text(static).style(spacerStyle)
 
     /**
      * Renders a single slot's net-zero segment, or `null` if [content] is empty.
@@ -153,9 +157,25 @@ internal class TitleComposer(
         segments: List<RenderedSegment>,
     ): ComposedRender {
         val title = staticComponent.appendAll(segments.map { it.component })
-        val staticTrace = staticTrace("window/$windowName/static", window.static)
+        val staticTrace = staticTrace("window/$windowName/static", static)
         return ComposedRender(title, listOf(staticTrace) + segments.map { it.trace })
     }
+
+    /** The count of a dialog's stack, as in a slot: white digits with a shadow, ending at the count's right edge. */
+    fun renderCount(
+        count: DialogCountEntry,
+        amount: Int,
+    ): Component {
+        val digits = Component.text(amount).style(baseStyle(count.font, NamedTextColor.WHITE).shadowColor(COUNT_SHADOW))
+        val advance = fonts.measure(digits, count.font).advance
+        return netZeroSegment(count.right - advance, advance, digits)
+    }
+
+    /** [parts], the spacers and glyphs among them in the main font, followed by [end]. */
+    fun spaced(
+        parts: List<Component>,
+        end: String,
+    ): Component = Component.text("", spacerStyle).appendAll(parts + Component.text(end, spacerStyle))
 
     private fun staticTrace(
         semanticId: String,
@@ -195,5 +215,10 @@ internal class TitleComposer(
         segment = segment.append(content)
         if (trail.isNotEmpty()) segment = segment.append(Component.text(trail).style(spacerStyle))
         return segment
+    }
+
+    private companion object {
+        /** The shadow the client gives the counts in its slots. */
+        val COUNT_SHADOW: ShadowColor = ShadowColor.shadowColor(0x3f, 0x3f, 0x3f, 0xff)
     }
 }

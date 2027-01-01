@@ -28,6 +28,23 @@ public interface WindowHost<I : Any> {
         listener: ContainerListener,
     ): OpenContainer<I>
 
+    /**
+     * Opens a dialog of [layout] for this host's player, with [title] in its first body and [footer] on its exit button,
+     * which is `null` for a blank one. It must be the player's open screen when this returns, under the same rules as
+     * [open].
+     *
+     * A dialog has one container slot per cell and no player slots. Its clicks are never shifted or right clicks. The
+     * client shows it once the changes made in the same tick are in it, and later ones at the end of their tick.
+     *
+     * @throws IllegalStateException if the dialog could not be opened.
+     */
+    public fun openDialog(
+        layout: DialogLayout,
+        title: Component,
+        footer: Component?,
+        listener: ContainerListener,
+    ): OpenDialog<I>
+
     /** Builds an item Window renders itself. */
     public fun item(item: WindowItem): I
 

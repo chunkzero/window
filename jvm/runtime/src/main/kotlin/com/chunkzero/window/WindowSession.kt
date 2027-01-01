@@ -6,6 +6,7 @@ import com.chunkzero.window.diagnostics.RenderFrameReason
 import com.chunkzero.window.diagnostics.RenderSurfaceKind
 import com.chunkzero.window.host.ContainerListener
 import com.chunkzero.window.host.OpenContainer
+import com.chunkzero.window.host.OpenDialog
 import com.chunkzero.window.host.WindowHost
 import com.chunkzero.window.internal.ComposedRender
 import com.chunkzero.window.internal.FrameCursor
@@ -89,6 +90,7 @@ internal open class ContainerWindowSession<I : Any>(
             }
         }
     private var sentTitle: Component? = null
+    private var sentFooter: Component? = null
 
     private val frames =
         SessionFrames(
@@ -143,17 +145,28 @@ internal open class ContainerWindowSession<I : Any>(
         bindInput()
 
         val title = renderer.seedTitle()
+        val footer = renderer.footer()
         container =
             try {
-                host.open(definition.kind, title.component, listener)
+                show(title.component, footer?.component)
             } catch (failure: Throwable) {
                 closed = true
                 throw failure
             }
         send { deliver(renderer.seedItems()) }
         sentTitle = title.component
-        frames.observe(title, RenderFrameReason.OPEN)
+        sentFooter = footer?.component
+        frames.observe(title.tracedWith(footer), RenderFrameReason.OPEN)
         view.invokeOnOpen()
+    }
+
+    private fun show(
+        title: Component,
+        footer: Component?,
+    ): OpenContainer<I> {
+        val dialog = definition.dialog
+        if (dialog != null) return host.openDialog(dialog, title, footer, listener)
+        return host.open(checkNotNull(definition.kind), title, listener)
     }
 
     private fun flush(dirty: Set<RenderKey>) {
@@ -170,6 +183,12 @@ internal open class ContainerWindowSession<I : Any>(
 
     private fun deliver(frame: WindowFrame<I>) {
         deliver(frame.writes)
+        val footer = frame.footer
+        if (footer != null && footer.component != sentFooter && !closed) {
+            (container as OpenDialog<I>).setFooter(footer.component)
+            sentFooter = footer.component
+            if (frame.title.component == sentTitle) observeUpdate(frame.title)
+        }
         sendTitle(frame.title)
     }
 
@@ -187,8 +206,11 @@ internal open class ContainerWindowSession<I : Any>(
         if (!reopen && title.component == sentTitle) return
         if (!send { container.setTitle(title.component) }) return
         sentTitle = title.component
-        frames.observe(title, RenderFrameReason.REACTIVE_UPDATE)
+        observeUpdate(title)
     }
+
+    private fun observeUpdate(title: ComposedRender) =
+        frames.observe(title.tracedWith(renderer.footer()), RenderFrameReason.REACTIVE_UPDATE)
 
     /**
      * Runs [action], which seeds the opened container or changes its title; false when it was

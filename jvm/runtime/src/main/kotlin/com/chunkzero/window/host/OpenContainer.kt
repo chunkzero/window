@@ -39,6 +39,12 @@ public interface OpenContainer<I : Any> {
     public fun close()
 }
 
+/** A dialog a [WindowHost] opened for its player. Its changes reach the client together at the end of the tick. */
+public interface OpenDialog<I : Any> : OpenContainer<I> {
+    /** Changes what the exit button draws. */
+    public fun setFooter(footer: Component)
+}
+
 /** Input for an open container, already normalised to Window's slot model. */
 public interface ContainerListener {
     /** A click on [slot]; delivered even when another listener already cancelled the server's click event. */

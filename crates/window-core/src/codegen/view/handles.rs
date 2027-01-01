@@ -14,6 +14,9 @@ use super::Taken;
 pub(super) enum ClickKind {
     /// A container slot click: `Click`, or `IndexedClick` for an indexed action.
     Window,
+    /// A dialog click, which has no slot, button, or modifier to tell: nothing, or the row-major index for an indexed
+    /// action.
+    Dialog,
     /// A full-screen click: `FullscreenClick`, after the row-major index for an indexed action.
     Fullscreen,
 }
@@ -199,6 +202,14 @@ impl HandleMember {
                 format!("Handle a `{id}` click; `index` is the clicked entry, row-major."),
                 format!("{member}(index: Int, click: FullscreenClick)"),
             ),
+            HandleKind::Action if self.click == ClickKind::Dialog && self.handle.shape.is_empty() => {
+                abstract_fun(w, format!("Handle a `{id}` click."), format!("{member}()"))
+            }
+            HandleKind::Action if self.click == ClickKind::Dialog => abstract_fun(
+                w,
+                format!("Handle a `{id}` click; `index` is the clicked entry, row-major."),
+                format!("{member}(index: Int)"),
+            ),
             HandleKind::Action if self.handle.shape.is_empty() => {
                 abstract_fun(w, format!("Handle a `{id}` click."), format!("{member}(click: Click)"))
             }
@@ -378,6 +389,9 @@ impl Handler {
     fn of(handle: &HandleMember, click: &HandleUse, args: &str) -> Self {
         let (member, hook) = (&handle.member, handle.hook.as_deref().unwrap_or_default());
         match handle.handle.kind {
+            HandleKind::Action if handle.click == ClickKind::Dialog && handle.handle.shape.is_empty() => {
+                Self::Body("_ -> ", vec![format!("{member}()")])
+            }
             HandleKind::Action if handle.handle.shape.is_empty() => Self::Reference(format!("::{member}")),
             HandleKind::Action => {
                 let index = match (handle.handle.shape.as_slice(), args) {
@@ -385,13 +399,14 @@ impl Handler {
                     ([_, columns], _) => (click.at[0] * columns + click.at[1]).to_string(),
                     _ => args.to_string(),
                 };
-                let call = match handle.click {
+                let (params, call) = match handle.click {
                     ClickKind::Window => {
-                        format!("{member}(IndexedClick(click.slot, {index}, click.shift, click.right))")
+                        ("click -> ", format!("{member}(IndexedClick(click.slot, {index}, click.shift, click.right))"))
                     }
-                    ClickKind::Fullscreen => format!("{member}({index}, click)"),
+                    ClickKind::Dialog => ("_ -> ", format!("{member}({index})")),
+                    ClickKind::Fullscreen => ("click -> ", format!("{member}({index}, click)")),
                 };
-                Self::Body("click -> ", vec![call])
+                Self::Body(params, vec![call])
             }
             HandleKind::Toggle => {
                 Self::Body("_ -> ", vec![format!("{member} = !{member}"), format!("{hook}({member})")])

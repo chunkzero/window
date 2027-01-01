@@ -2,10 +2,13 @@ package com.chunkzero.window.minestom
 
 import com.chunkzero.window.host.ContainerKind
 import com.chunkzero.window.host.ContainerListener
+import com.chunkzero.window.host.DialogLayout
 import com.chunkzero.window.host.OpenContainer
+import com.chunkzero.window.host.OpenDialog
 import com.chunkzero.window.host.WindowHost
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.minestom.internal.MinestomContainer
+import com.chunkzero.window.minestom.internal.MinestomDialog
 import com.chunkzero.window.minestom.internal.itemStack
 import net.kyori.adventure.text.Component
 import net.minestom.server.entity.Player
@@ -29,6 +32,13 @@ public class MinestomHost(
         title: Component,
         listener: ContainerListener,
     ): OpenContainer<ItemStack> = MinestomContainer.open(player, kind, title, listener)
+
+    override fun openDialog(
+        layout: DialogLayout,
+        title: Component,
+        footer: Component?,
+        listener: ContainerListener,
+    ): OpenDialog<ItemStack> = MinestomDialog.open(player, layout, title, footer, listener)
 
     override fun item(item: WindowItem): ItemStack = itemStack(item)
 

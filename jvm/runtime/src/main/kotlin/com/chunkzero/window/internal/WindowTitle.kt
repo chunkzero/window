@@ -7,10 +7,11 @@ import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
 import com.chunkzero.window.manifest.SpriteSlotEntry
 import com.chunkzero.window.manifest.WindowEntry
+import net.kyori.adventure.text.Component
 
 /**
- * The net-zero title segments of one window. They compose above the static chrome in the order of the
- * window's layers, leaving out entries of inactive switch cases; a switch layer draws its active
+ * The net-zero segments of one window's title and, for a dialog, its footer. They compose above the static chrome in
+ * the order of the window's layers, leaving out entries of inactive switch cases; a switch layer draws its active
  * case's art.
  */
 internal class WindowTitle(
@@ -19,37 +20,40 @@ internal class WindowTitle(
     private val reactivity: Reactivity,
 ) {
     private val entry = definition.entry
-    private val composer = definition.composer
     private val switches = bindings.switches
     private val tints = bindings.tints
     private val bars = bindings.bars
     private val hoverSlots = entry.hoverLayers.names(LayerKind.SLOT)
     private val segments = HashMap<String, RenderedSegment>()
-    private var composed: ComposedRender? = null
+    private var title: ComposedRender? = null
+    private var footer: ComposedRender? = null
 
     /**
-     * Composes the current segments; repeated calls return the same render until a segment is written, or
+     * Composes the current segments of the title; repeated calls return the same render until a segment is written, or
      * [updateCases] or [updateBars] reports a change.
      */
     fun compose(): ComposedRender =
-        composed ?: composer.compose(definition.name, entry.layers.mapNotNull(::layer)).also { composed = it }
+        title ?: definition.composer.compose(definition.name, entry.layers.mapNotNull(::layer)).also { title = it }
+
+    /** Composes the current segments of the footer, as [compose] does the title's; `null` without a footer. */
+    fun composeFooter(): ComposedRender? {
+        val composer = definition.footerComposer ?: return null
+        val layers = entry.footerLayers.mapNotNull(::layer)
+        return footer ?: composer.compose("${definition.name}/footer", layers).also { footer = it }
+    }
 
     /** Marks the title for recomposition after the active switch cases changed. */
-    fun updateCases() {
-        composed = null
-    }
+    fun updateCases() = invalidate()
 
     /** Marks the title for recomposition after the columns a bar draws changed. */
-    fun updateBars() {
-        composed = null
-    }
+    fun updateBars() = invalidate()
 
     /** Renders collection selections, sprite slots, and text slots once. */
     fun seed() {
         for (name in bindings.collectionSelections.keys) updateCollectionSelection(name)
         for ((name, slot) in entry.spriteSlots) {
             val sprite = slot.sprite
-            if (sprite == null) updateSprite(name) else put(spriteId(name), spriteSegment(spriteId(name), slot, sprite))
+            if (sprite == null) updateSprite(name) else put(spriteId(name), sprite(name, slot, sprite))
         }
         bindings.slots.seed(skip = hoverSlots) { name, segment -> put(bindings.slots.semanticId(name), segment) }
     }
@@ -71,15 +75,14 @@ internal class WindowTitle(
         for ((name, slot) in entry.spriteSlots) {
             if (slot.tint == tint) updateSprite(name)
         }
-        composed = null
+        invalidate()
     }
 
     /** Re-renders a runtime sprite slot under dependency capture. */
     fun updateSprite(name: String) {
         val render = bindings.sprites[name] ?: return
         val sprite = reactivity.withRendering(RenderKey.Sprite(name)) { render() }
-        val id = spriteId(name)
-        put(id, spriteSegment(id, entry.spriteSlots.getValue(name), sprite))
+        put(spriteId(name), sprite(name, entry.spriteSlots.getValue(name), sprite))
     }
 
     /** Re-renders collection [name]'s selected-cell sprite under dependency capture. */
@@ -89,12 +92,13 @@ internal class WindowTitle(
         val index = reactivity.withRendering(RenderKey.CollectionSelection(name)) { render() }
         val id = selectionId(name)
         val cell = index?.let(cells::getOrNull)
-        put(id, spriteSegment(id, cell ?: cells.first(), cell?.sprite))
+        put(id, spriteSegment(LayerEntry(LayerKind.COLLECTION, name), id, cell ?: cells.first(), cell?.sprite))
     }
 
     /** The segment [layer] draws now, labeled with the authored element it comes from. */
     private fun layer(layer: LayerEntry): RenderedSegment? {
         val name = layer.name
+        val composer = definition.composer(layer)
         val segment =
             when (layer.kind) {
                 LayerKind.SLOT -> {
@@ -134,16 +138,28 @@ internal class WindowTitle(
         segment: RenderedSegment,
     ) {
         segments[id] = segment
-        composed = null
+        invalidate()
     }
 
+    private fun invalidate() {
+        title = null
+        footer = null
+    }
+
+    private fun sprite(
+        name: String,
+        slot: SpriteSlotEntry,
+        sprite: String?,
+    ): RenderedSegment = spriteSegment(LayerEntry(LayerKind.SPRITE_SLOT, name), spriteId(name), slot, sprite)
+
     private fun spriteSegment(
+        layer: LayerEntry,
         id: String,
         slot: SpriteSlotEntry,
         sprite: String?,
     ): RenderedSegment =
-        composer.renderSprite(id, slot, sprite, tints.value(slot.tint))
-            ?: definition.emptyTitleSegment(id, RenderLayerKind.SPRITE_SLOT, slot.x, slot.y, slot.font)
+        definition.composer(layer).renderSprite(id, slot, sprite, tints.value(slot.tint))
+            ?: definition.emptyTitleSegment(layer, id, RenderLayerKind.SPRITE_SLOT, slot.x, slot.y, slot.font)
 
     private fun spriteId(name: String): String = "window/${definition.name}/sprite/$name"
 
@@ -152,14 +168,15 @@ internal class WindowTitle(
 
 private val EMPTY_STYLE = RenderStyleTrace(color = "#ffffff", shadow = false)
 
-/** A title segment that draws nothing, with its cursor reset at the title origin. */
+/** A segment of [layer] that draws nothing, with its cursor reset at the origin of the title or footer it is in. */
 internal fun WindowDefinition.emptyTitleSegment(
+    layer: LayerEntry,
     semanticId: String,
     kind: RenderLayerKind,
     x: Int,
     y: Int,
     font: String,
-): RenderedSegment = emptySegment(semanticId, kind, x, y, font, EMPTY_STYLE, entry.surface.titleOrigin[0])
+): RenderedSegment = emptySegment(semanticId, kind, x, y, font, EMPTY_STYLE, composer(layer).originX)
 
 /** This window's text slots, rendered as title segments in the colors [tints] picks. */
 internal fun WindowDefinition.titleSlots(
@@ -171,10 +188,16 @@ internal fun WindowDefinition.titleSlots(
         name,
         entry.slots,
         reactivity,
-        { id, slot, content -> composer.renderSlot(id, slot, content, tints.value(slot.tint)) },
-    ) { id, slot ->
-        emptyTitleSegment(id, RenderLayerKind.TEXT_SLOT, slot.x, slot.y, slot.font)
+        { name, id, slot, content ->
+            composer(LayerEntry(LayerKind.SLOT, name)).renderSlot(id, slot, drawn(content), tints.value(slot.tint))
+        },
+    ) { name, id, slot ->
+        emptyTitleSegment(LayerEntry(LayerKind.SLOT, name), id, RenderLayerKind.TEXT_SLOT, slot.x, slot.y, slot.font)
     }
+
+/** [content] without line breaks in a dialog, where they would move all that follows. */
+private fun WindowDefinition.drawn(content: Component): Component =
+    if (dialog == null) content else content.replaceText { it.matchLiteral("\n").replacement(" ") }
 
 /** This window's tints. */
 internal fun WindowDefinition.titleTints(reactivity: Reactivity): Tints = Tints("window", name, entry.tints, reactivity)

@@ -27,6 +27,7 @@ import net.minestom.server.network.packet.client.play.ClientClickWindowPacket
 import net.minestom.server.network.packet.client.play.ClientCloseWindowPacket
 import net.minestom.server.network.packet.client.play.ClientNameItemPacket
 import net.minestom.server.network.packet.server.SendablePacket
+import net.minestom.server.network.packet.server.ServerPacket
 import net.minestom.server.network.packet.server.common.PingPacket
 import net.minestom.server.network.packet.server.play.BundlePacket
 import net.minestom.server.network.packet.server.play.CloseWindowPacket
@@ -52,6 +53,10 @@ internal class MinestomFixture : HostFixture<ItemStack> {
 
     override val updates: List<ClientUpdate<ItemStack>>
         get() = connection.updates
+
+    /** Every packet the client received, in order. */
+    val packets: List<ServerPacket>
+        get() = connection.packets
 
     override fun click(
         windowSlot: Int,
@@ -119,7 +124,10 @@ internal class MinestomFixture : HostFixture<ItemStack> {
 
     override fun pong(id: Int) = EventDispatcher.call(PlayerPacketEvent(player, ClientPongPacket(id)))
 
-    override fun tick() = player.scheduler().processTick()
+    override fun tick() {
+        player.scheduler().processTick()
+        player.scheduler().processTickEnd()
+    }
 
     override fun guardPlayerInventory() {
         val guard = EventNode.type("player-inventory-guard", EventFilter.PLAYER).setPriority(-100)
@@ -198,6 +206,7 @@ internal class MinestomFixture : HostFixture<ItemStack> {
 
 private class RecordingConnection : PlayerConnection() {
     val updates = mutableListOf<ClientUpdate<ItemStack>>()
+    val packets = mutableListOf<ServerPacket>()
     private var windowId: Int? = null
 
     fun closeScreen() {
@@ -206,7 +215,9 @@ private class RecordingConnection : PlayerConnection() {
     }
 
     override fun sendPacket(packet: SendablePacket) {
-        when (val sent = SendablePacket.extractServerPacket(ConnectionState.PLAY, packet)) {
+        val sent = SendablePacket.extractServerPacket(ConnectionState.PLAY, packet)
+        if (sent != null) packets.add(sent)
+        when (sent) {
             is OpenWindowPacket -> {
                 windowId = sent.windowId()
                 updates += ClientUpdate.OpenScreen(sent.title())

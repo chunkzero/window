@@ -4,6 +4,7 @@ import {
     flag,
     fraction,
     input,
+    items,
     selection,
     sprite,
     text,
@@ -73,6 +74,34 @@ export const amount = selection("amount", ["one", "five", "max"]);
 export const rank = sprite("rank", { only: ["rank_1", "rank_2", "rank_3"] });
 export const rankName = text("rank_name");
 export const openShop = action("open_shop");
+
+// Depot, a dialog; `status`, `balance`, and the paging handles are the shop's
+export const shelf = selection("shelf", ["all", "metals", "gems"]);
+export const goods = collection("goods", { selectable: true });
+export const sample = items("sample");
+export const goodName = text("good_name");
+export const goodPrice = text("good_price");
+export const goodNote = text("good_note");
+export const loadCount = text("load_count");
+export const loadLess = action("load_less");
+export const loadMore = action("load_more");
+export const canLoadLess = flag("can_load_less");
+export const canLoadMore = flag("can_load_more");
+export const load = action("load");
+export const canLoad = flag("can_load");
+export const loadLabel = text("load_label");
+
+export const CRATE_LINES = 3;
+const crateLines = { shape: [CRATE_LINES] } as const;
+export const crate = items("crate");
+export const crateItem = items("crate_item", crateLines);
+export const crateLine = text("crate_line", crateLines);
+export const crateFill = fraction("crate_fill");
+export const crateTotal = text("crate_total");
+/** A sealed crate takes no more goods and leaves with the next train. */
+export const sealed = toggle("sealed");
+export const train = text("train");
+export const leave = text("leave");
 
 // Lobby and lookout, the full-screen windows; `tone` is shared
 export const WORLDS = 3;

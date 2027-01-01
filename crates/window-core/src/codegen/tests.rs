@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use crate::ir::{Align, CLOSE_ACTION, FullscreenMode, Handle, HandleKind, HandleRole, HandleUse};
 use crate::manifest::{
-    AnvilInputEntry, CollectionEntry, FontMetricsEntry, FullscreenEntry, FullscreenSurfaceEntry, HudEntry,
-    HudSurfaceEntry, ItemEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteEntry,
-    SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, VERSION, WindowEntry,
+    AnvilInputEntry, CollectionEntry, DialogBodyEntry, DialogEntry, FontMetricsEntry, FullscreenEntry,
+    FullscreenSurfaceEntry, HudEntry, HudSurfaceEntry, ItemEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry,
+    SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, VERSION, WindowEntry,
 };
 use crate::pipeline::OutputFile;
 
@@ -318,6 +318,32 @@ fn switches_bind_typed_enums_and_booleans() {
     let definitions = file_contents(&files, "WindowEntries.kt");
     assert!(definitions.contains("import com.chunkzero.window.manifest.SwitchCaseEntry"));
     assert!(definitions.contains("SwitchCaseEntry(\n"));
+}
+
+#[test]
+fn dialog_handlers_receive_no_click() {
+    let mut pick = handle(HandleKind::Action, &[]);
+    pick.shape = vec![2];
+    pick.uses = (0..2)
+        .map(|i| HandleUse { role: HandleRole::Click, entry: format!("pick[{i}]"), at: vec![i], value: None })
+        .collect();
+    let mut market = window("dialog", [388, 170], [-1, 4]);
+    let body = DialogBodyEntry { width: 398, end: String::new() };
+    market.surface.dialog =
+        Some(DialogEntry { top: body.clone(), main: body, scene: None, cells: Vec::new(), footer: None });
+    market.handles = BTreeMap::from([
+        ("buy".into(), handle(HandleKind::Action, &[(HandleRole::Click, "buy")])),
+        ("pick".into(), pick),
+    ]);
+    let manifest = manifest(BTreeMap::from([("market".into(), market)]), BTreeMap::new());
+
+    let files = generate_kotlin(&manifest, "com.chunkzero.window.generated", KotlinTarget::Minestom).unwrap();
+    let view = file_contents(&files, "MarketView.kt");
+    assert!(view.contains("protected abstract fun onBuy()\n"), "{view}");
+    assert!(view.contains("button(\"buy\") { _ ->\n            onBuy()\n"), "{view}");
+    assert!(view.contains("protected abstract fun onPick(index: Int)\n"), "{view}");
+    assert!(view.contains("button(\"pick[$index]\") { _ ->\n                onPick(index)\n"), "{view}");
+    assert!(!view.contains("import com.chunkzero.window.Click") && !view.contains("IndexedClick"), "{view}");
 }
 
 #[test]

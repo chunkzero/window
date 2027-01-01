@@ -226,3 +226,10 @@ test("a prompt has a back button only with onBack", () => {
     assert.deepEqual(clicks(prompt({ onBack: action("back") })), ["back", "confirm"]);
     assert.equal(ofType(prompt({ label: "" }), "label").length, ofType(prompt({}), "label").length);
 });
+
+test("a dialog collection's selected slot is the size of its cells", () => {
+    const grid = industrial.Collection({ bind: collection("goods", { selectable: true }), size: 32, models: ["a:b"] });
+    const [node] = ofType(grid, "collection");
+    const selected = node?.selected_sprite as { width: number; height: number };
+    assert.deepEqual([selected.width, selected.height], [34, 34]);
+});

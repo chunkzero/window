@@ -2,7 +2,9 @@ package com.chunkzero.window
 
 import com.chunkzero.window.host.ContainerKind
 import com.chunkzero.window.host.ContainerListener
+import com.chunkzero.window.host.DialogLayout
 import com.chunkzero.window.host.OpenContainer
+import com.chunkzero.window.host.OpenDialog
 import com.chunkzero.window.host.WindowHost
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.internal.RenderScheduler
@@ -64,15 +66,26 @@ internal class FakeHost : WindowHost<Any> {
         return container.also { it.open(kind, title, listener) }
     }
 
+    override fun openDialog(
+        layout: DialogLayout,
+        title: Component,
+        footer: Component?,
+        listener: ContainerListener,
+    ): OpenDialog<Any> {
+        check(!refuseOpen) { "open refused" }
+        return container.also { it.openDialog(layout, title, footer, listener) }
+    }
+
     override fun item(item: WindowItem): Any = item
 
     override fun scheduleNextTick(task: Runnable) = scheduler.schedule(task)
 }
 
 /** A container capturing what the core sends, with helpers to drive client input. */
-internal class FakeContainer : OpenContainer<Any> {
-    lateinit var kind: ContainerKind
+internal class FakeContainer : OpenDialog<Any> {
+    override var size: Int = 0
         private set
+    val footers = mutableListOf<Component>()
     val titles = mutableListOf<Component>()
     val items = mutableMapOf<SlotRef, Any>()
 
@@ -87,23 +100,40 @@ internal class FakeContainer : OpenContainer<Any> {
         private set
     private var listener: ContainerListener? = null
 
-    override val size: Int
-        get() = kind.size
+    fun openDialog(
+        layout: DialogLayout,
+        title: Component,
+        footer: Component?,
+        listener: ContainerListener,
+    ) {
+        open(layout.entry.cells.size, title, listener)
+        footer?.let(::setFooter)
+    }
 
     fun open(
         kind: ContainerKind,
         title: Component,
         listener: ContainerListener,
+    ) = open(kind.size, title, listener)
+
+    private fun open(
+        size: Int,
+        title: Component,
+        listener: ContainerListener,
     ) {
         check(!opened) { "FakeContainer opened twice" }
         opened = true
-        this.kind = kind
+        this.size = size
         this.listener = listener
         titles += title
     }
 
     override fun setTitle(title: Component) {
         titles += title
+    }
+
+    override fun setFooter(footer: Component) {
+        footers += footer
     }
 
     override fun setItem(
