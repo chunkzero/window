@@ -101,7 +101,15 @@ export interface BarOptions extends FlexItemOptions, DebugName {
     style?: StyleValue<ItemStyle>;
 }
 
-export interface ItemOptions extends FlexItemOptions, DebugName {
+/** What an item or collection needs in a dialog, which has no slots: see `ItemsProps.models`. */
+export interface CellOptions {
+    /** The item models its stacks can have, such as `"minecraft:diamond"`. */
+    models?: readonly string[];
+    /** The side of each item in pixels; 16 by default, as in a slot. */
+    size?: number;
+}
+
+export interface ItemOptions extends CellOptions, FlexItemOptions, DebugName {
     /** Backing inventory slots populated by this item. Integers mean container slots. */
     slots?: SlotList;
     /** Slot-space pattern for backing slots. */
@@ -111,7 +119,7 @@ export interface ItemOptions extends FlexItemOptions, DebugName {
     style?: StyleValue<ItemStyle>;
 }
 
-export interface CollectionOptions extends FlexItemOptions, DebugName {
+export interface CollectionOptions extends CellOptions, FlexItemOptions, DebugName {
     /** Optional frame drawn once around every collection cell. */
     frame?: ArtRef;
     /** Optional sprite drawn over the 18x18 box of the cell the runtime marks selected. */
@@ -124,6 +132,10 @@ export interface CollectionOptions extends FlexItemOptions, DebugName {
     transform?: SlotRectPatternOptions;
     /** Whether clicks route to a generated handler. Defaults to true. */
     action?: boolean;
+    /** The grid of cells in a dialog, and the pixels between them; 1, 1, and 0 by default. */
+    columns?: number;
+    rows?: number;
+    gap?: number;
     style?: StyleValue<CollectionStyle>;
 }
 
@@ -351,9 +363,17 @@ export type Element = (
     | SwitchElement
 ) & { layout?: ItemLayout };
 
+/** What the exit button of a dialog draws. */
+export interface FooterElement {
+    type: "footer";
+    width: number;
+    children: Element[];
+}
+
 export interface Window {
     name: string;
-    container: ContainerKind;
+    /** The inventory screen, or `"dialog"` for a dialog. */
+    container: ContainerKind | "dialog";
     /** Visual overflow allowed outside the container GUI. */
     bleed?: Insets;
     /** Frame drawn first, over the GUI rect grown by `bleed`. */
@@ -362,6 +382,8 @@ export interface Window {
     /** Overrides vars for the whole window. */
     theme?: VarTheme;
     children?: Element[];
+    /** What the exit button of a dialog draws; without it the button is all but invisible. */
+    footer?: Omit<FooterElement, "type">;
     debug_name?: string;
 }
 

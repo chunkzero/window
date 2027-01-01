@@ -368,3 +368,30 @@ fn hover_elements_do_not_count_as_title_changes_of_an_anvil_window() {
     let err = compile(json!([input, live_content()[0]])).unwrap_err().to_string();
     assert!(err.contains("`stock` changes the title of an anvil input window"), "{err}");
 }
+
+#[test]
+fn a_dialog_and_a_container_draw_the_same_hover_at_the_same_place_with_their_own_glyphs() {
+    // Both regions start 10 px right of and 48 px above the middle of their window.
+    let window = |name: &str, container: &str, x: i32, y: i32| {
+        let region = json!({ "type": "region", "on_click": click("buy"), "width": 16, "height": 16 });
+        let children = json!([{ "type": "flex", "x": x, "y": y, "children": [region] }]);
+        json!({ "name": name, "container": container, "children": children })
+    };
+    let compile = |windows: Value| {
+        let options = json!({ "core_shaders": { "hover": true } });
+        let project = json!({ "windows": windows, "options": options, "target": { "pack_format": 104 } });
+        compile_project_json(project.to_string().as_bytes(), &CompileInput::new(BTreeMap::new())).unwrap()
+    };
+    // generic_9x3 is 176x168.
+    let chest = window("chest", "generic_9x3", 98, 36);
+    let output = compile(json!([chest, window("market", "dialog", 204, 37)]));
+    let text = |name: &str| output.manifest.windows[name].regions["buy"].hover.as_ref().unwrap().text.clone();
+    assert_ne!(text("chest"), text("market"));
+    let files = paths(&output);
+    assert!(files.contains(&"assets/window/textures/font/hover/16x16/10_-48.png"), "{files:?}");
+    assert!(files.contains(&"assets/window/textures/font/hover/16x16/dialog_10_-48.png"), "{files:?}");
+    assert!(files.contains(&"assets/minecraft/shaders/core/gui.fsh"));
+    assert!(
+        !paths(&compile(json!([window("chest", "generic_9x3", 98, 36)]))).iter().any(|path| path.contains("core/gui"))
+    );
+}

@@ -1,3 +1,4 @@
+use crate::dialog;
 use crate::error::Error;
 use crate::geometry::{Point, Rect, Size};
 use crate::surface::ContainerKind;
@@ -13,6 +14,16 @@ pub(super) trait LayoutTarget {
     fn allows_sprite_slots(&self) -> bool;
     fn container_kind(&self) -> Option<ContainerKind>;
     fn duplicate_namespace(&self) -> &'static str;
+
+    /// Whether items and regions get cells of their own instead of inventory slots.
+    fn has_cells(&self) -> bool {
+        false
+    }
+
+    /// Whether anything drawn outside the bounds breaks the surface, instead of overhanging it.
+    fn clips(&self) -> bool {
+        false
+    }
 
     fn layout_err(&self, message: impl Into<String>) -> Error {
         Error::Layout { window: self.name().to_string(), message: message.into() }
@@ -85,6 +96,10 @@ pub(super) trait LayoutTarget {
         ))
     }
 
+    fn section_err(&self, section: &str) -> Error {
+        self.layout_err(format!("{section} sections are only available in container windows"))
+    }
+
     fn slot_pattern_err(&self, name: &str) -> Error {
         self.layout_err(format!("{} `{}` cannot contain slot pattern element `{name}`", self.kind(), self.name()))
     }
@@ -93,7 +108,7 @@ pub(super) trait LayoutTarget {
         match self.kind() {
             "window" => "GUI",
             "hud" => "HUD",
-            "fullscreen" => "canvas",
+            "fullscreen" | "dialog" => "canvas",
             _ => "layout",
         }
     }
@@ -249,5 +264,83 @@ impl LayoutTarget for FullscreenTarget<'_> {
              container windows have; draw item art with an image instead",
             self.name
         ))
+    }
+}
+
+/// A dialog: a fixed canvas whose items and regions are cells placed anywhere on it, or the strip its exit button is in.
+#[derive(Clone, Copy)]
+pub(super) struct DialogTarget<'a> {
+    pub(super) name: &'a str,
+    pub(super) footer: bool,
+}
+
+impl DialogTarget<'_> {
+    fn no_slots_err(&self, what: &str, instead: &str) -> Error {
+        self.layout_err(format!("{what} in dialog `{}`: dialogs have no inventory slots. {instead}", self.name))
+    }
+}
+
+impl LayoutTarget for DialogTarget<'_> {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn kind(&self) -> &'static str {
+        "dialog"
+    }
+
+    fn bounds(&self) -> Rect {
+        if self.footer { dialog::FOOTER } else { Rect::from_parts(Point::new(0, 0), dialog::CANVAS) }
+    }
+
+    fn visual_bounds(&self) -> Rect {
+        self.bounds()
+    }
+
+    fn min_text_y(&self) -> i32 {
+        if self.footer { dialog::FOOTER_ORIGIN.y - 1 } else { dialog::TOP.origin.y - 1 }
+    }
+
+    fn allows_interaction(&self) -> bool {
+        !self.footer
+    }
+
+    fn allows_sprite_slots(&self) -> bool {
+        true
+    }
+
+    fn container_kind(&self) -> Option<ContainerKind> {
+        None
+    }
+
+    fn duplicate_namespace(&self) -> &'static str {
+        "slot/sprite/button/label names share one namespace"
+    }
+
+    fn has_cells(&self) -> bool {
+        !self.footer
+    }
+
+    fn clips(&self) -> bool {
+        true
+    }
+
+    fn interaction_err(&self, name: &str) -> Error {
+        self.layout_err(format!(
+            "`{name}` in the footer of dialog `{}`: the footer is one button, and any click on it closes the dialog. Put \
+             it in the dialog instead",
+            self.name
+        ))
+    }
+
+    fn inventory_err(&self, name: &str) -> Error {
+        self.no_slots_err(
+            &format!("`{name}`"),
+            "List the item `models` it can show, and place it with a `<Box>` instead of `slots` or `pattern`",
+        )
+    }
+
+    fn section_err(&self, section: &str) -> Error {
+        self.no_slots_err(&format!("{section} section"), "Use `<Box>` instead")
     }
 }

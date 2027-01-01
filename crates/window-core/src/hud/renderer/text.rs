@@ -1,3 +1,4 @@
+use crate::hud::HoverShader;
 use crate::hud::rule::HudShaderRule;
 
 use super::fullscreen::{FULLSCREEN_VERTEX_APPLY, FULLSCREEN_VERTEX_IMPORT, render_fullscreen_vertex_helpers};
@@ -289,13 +290,13 @@ void main() {{
 }
 
 /// Renders `core/text.vsh`, which vanilla compiles once per pipeline with `IS_GUI`,
-/// `IS_SEE_THROUGH`, and `IS_GRAYSCALE` defines; each variant keeps vanilla's inputs and bindings. `hover` holds
-/// the glyph cell sizes of hover text, and `None` draws no hovers. With `fullscreen`,
+/// `IS_SEE_THROUGH`, and `IS_GRAYSCALE` defines; each variant keeps vanilla's inputs and bindings. `None` for
+/// `hover` draws no hovers. With `fullscreen`,
 /// the world variant places full-screen markers on the canvas before anything else runs, and the GUI variant passes
 /// the keyboard prompt's clip inputs on.
 pub(in crate::hud) fn render_v330_define_variant_text_shader(
     rules: &[HudShaderRule],
-    hover: Option<&[(f32, f32)]>,
+    hover: Option<HoverShader<'_>>,
     fullscreen: bool,
 ) -> String {
     let helpers = if rules.is_empty() {
@@ -304,7 +305,7 @@ pub(in crate::hud) fn render_v330_define_variant_text_shader(
         render_text_helpers(rules, ScreenSizeSource::Globals, true)
     };
     let (hover_helpers, hover_apply) =
-        hover.map_or((String::new(), ""), |cells| (render_hover_vertex_helpers(cells), HOVER_VERTEX_APPLY));
+        hover.map_or((String::new(), ""), |hover| (render_hover_vertex_helpers(hover), HOVER_VERTEX_APPLY));
     let (fullscreen_import, fullscreen_helpers, fullscreen_apply, prompt_apply) = if fullscreen {
         (
             FULLSCREEN_VERTEX_IMPORT,

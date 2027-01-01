@@ -64,6 +64,8 @@ export interface RepeaterProps extends ItemStyle, DebugProps {
     item?: Indexed<ItemsHandle, readonly [number]>;
     /** One-based slot of the cell `item` fills; defaults to 1. */
     itemSlot?: number;
+    /** The item models `item` can show in a dialog; see `<Items models>`. */
+    models?: readonly string[];
     frame?: ArtRef;
     padding?: number;
     text?: TextProps;
@@ -87,6 +89,7 @@ export function Repeater(props: RepeaterProps): Element {
         hover,
         item,
         itemSlot = 1,
+        models,
         frame,
         padding,
         text,
@@ -107,6 +110,7 @@ export function Repeater(props: RepeaterProps): Element {
         "hover",
         "item",
         "itemSlot",
+        "models",
         "frame",
         "padding",
         "text",
@@ -125,7 +129,7 @@ export function Repeater(props: RepeaterProps): Element {
             const [x, y] = [(itemSlot - 1) % width, Math.floor((itemSlot - 1) / width)];
             stack = (
                 <Box absolute left={x * SLOT} top={y * SLOT} width={SLOT - 2} height={SLOT - 2}>
-                    <Items bind={item.at(i)} />
+                    <Items bind={item.at(i)} models={models} />
                 </Box>
             );
         }

@@ -1,12 +1,15 @@
-/** Previews: a window, HUD, or full-screen window rendered to a PNG from handle values. See docs/AUTHORING.md. */
+/** Previews: a window, dialog, HUD, or full-screen window rendered to a PNG from handle values. See docs/AUTHORING.md. */
 import type { Ref, Sprite } from "../bind/handles.ts";
+
+/** A previewed stack: an item id such as `"minecraft:diamond"`, or one with a count. */
+export type ItemState = string | { item: string; count?: number };
 
 /** A collection's previewed cells. */
 export interface CollectionState {
     /** How many leading cells hold an item. Defaults to the length of `items`, or to every cell without it. */
     count?: number;
-    /** The ids of the items in the leading cells, such as `"minecraft:diamond"`. */
-    items?: readonly string[];
+    /** The items in the leading cells. */
+    items?: readonly ItemState[];
     /** The cell drawing the collection's `selected` sprite. Defaults to none. */
     selected?: number;
 }
@@ -36,7 +39,7 @@ export type StateOf<H> = H extends { at(...index: infer I): infer M }
       : H extends Ref<"flag" | "toggle">
         ? boolean
         : H extends Ref<"items">
-          ? boolean | string
+          ? boolean | ItemState
           : H extends Ref<"fraction">
             ? number
             : H extends Ref<"value" | "selection" | "tint", infer V>
@@ -86,7 +89,7 @@ function isFields(value: unknown): value is Fields {
 }
 
 /**
- * The one window, HUD, or full-screen window `value` defines: an `<Inventory>`, `<Hud>`, `<Fullscreen>`, `ui()`, `hud()` or
+ * The one window, HUD, or full-screen window `value` defines: an `<Inventory>`, `<Dialog>`, `<Hud>`, `<Fullscreen>`, `ui()`, `hud()` or
  * `fullscreen()` document, or a bare window or HUD definition.
  */
 function target(value: unknown): Preview["target"] {
@@ -106,8 +109,8 @@ function target(value: unknown): Preview["target"] {
         }
     }
     throw new Error(
-        "preview() takes one window, HUD, or full-screen window: an <Inventory>, <Hud>, <Fullscreen>, ui(), hud() or " +
-            "fullscreen() document, or a window or HUD definition",
+        "preview() takes one window, HUD, or full-screen window: an <Inventory>, <Dialog>, <Hud>, <Fullscreen>, " +
+            "ui(), hud() or fullscreen() document, or a window or HUD definition",
     );
 }
 
@@ -129,7 +132,8 @@ function members(id: string, shape: readonly number[], values: unknown, at: read
  * a build writes `<name>.png` into the plugin's `previews.output` directory. A handle without a value takes its
  * default: a toggle's or selection's `initial`, the first value of a `value`, the first palette entry of a `tint`,
  * `false` for a flag, 1 for a fraction, no text, and no sprite. An item slot draws the item its value names, such as
- * `"minecraft:diamond"`, when the plugin's `previews.assets` is set, and is otherwise an outlined placeholder.
+ * `"minecraft:diamond"` or `{ item: "minecraft:diamond", count: 3 }`, when the plugin's `previews.assets` or
+ * `clientAssets` is set, and is otherwise an outlined placeholder.
  */
 export function preview<const T extends readonly StateEntry[]>(
     target_: unknown,

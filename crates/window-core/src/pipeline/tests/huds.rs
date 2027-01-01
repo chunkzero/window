@@ -46,7 +46,8 @@ fn hud(name: &str, shader: Option<HudShader>, rows: &[i32], art_height: u32) -> 
 fn compile_huds(huds: &[LaidOutHud], hud_shaders: bool) -> Result<CompileOutput> {
     let textures = BTreeMap::from([("frame.png".to_string(), solid(4, 4, [200, 200, 200, 255]))]);
     let fonts = text_font::resolve(&BTreeMap::new(), &BTreeMap::new()).unwrap();
-    let assets = Assets { textures: &textures, runtime_sprites: &BTreeMap::new(), text_fonts: &fonts };
+    let assets =
+        Assets { textures: &textures, runtime_sprites: &BTreeMap::new(), text_fonts: &fonts, files: &BTreeMap::new() };
     let target = PackTarget { pack_format: Some(88) };
     let options = BuildOptions { core_shaders: CoreShaders { hud: hud_shaders, hover: false }, ..Default::default() };
     compile_layouts(&[], huds, &[], &assets, "demo", &target, &options)

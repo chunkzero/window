@@ -3,8 +3,11 @@ use std::collections::BTreeSet;
 use super::Solver;
 use super::target::LayoutTarget;
 use crate::Result;
+use crate::dialog;
 use crate::error::Error;
 use crate::geometry::Rect;
+use crate::inventory::InventorySlotRef;
+use crate::ir::CellIr;
 use crate::text_font::TextFont;
 
 impl<T: LayoutTarget> Solver<'_, T> {
@@ -18,6 +21,18 @@ impl<T: LayoutTarget> Solver<'_, T> {
         if self.target.container_kind().is_some() { Ok(()) } else { Err(self.target.inventory_err(name)) }
     }
 
+    /// Requires a dialog for `name`, which lists item models instead of taking slots.
+    pub(super) fn require_cells(&self, name: &str) -> Result<()> {
+        self.require_interaction(name)?;
+        if self.target.has_cells() {
+            return Ok(());
+        }
+        Err(self.target.layout_err(format!(
+            "`{name}` sets `models`, which describes the cells of a dialog; a {} shows items in its slots, so remove it",
+            self.target.kind()
+        )))
+    }
+
     pub(super) fn require_slot_patterns(&self, name: &str) -> Result<()> {
         if self.target.allows_interaction() { Ok(()) } else { Err(self.target.slot_pattern_err(name)) }
     }
@@ -26,26 +41,59 @@ impl<T: LayoutTarget> Solver<'_, T> {
         if self.target.allows_sprite_slots() { Ok(()) } else { Err(self.target.sprite_slot_err(name)) }
     }
 
-    pub(super) fn warn_if_overflow(&mut self, rect: Rect, what: &str) {
-        if !self.in_hover && !self.target.visual_bounds().contains(&rect) {
-            self.warnings.push(self.target.overflow_warning(rect, what));
+    pub(super) fn check_overflow(&mut self, rect: Rect, what: &str) -> Result<()> {
+        if self.in_hover || self.target.visual_bounds().contains(&rect) {
+            return Ok(());
         }
+        if self.target.clips() {
+            return Err(self.target.outside_err(rect, what));
+        }
+        self.warnings.push(self.target.overflow_warning(rect, what));
+        Ok(())
     }
 
-    pub(super) fn warn_if_static_text_overflow(
+    pub(super) fn check_static_text_overflow(
         &mut self,
         text: &str,
         visible_width: u32,
         reserved_width: u32,
         name: &str,
-    ) {
+    ) -> Result<()> {
         if visible_width > reserved_width {
-            self.warnings.push(format!(
-                "{} `{}`: label `{name}` text `{text}` is {visible_width}px wide but reserves {reserved_width}px",
-                self.target.kind(),
-                self.target.name(),
-            ));
+            let message =
+                format!("label `{name}` text `{text}` is {visible_width}px wide but reserves {reserved_width}px");
+            if self.target.clips() && !self.in_hover {
+                return Err(self.target.layout_err(message));
+            }
+            self.warnings.push(format!("{} `{}`: {message}", self.target.kind(), self.target.name()));
         }
+        Ok(())
+    }
+
+    /// Reserves a dialog cell whose clicks land in `hit` and returns the slot standing for it.
+    pub(super) fn add_cell(
+        &mut self,
+        rect: Rect,
+        hit: Rect,
+        models: Vec<String>,
+        what: &str,
+    ) -> Result<InventorySlotRef> {
+        if hit.width == 0 || hit.height == 0 {
+            return Err(self.target.layout_err(format!("{what} has no size")));
+        }
+        self.check_inside_bounds(hit, what)?;
+        if hit.intersects(&dialog::GAP) {
+            return Err(self.target.layout_err(format!(
+                "{what} covers rows {} to {} of the canvas, but the client takes no clicks in rows {} to {}; keep it \
+                 above or below them. Art and text may cross them",
+                hit.y,
+                hit.bottom() - 1,
+                dialog::GAP.y,
+                dialog::GAP.bottom() - 1,
+            )));
+        }
+        self.cells.push(CellIr { rect, hit, models });
+        Ok(InventorySlotRef::container(self.cells.len() as u32 - 1))
     }
 
     pub(super) fn warn_if_unsupported_static_text(&mut self, text: &str, font: Option<&TextFont>, name: &str) {
@@ -93,9 +141,11 @@ impl<T: LayoutTarget> Solver<'_, T> {
             return Ok(());
         }
         Err(self.target.layout_err(format!(
-            "{what} in a hover is at ({}, {}), too far from the middle of the window; hover text may reach 512 px left \
+            "{what} in a hover is at ({}, {}), too far from the middle of the {}; hover text may reach 512 px left \
              or right of it and 256 px above or below",
-            rect.x, rect.y
+            rect.x,
+            rect.y,
+            self.target.kind()
         )))
     }
 

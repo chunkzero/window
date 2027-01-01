@@ -94,7 +94,7 @@ pub(super) fn compile_fullscreen(
     } else {
         bake::bake_empty()
     };
-    let surface = Surface { pane, key_prefix: &prefix, file_base: &file_base, origin, hovers: None };
+    let surface = Surface { pane, key_prefix: &prefix, file_base: &file_base, origin, footer: &[], hovers: None };
     let switches = ctx.switch_entries(&surface, &f.switches, &layers.cases)?;
     let mut art = ctx.art_entries(&surface, &f.art, &layers.art)?;
     let mut slots = BTreeMap::new();

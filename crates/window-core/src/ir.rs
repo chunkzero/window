@@ -618,12 +618,60 @@ pub struct LaidOutWindow {
     pub switches: Vec<SwitchIr>,
     /// Art layers, document order.
     pub art: Vec<ArtIr>,
-    /// Runtime layers in authored tree order, without those of hovers.
+    /// Runtime layers in authored tree order, without those of hovers and of the footer.
     pub layers: Vec<Layer>,
+    /// The cells and footer of a dialog.
+    pub dialog: Option<DialogIr>,
     /// Typed handles by id.
     pub handles: BTreeMap<String, Handle>,
     /// Non-fatal findings to surface to the user (e.g. overlay overflow).
     pub warnings: Vec<String>,
+}
+
+impl LaidOutWindow {
+    /// The GUI-space rect of the item in `slot`, which is a cell in a dialog. `None` when the window does not show it.
+    pub fn slot_rect(&self, slot: InventorySlotRef) -> Option<Rect> {
+        match &self.dialog {
+            Some(dialog) => dialog.cells.get(slot.index as usize).map(|cell| cell.rect),
+            None => self.surface.container()?.slot_ref_rect(slot),
+        }
+    }
+
+    /// The runtime layers the footer draws, instead of the title.
+    pub fn footer_layers(&self) -> &[Layer] {
+        self.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()).map_or(&[], |footer| &footer.layers)
+    }
+}
+
+/// What a dialog has besides the contents of a window.
+#[derive(Clone, Debug, Default)]
+pub struct DialogIr {
+    /// Every region, item, and collection cell, in document order. A cell's index is its container slot.
+    pub cells: Vec<CellIr>,
+    /// The elements of the exit button, if it has any.
+    pub footer: Option<FooterIr>,
+}
+
+/// A part of a dialog that holds a stack and takes clicks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellIr {
+    /// The rect of its item, or of the region.
+    pub rect: Rect,
+    /// The rect that takes its clicks.
+    pub hit: Rect,
+    /// The item models it can show; none for a region, whose stack is never drawn.
+    pub models: Vec<String>,
+}
+
+/// The elements of a dialog's exit button.
+#[derive(Clone, Debug)]
+pub struct FooterIr {
+    /// The width of the button.
+    pub width: u32,
+    /// Static draws in paint order.
+    pub draws: Vec<Draw>,
+    /// Runtime layers in authored tree order.
+    pub layers: Vec<Layer>,
 }
 
 /// The layers `regions` draw while hovered, instead of the window drawing them.

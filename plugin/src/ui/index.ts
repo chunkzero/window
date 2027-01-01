@@ -78,12 +78,14 @@ export type { ContainerLayout, Rect, SectionLayout } from "./containers.ts";
 export { defineWindows } from "./windows.ts";
 export type { WindowsDefinition } from "./windows.ts";
 export { preview } from "./previews.ts";
-export type { CollectionState, Preview, PreviewOptions, StateEntry, StateOf } from "./previews.ts";
+export type { CollectionState, ItemState, Preview, PreviewOptions, StateEntry, StateOf } from "./previews.ts";
 export {
     Bar,
     Box,
     Case,
     Collection,
+    Dialog,
+    Footer,
     Fullscreen,
     Hud,
     Image,
@@ -102,6 +104,8 @@ export type {
     Child,
     CollectionProps,
     DebugProps,
+    DialogProps,
+    FooterProps,
     FullscreenProps,
     HudAnchor,
     HudProps,

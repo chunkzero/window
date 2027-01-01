@@ -13,6 +13,7 @@ pub mod bake;
 pub mod codegen;
 pub mod compose;
 pub mod debug;
+mod dialog;
 pub mod error;
 pub mod font;
 pub mod fullscreen;

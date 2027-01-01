@@ -80,6 +80,7 @@ impl ElementDto {
             name: self.entry()?,
             slots: self.slots()?,
             pattern: self.pattern()?,
+            cells: self.cells()?,
             debug_name: self.debug_name,
         })
     }
@@ -89,6 +90,7 @@ impl ElementDto {
             name: self.entry()?,
             slots: self.slots()?,
             pattern: self.pattern()?,
+            cells: self.cells()?,
             frame: art_name(&self.frame)?,
             selected_sprite: art_name(&self.selected_sprite)?,
             action: self.action.unwrap_or(true),

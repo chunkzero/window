@@ -529,14 +529,16 @@ is 255, and moves the shadow copy. Everything a hover draws returns the cursor t
 size.
 
 - **Art**: `text`, the switch cases, and the art layers of a hover are glyphs whose top and bottom pixel rows hold an
-  ID, their size, and their place relative to the GUI's center. The shadow color multiplies the art, and its alpha is
-  the number of columns drawn, 1 to 253, or 254 for all of them. A bar in a hover therefore has empty `levels`, and
-  `static` is its whole fill. The runtime draws art with the cursor at `2^23`, where a client without the shader does
-  not show it.
+  ID, their size, and their place relative to the GUI's center, or in a dialog to the middle of its canvas. The shadow
+  color multiplies the art, and its alpha is the number of columns drawn, 1 to 253, or 254 for all of them. A bar in a
+  hover therefore has empty `levels`, and `static` is its whole fill. The runtime draws art with the cursor at `2^23`,
+  where a client without the shader does not show it.
 - **Text**: slots in a hover use the fonts of `hover_fonts.fonts` for every line. With `x` and `y` relative to the GUI's
   center, the runtime draws each character with the cursor at `4096 * (1536 + x)`, for `x` from -512 to 511, and with a
   shadow color that packs, from the top bit of its alpha down through red, green, and blue: a set bit, 4 bits of cell
-  index, 9 bits of `y + 256`, and 6 bits each of the text's red, green, and blue.
+  index, 9 bits of `y + 256`, and 6 bits each of the text's red, green, and blue. In a window whose `surface.kind` is
+  `dialog`, `x` and `y` are relative to the middle of the canvas, half of `surface.size`, and the cursor is at
+  `4096 * (3584 + x)`.
 - **Tooltip**: a hover is drawn above its tooltip's box, so a copy of the box in `hover_fonts.box_font` follows it,
   under the text of each line. A region without a tooltip uses the tooltip style `{namespace}:hover`, whose sprites are
   empty.

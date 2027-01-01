@@ -10,10 +10,11 @@ use crate::authoring::Replacement;
 use crate::compose::{Composite, Texture, compose_draws};
 use crate::font::{bitmap_provider, spacers_for};
 use crate::geometry::{Point, Rect, Size};
-use crate::hud::{HOVER_GLYPH_ID, HOVER_SIZE_MARK};
+use crate::hud::{HOVER_DIALOG_MARK, HOVER_GLYPH_ID, HOVER_SIZE_MARK};
 use crate::ir::{Draw, HoverIr, LaidOutWindow, Layer, RegionIr, Rgb, hover_layers};
 use crate::manifest::HoverEntry;
 use crate::size::{Pane, Part};
+use crate::surface::Surface;
 use crate::{Error, Result};
 
 use super::anvil::{blank, sprite_files};
@@ -105,7 +106,7 @@ impl Shown<'_> {
     }
 
     /// The codepoint allocation key of its glyph, which regions drawing the same pixels in the same place share.
-    fn glyph_key(&self, gui: Size) -> String {
+    fn glyph_key(&self, surface: Surface) -> String {
         let Size { width, height } = self.rect.size();
         let art = match self.art {
             Some((name, Draw::Tinted { color: Rgb { r, g, b }, .. })) => {
@@ -114,8 +115,9 @@ impl Shown<'_> {
             Some((name, _)) => format!("hover/{name}/{width}x{height}"),
             None => format!("hover/{width}x{height}"),
         };
-        let Point { x, y } = from_center(self.rect.origin(), gui);
-        format!("{art}/{x}_{y}")
+        let Point { x, y } = from_center(self.rect.origin(), surface.gui_size());
+        let dialog = if surface == Surface::Dialog { "dialog_" } else { "" };
+        format!("{art}/{dialog}{x}_{y}")
     }
 
     /// What errors call it, on `region` of `window`.
@@ -158,12 +160,12 @@ pub(super) fn check_limits(size: Size, at: Point, gui: Size, owner: &str) -> Res
 /// The layers a window draws in hovers, whose art is baked as hover glyphs.
 pub(super) struct HoverLayers<'a> {
     names: BTreeSet<&'a Layer>,
-    gui: Size,
+    surface: Surface,
 }
 
 impl<'a> HoverLayers<'a> {
     pub(super) fn of(w: &'a LaidOutWindow) -> Self {
-        Self { names: hover_layers(&w.regions), gui: w.surface.gui_size() }
+        Self { names: hover_layers(&w.regions), surface: w.surface }
     }
 
     pub(super) fn has(&self, layer: &Layer) -> bool {
@@ -181,7 +183,7 @@ pub(super) fn glyph_keys(windows: &[&LaidOutWindow]) -> impl Iterator<Item = Str
     let keys = windows.iter().flat_map(|w| {
         w.regions.iter().filter_map(|region| match &region.hover {
             Some(HoverIr::Content { draws, .. }) if !draws.is_empty() => Some(content_key(&w.name, &region.name)),
-            _ => Shown::of(region).map(|shown| shown.glyph_key(w.surface.gui_size())),
+            _ => Shown::of(region).map(|shown| shown.glyph_key(w.surface)),
         })
     });
     keys.collect::<BTreeSet<_>>().into_iter()
@@ -194,7 +196,7 @@ impl CompileContext<'_> {
         if !self.hover {
             return Ok(None);
         }
-        let gui = w.surface.gui_size();
+        let surface = w.surface;
         let window = &w.name;
         if let Some(HoverIr::Content { draws, layers }) = &region.hover {
             let art = compose_draws(draws, window, self.textures)?;
@@ -204,7 +206,7 @@ impl CompileContext<'_> {
                 self.bake_hover(
                     &art.texture,
                     art.bounds.origin(),
-                    gui,
+                    surface,
                     &content_key(window, &region.name),
                     &file,
                     &owner,
@@ -217,10 +219,10 @@ impl CompileContext<'_> {
         let Some(shown) = Shown::of(region) else {
             return Ok(None);
         };
-        let key = shown.glyph_key(gui);
+        let key = shown.glyph_key(surface);
         let owner = shown.owner(window, region);
         let texture = shown.texture(window, self.textures)?;
-        let text = self.bake_hover(&texture, shown.rect.origin(), gui, &key, &key, &owner)?;
+        let text = self.bake_hover(&texture, shown.rect.origin(), surface, &key, &key, &owner)?;
         Ok(Some(HoverEntry { text, layers: Vec::new() }))
     }
 
@@ -234,24 +236,26 @@ impl CompileContext<'_> {
         key: &str,
     ) -> Result<String> {
         let owner = format!("window `{}`: art `{file}` in a hover", pane.name);
-        self.bake_hover(&comp.texture, comp.bounds.origin(), hovers.gui, key, file, &owner)
+        self.bake_hover(&comp.texture, comp.bounds.origin(), hovers.surface, key, file, &owner)
     }
 
-    /// Emits the hover glyph of `art` at `at` of a `gui`-sized GUI, unless `key` already has one, and returns its
+    /// Emits the hover glyph of `art` at `at` of `surface`, unless `key` already has one, and returns its
     /// net-zero text. `owner` names the art in errors.
     fn bake_hover(
         &mut self,
         art: &Texture,
         at: Point,
-        gui: Size,
+        surface: Surface,
         key: &str,
         file: &str,
         owner: &str,
     ) -> Result<String> {
+        let gui = surface.gui_size();
         check_limits(Size::new(art.width, art.height), at, gui, owner)?;
         let glyph = char::from_u32(self.codepoints[key]).expect("hover codepoint is a valid char");
         if self.hover_glyphs.insert(glyph) {
-            let texture = glyph_texture(art, from_center(at, gui));
+            let mark = if surface == Surface::Dialog { HOVER_DIALOG_MARK } else { HOVER_SIZE_MARK };
+            let texture = glyph_texture(art, from_center(at, gui), mark);
             self.bitmap_providers.push(bitmap_provider(self.namespace, file, texture.height, 0, glyph)?);
             let path = format!("assets/{}/textures/font/{file}.png", self.namespace);
             self.push(Part::Hover, OutputFile::binary(path, texture.encode_png()?));
@@ -285,11 +289,11 @@ fn outline_texture(size: Size) -> Texture {
     texture
 }
 
-/// The hover glyph of `art`: the art, at least [`MIN_WIDTH`] wide, between two data rows, which the text shader reads and does not draw. Each end
-/// of a data row is [`HOVER_GLYPH_ID`]. The pixel beside it holds the art's size minus one in red and green and
-/// [`HOVER_SIZE_MARK`] in blue, and the next one `origin`, from the GUI center, as two 12-bit numbers offset by
-/// [`MAX_REACH`]. Every vertex of the glyph's quad reads all three from its own corner.
-fn glyph_texture(art: &Texture, origin: Point) -> Texture {
+/// The hover glyph of `art`: the art, at least [`MIN_WIDTH`] wide, between two data rows, which the text shader reads
+/// and does not draw. Each end of a data row is [`HOVER_GLYPH_ID`]. The pixel beside it holds the art's size minus one in
+/// red and green and `mark` in blue, which says what `origin` counts from, and the next one `origin`, as two 12-bit
+/// numbers offset by [`MAX_REACH`]. Every vertex of the glyph's quad reads all three from its own corner.
+fn glyph_texture(art: &Texture, origin: Point, mark: u8) -> Texture {
     let (width, height) = (art.width.max(MIN_WIDTH), art.height);
     let mut texture = Texture::transparent(width, height + 2);
     let (row, art_row) = (width as usize * 4, art.width as usize * 4);
@@ -297,7 +301,7 @@ fn glyph_texture(art: &Texture, origin: Point) -> Texture {
         texture.rgba[(y + 1) * row..][..art_row].copy_from_slice(&art.rgba[y * art_row..][..art_row]);
     }
     let id = [HOVER_GLYPH_ID.r, HOVER_GLYPH_ID.g, HOVER_GLYPH_ID.b, 0xff];
-    let size_pixel = [(width - 1) as u8, (height - 1) as u8, HOVER_SIZE_MARK, 0xff];
+    let size_pixel = [(width - 1) as u8, (height - 1) as u8, mark, 0xff];
     let position = ((origin.x + MAX_REACH) as u32) << 12 | (origin.y + MAX_REACH) as u32;
     let position_pixel = [(position >> 16) as u8, (position >> 8) as u8, position as u8, 0xff];
     for y in [0, height + 1] {
@@ -318,7 +322,7 @@ mod tests {
         let mut art = Texture::transparent(8, 3);
         art.blend(0, 0, [1, 2, 3, 4]);
         art.blend(7, 2, [5, 6, 7, 8]);
-        let texture = glyph_texture(&art, Point::new(-80, 300));
+        let texture = glyph_texture(&art, Point::new(-80, 300), HOVER_SIZE_MARK);
         assert_eq!((texture.width, texture.height), (8, 5));
         let id = [HOVER_GLYPH_ID.r, HOVER_GLYPH_ID.g, HOVER_GLYPH_ID.b, 0xff];
         for y in [0, 4] {
@@ -340,11 +344,11 @@ mod tests {
     fn narrow_art_is_padded_until_its_data_rows_fit() {
         let mut art = Texture::transparent(2, 2);
         art.blend(1, 1, [1, 2, 3, 0xff]);
-        let texture = glyph_texture(&art, Point::new(0, 0));
+        let texture = glyph_texture(&art, Point::new(0, 0), HOVER_DIALOG_MARK);
         assert_eq!((texture.width, texture.height), (6, 4));
         assert_eq!(texture.get(1, 2), [1, 2, 3, 0xff]);
         assert_eq!(texture.get(2, 2)[3], 0);
-        assert_eq!(texture.get(1, 0), [5, 1, HOVER_SIZE_MARK, 0xff], "the size is that of the padded art");
+        assert_eq!(texture.get(1, 0), [5, 1, HOVER_DIALOG_MARK, 0xff], "the size is that of the padded art");
     }
 
     #[test]

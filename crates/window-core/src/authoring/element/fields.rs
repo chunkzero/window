@@ -5,15 +5,29 @@ use crate::authoring::tooltip::TooltipDto;
 use crate::geometry::{Point, Size};
 use crate::inventory::{InventorySlotRef, SlotPattern, SlotRectClaim};
 use crate::ir::{Align, Rgb, Tooltip};
-use crate::model::{TextFit, TextStyle, Tint};
+use crate::model::{Cells, TextFit, TextStyle, Tint};
 use crate::{Error, Result, text_font};
 
 const SPRITE_FIELDS: &[&str] = &["type", "art", "tint", "x", "y", "debug_name"];
 const SPRITE_SLOT_FIELDS: &[&str] = &["type", "handle", "tint", "x", "y", "width", "height", "align", "debug_name"];
 const BAR_FIELDS: &[&str] = &["type", "handle", "fill", "track", "tint", "x", "y", "width", "height", "debug_name"];
-const ITEM_FIELDS: &[&str] = &["type", "handle", "slots", "pattern", "transform", "debug_name"];
-const COLLECTION_FIELDS: &[&str] =
-    &["type", "handle", "frame", "selected_sprite", "slots", "pattern", "transform", "action", "debug_name"];
+const ITEM_FIELDS: &[&str] = &["type", "handle", "slots", "pattern", "transform", "size", "models", "debug_name"];
+const COLLECTION_FIELDS: &[&str] = &[
+    "type",
+    "handle",
+    "frame",
+    "selected_sprite",
+    "slots",
+    "pattern",
+    "transform",
+    "action",
+    "columns",
+    "rows",
+    "size",
+    "gap",
+    "models",
+    "debug_name",
+];
 const ANVIL_INPUT_FIELDS: &[&str] = &["type", "handle", "initial", "item_model", "debug_name"];
 const LABEL_FIELDS: &[&str] = &[
     "type",
@@ -61,6 +75,8 @@ const SLOT_FIELDS: &[&str] = &[
 ];
 /// Tallest box a wrapped text slot may span, in pixels.
 const MAX_TEXT_HEIGHT: u32 = 1024;
+/// The most columns or rows of cells in a dialog, and the largest cell size and gap in pixels. All are beyond its canvas.
+const MAX_CELL_SIZE: u32 = 512;
 const FIT_FIELDS: &[&str] = &["overflow", "lines", "line_height"];
 
 fn allowed_fields(kind: &str) -> Option<&'static [&'static str]> {
@@ -270,6 +286,39 @@ impl ElementDto {
         }
     }
 
+    /// The cells of an item or collection in a dialog, when it describes any.
+    pub(super) fn cells(&self) -> Result<Option<Cells>> {
+        let described = [self.size, self.gap, self.columns, self.rows].iter().any(Option::is_some);
+        if !described && self.models.is_none() {
+            return Ok(None);
+        }
+        let (columns, rows) = (self.columns.unwrap_or(1), self.rows.unwrap_or(1));
+        let (size, gap) = (self.size.unwrap_or(16), self.gap.unwrap_or(0));
+        if [columns, rows, size].contains(&0) || [columns, rows, size, gap].iter().any(|value| *value > MAX_CELL_SIZE) {
+            return Err(Error::Validation(format!(
+                "{} element has {columns}x{rows} cells of {size} px with a gap of {gap}; each may be at most \
+                 {MAX_CELL_SIZE}, and only the gap may be 0",
+                self.kind
+            )));
+        }
+        let mut models: Vec<String> = Vec::new();
+        for model in self.models.iter().flatten() {
+            let id = item_model_id(model).ok_or_else(|| {
+                Error::Validation(format!("{} element lists `{model}` in `models`, which is not an item id", self.kind))
+            })?;
+            if !models.contains(&id) {
+                models.push(id);
+            }
+        }
+        if models.is_empty() {
+            return Err(Error::Validation(format!(
+                "{} element lists no `models`: a dialog draws only the item models its pack was built with",
+                self.kind
+            )));
+        }
+        Ok(Some(Cells { columns, rows, size, gap, models }))
+    }
+
     pub(super) fn claim(&self) -> Result<SlotRectClaim> {
         match self.claim.as_deref() {
             None | Some("") | Some("none") => Ok(SlotRectClaim::None),
@@ -285,4 +334,16 @@ impl ElementDto {
     pub(super) fn tooltip(&self) -> Result<Option<Tooltip>> {
         self.tooltip.clone().map(TooltipDto::into_tooltip).transpose()
     }
+}
+
+/// `model` with its namespace, `minecraft` by default, or `None` when it is not a resource id.
+fn item_model_id(model: &str) -> Option<String> {
+    let (namespace, path) = model.split_once(':').unwrap_or(("minecraft", model));
+    let valid = |part: &str, extra: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-.".contains(c) || extra.contains(c))
+    };
+    (valid(namespace, "") && valid(path, "/")).then(|| format!("{namespace}:{path}"))
 }

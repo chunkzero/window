@@ -38,7 +38,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
         self.check_text_constraints(rect, &name, false)?;
         self.warn_if_unsupported_static_text(text, font, &name);
         if width.is_some() {
-            self.warn_if_static_text_overflow(text, measured, w, &name);
+            self.check_static_text_overflow(text, measured, w, &name)?;
         }
         self.layers.push(Layer::Slot(name.clone()));
         self.slots.push(text_slot_ir(name, Some(text.to_string()), rect, style, TextFit::default()));
@@ -53,6 +53,8 @@ impl<T: LayoutTarget> Solver<'_, T> {
         fit: TextFit,
         origin: Point,
     ) -> Result<Size> {
+        // Text running past a dialog's line would wrap the whole page.
+        let fit = TextFit { ellipsis: fit.ellipsis || (self.target.clips() && !self.in_hover), ..fit };
         let width = self.required_slot_width(name, width)?;
         let rect = Rect::from_parts(origin, Size::new(width, fit.height()));
         self.register_name(name)?;
@@ -66,7 +68,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     pub(super) fn emit_sprite(&mut self, name: &str, origin: Point, tint: Option<&Tint>) -> Result<Rect> {
         let def = self.sprite_def(name)?;
         let rect = Rect::from_parts(origin, self.sprite_size(name, def)?);
-        self.warn_if_overflow(rect, &format!("image `{name}`"));
+        self.check_overflow(rect, &format!("image `{name}`"))?;
         self.emit_draw(sprite_draw(def, rect), tint);
         Ok(rect)
     }
@@ -183,7 +185,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
         let project = self.project;
         let def =
             project.art.frames.get(frame).ok_or_else(|| self.target.layout_err(format!("unknown frame `{frame}`")))?;
-        self.warn_if_overflow(dest, referenced_by);
+        self.check_overflow(dest, referenced_by)?;
         self.frame_def_draw(frame, def, dest, referenced_by)
     }
 

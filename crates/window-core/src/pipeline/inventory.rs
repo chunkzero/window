@@ -8,7 +8,6 @@ use crate::manifest::{
     AnvilInputEntry, CasePath, CollectionEntry, ItemEntry, RegionEntry, SlotRefEntry, SpriteSlotEntry, SwitchEntry,
     case_paths, exclusive_cases,
 };
-use crate::surface::{ContainerKind, Surface};
 use crate::{Error, Result};
 
 use super::CompileContext;
@@ -32,9 +31,8 @@ pub(super) fn compile_inventory(
     switches: &BTreeMap<String, SwitchEntry>,
     title_y: i32,
 ) -> Result<InventoryEntries> {
-    let Surface::Container(kind) = w.surface;
     let paths = case_paths(switches);
-    let mut claims = SlotClaims { window: &w.name, kind, contents: BTreeMap::new(), routes: BTreeMap::new() };
+    let mut claims = SlotClaims { window: &w.name, w, contents: BTreeMap::new(), routes: BTreeMap::new() };
     let mut entries = InventoryEntries::default();
     for item in &w.items {
         let path = paths.items.get(&item.name).map(Vec::as_slice).unwrap_or_default();
@@ -82,7 +80,7 @@ type Claimants = BTreeMap<InventorySlotRef, Vec<(String, CasePath)>>;
 /// Inventory slot claims within one window: who owns each slot's contents and which region routes its clicks.
 struct SlotClaims<'a> {
     window: &'a str,
-    kind: ContainerKind,
+    w: &'a LaidOutWindow,
     contents: Claimants,
     routes: Claimants,
 }
@@ -90,6 +88,11 @@ struct SlotClaims<'a> {
 impl SlotClaims<'_> {
     /// Own the contents of every slot for `owner` in the switch cases `path`.
     fn own(&mut self, owner: &str, path: &[(String, String)], slots: &[InventorySlotRef]) -> Result<Vec<SlotRefEntry>> {
+        for slot in slots {
+            if let Some((other, _)) = self.cells_over(path, *slot).next() {
+                return Err(self.overlap_err(owner, other));
+            }
+        }
         slots.iter().map(|slot| self.claim(Claim::Contents, owner, path, *slot)).collect()
     }
 
@@ -113,6 +116,26 @@ impl SlotClaims<'_> {
         }
         claimants.push((owner.to_string(), path.to_vec()));
         Ok(slot.into())
+    }
+
+    /// The owners of the other dialog cells overlapping the one `slot` stands for, in cases that can be active with
+    /// `path`. Inventory slots never overlap.
+    fn cells_over(
+        &self,
+        path: &[(String, String)],
+        slot: InventorySlotRef,
+    ) -> impl Iterator<Item = (&str, InventorySlotRef)> {
+        let cells = self.w.dialog.as_ref().map_or(&[][..], |dialog| &dialog.cells);
+        let hit = cells.get(slot.index as usize).map(|cell| cell.hit);
+        self.contents.iter().filter_map(move |(other, owners)| {
+            let over = *other != slot && hit?.intersects(&cells[other.index as usize].hit);
+            let owner = owners.iter().find(|(_, active)| over && !exclusive_cases(path, active));
+            owner.map(|(owner, _)| (owner.as_str(), *other))
+        })
+    }
+
+    fn overlap_err(&self, owner: &str, other: &str) -> Error {
+        Error::Validation(format!("dialog `{}`: {owner} and {other} overlap, and each takes clicks there", self.window))
     }
 
     fn claimants(&mut self, claim: Claim) -> &mut Claimants {
@@ -154,7 +177,11 @@ impl SlotClaims<'_> {
     }
 
     fn validate(&self, owner: &str, slot: &InventorySlotRef) -> Result<()> {
-        let (window, kind) = (self.window, self.kind);
+        let window = self.window;
+        // A dialog's slots are the cells its layout made.
+        let Some(kind) = self.w.surface.container() else {
+            return Ok(());
+        };
         match slot.area {
             InventorySlotArea::Container if slot.index >= kind.slot_count() => Err(Error::Validation(format!(
                 "window `{window}`: {owner} references container slot {}, but `{}` has only {} slots",
@@ -206,7 +233,13 @@ fn base_entry(region: &RegionIr) -> RegionEntry {
 /// take precedence while its case is active. Fill slots are `None` when they equal the routed slots.
 fn region_entry(claims: &mut SlotClaims<'_>, region: &RegionIr, path: &[(String, String)]) -> Result<RegionEntry> {
     let (window, owner) = (claims.window, &region.source);
-    let slot_refs = region.slots.clone().unwrap_or_else(|| claims.kind.slot_refs_overlapping(&region.rect));
+    if claims.w.dialog.is_some() {
+        return dialog_region_entry(claims, region, path);
+    }
+    let slot_refs = region.slots.clone().unwrap_or_else(|| {
+        let kind = claims.w.surface.container();
+        kind.map(|kind| kind.slot_refs_overlapping(&region.rect)).unwrap_or_default()
+    });
     if slot_refs.is_empty() {
         return Err(Error::Validation(format!("window `{window}`: {owner} overlaps no inventory slot")));
     }
@@ -227,6 +260,32 @@ fn region_entry(claims: &mut SlotClaims<'_>, region: &RegionIr, path: &[(String,
     Ok(RegionEntry { slots, fill_slots, ..base_entry(region) })
 }
 
+/// A dialog region fills its own cell, and routes that and the cells of the items on it.
+fn dialog_region_entry(
+    claims: &mut SlotClaims<'_>,
+    region: &RegionIr,
+    path: &[(String, String)],
+) -> Result<RegionEntry> {
+    let owner = &region.source;
+    let own = region.slots.as_deref().unwrap_or_default();
+    let mut slots = Vec::new();
+    let mut fill_slots = Vec::new();
+    for slot in own {
+        let over: Vec<_> = claims.cells_over(path, *slot).map(|(other, cell)| (other.to_string(), cell)).collect();
+        fill_slots.push(claims.claim(Claim::Contents, owner, path, *slot)?);
+        slots.push(claims.claim(Claim::Route, owner, path, *slot)?);
+        for (other, cell) in over {
+            let shows_items = claims.w.dialog.as_ref().is_some_and(|d| !d.cells[cell.index as usize].models.is_empty());
+            if !shows_items {
+                return Err(claims.overlap_err(owner, &other));
+            }
+            slots.push(claims.claim(Claim::Route, owner, path, cell)?);
+        }
+    }
+    let fill_slots = if fill_slots == slots { None } else { Some(fill_slots) };
+    Ok(RegionEntry { slots, fill_slots, ..base_entry(region) })
+}
+
 /// One placement of the collection's selected sprite per cell, covering the
 /// cell's 18x18 slot box.
 fn collection_selection(
@@ -240,7 +299,7 @@ fn collection_selection(
     };
     let mut boxes = Vec::with_capacity(collection.slots.len());
     for slot in &collection.slots {
-        let item = claims.kind.slot_ref_rect(*slot).ok_or_else(|| {
+        let item = claims.w.slot_rect(*slot).ok_or_else(|| {
             Error::Validation(format!(
                 "window `{}`: collection `{}` selects hidden {} slot {}",
                 claims.window,

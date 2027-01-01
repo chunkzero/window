@@ -14,6 +14,7 @@ use crate::pipeline::{CompileOutput, OutputFile};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum PaneKind {
     Window,
+    Dialog,
     Hud,
     Fullscreen,
 }
@@ -23,6 +24,7 @@ impl PaneKind {
     pub(crate) fn noun(self) -> &'static str {
         match self {
             Self::Window => "window",
+            Self::Dialog => "dialog",
             Self::Hud => "HUD",
             Self::Fullscreen => "full-screen window",
         }
@@ -31,6 +33,7 @@ impl PaneKind {
     fn label(self) -> &'static str {
         match self {
             Self::Window => "win",
+            Self::Dialog => "dialog",
             Self::Hud => "hud",
             Self::Fullscreen => "full",
         }
@@ -73,6 +76,10 @@ pub(crate) enum Part {
     Vanilla,
     Hitbox,
     Hover,
+    /// The glyphs taking the clicks of dialog cells, shared by every dialog.
+    Hit,
+    /// The items drawing the items of dialogs.
+    Scene,
     /// The full-screen canvas include and the built-in cursor and backdrop glyphs.
     Fullscreen,
     Debug,
@@ -194,7 +201,8 @@ fn render(ledger: &SizeLedger, manifest: &Manifest, total: u64, budget: Option<u
     let mut panes: BTreeMap<(PaneKind, &str), PaneSizes> = BTreeMap::new();
     for (name, window) in &manifest.windows {
         let sizes = PaneSizes { cases: case_count(&window.switches), art: window.art.len(), ..Default::default() };
-        panes.insert((PaneKind::Window, name), sizes);
+        let kind = if window.surface.dialog.is_some() { PaneKind::Dialog } else { PaneKind::Window };
+        panes.insert((kind, name), sizes);
     }
     for (name, hud) in &manifest.huds {
         let sizes = PaneSizes { cases: case_count(&hud.switches), art: hud.art.len(), ..Default::default() };
@@ -239,6 +247,8 @@ fn render(ledger: &SizeLedger, manifest: &Manifest, total: u64, budget: Option<u
             Part::Shader => "shaders",
             Part::Vanilla => "vanilla overrides",
             Part::Hitbox => "hitbox item",
+            Part::Hit => "dialog hit glyphs",
+            Part::Scene => "dialog items",
             Part::Hover => "hovers",
             Part::Fullscreen => "full-screen contract",
             Part::Debug => "debug descriptor",

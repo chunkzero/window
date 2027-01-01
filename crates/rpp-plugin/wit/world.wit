@@ -41,6 +41,7 @@ world window-compiler {
         size-report: option<string>,
     }
 
+    /// `files` are the pack's sources and textures, and those `dialog-item-files` asks for.
     export compile: func(
         namespace: string,
         project-json: string,
@@ -64,5 +65,12 @@ world window-compiler {
     export preview-item-files: func(
         client-files: list<source-file>,
         previews-json: string
+    ) -> result<list<string>, string>;
+
+    /// The paths of the item definitions and models `files` lacks to draw the item models `models` in a dialog. Files
+    /// name further files, so supply these and ask again until none is new.
+    export dialog-item-files: func(
+        files: list<source-file>,
+        models: list<string>
     ) -> result<list<string>, string>;
 }

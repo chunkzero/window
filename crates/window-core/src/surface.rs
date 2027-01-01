@@ -7,6 +7,7 @@
 //! grid at `(8, 18)` with an 18px stride, 9 columns, player inventory at
 //! `(8, 31 + rows * 18)`, and hotbar 58px below it.
 
+use crate::dialog;
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::{InventorySlotArea, InventorySlotRef, InventorySlotSection};
 
@@ -16,13 +17,19 @@ use crate::inventory::{InventorySlotArea, InventorySlotRef, InventorySlotSection
 pub enum Surface {
     /// A container (inventory) screen; the UI rides in the window title.
     Container(ContainerKind),
+    /// The dialog screen; the UI rides in the text of its bodies. Its cells stand in for inventory slots.
+    Dialog,
 }
 
+/// The id of [`Surface::Dialog`] in authoring and the manifest, where container windows name their container.
+pub const DIALOG: &str = "dialog";
+
 impl Surface {
-    /// The title cursor origin in GUI space.
+    /// Where the title starts drawing, in GUI space.
     pub fn title_origin(&self) -> Point {
         match self {
             Surface::Container(kind) => kind.title_origin(),
+            Surface::Dialog => dialog::TOP.origin,
         }
     }
 
@@ -30,7 +37,21 @@ impl Surface {
     pub fn gui_size(&self) -> Size {
         match self {
             Surface::Container(kind) => kind.gui_size(),
+            Surface::Dialog => dialog::CANVAS,
         }
+    }
+
+    /// The inventory screen, or `None` for a dialog, which has no inventory slots.
+    pub fn container(&self) -> Option<ContainerKind> {
+        match self {
+            Surface::Container(kind) => Some(*kind),
+            Surface::Dialog => None,
+        }
+    }
+
+    /// The stable id used in authoring and the manifest.
+    pub fn id(&self) -> &'static str {
+        self.container().map_or(DIALOG, |kind| kind.id())
     }
 }
 

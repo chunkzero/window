@@ -4,11 +4,17 @@ use super::ValidationReport;
 use crate::manifest::{
     CasePath, CasePaths, Manifest, RegionEntry, SlotAreaEntry, SlotRefEntry, WindowEntry, case_paths, exclusive_cases,
 };
-use crate::surface::ContainerKind;
+use crate::surface::{ContainerKind, DIALOG};
 
 pub(super) fn validate_inventory(manifest: &Manifest, report: &mut ValidationReport) {
     for (window_name, window) in &manifest.windows {
-        let Some(kind) = ContainerKind::parse(&window.surface.container) else {
+        let kind = ContainerKind::parse(&window.surface.container);
+        let container_slots = match (kind, &window.surface.dialog) {
+            (Some(kind), None) => Some(kind.slot_count()),
+            (None, Some(dialog)) if window.surface.container == DIALOG => Some(dialog.cells.len() as u32),
+            _ => None,
+        };
+        let Some(container_slots) = container_slots else {
             report.push(
                 "inventory.container.unknown",
                 format!("manifest.windows.{window_name}.surface.container"),
@@ -16,8 +22,14 @@ pub(super) fn validate_inventory(manifest: &Manifest, report: &mut ValidationRep
             );
             continue;
         };
-        let mut claims =
-            SlotClaims { window_name, kind, owners: BTreeMap::new(), fills: BTreeMap::new(), routes: BTreeMap::new() };
+        let mut claims = SlotClaims {
+            window_name,
+            kind,
+            container_slots,
+            owners: BTreeMap::new(),
+            fills: BTreeMap::new(),
+            routes: BTreeMap::new(),
+        };
         let paths = case_paths(&window.switches);
         for (name, item) in &window.items {
             let path = paths.items.get(name).map(Vec::as_slice).unwrap_or_default();
@@ -33,7 +45,10 @@ pub(super) fn validate_inventory(manifest: &Manifest, report: &mut ValidationRep
 /// slot whose contents an item, collection, or anvil input owns. Regions in mutually exclusive switch cases may share both.
 struct SlotClaims<'a> {
     window_name: &'a str,
-    kind: ContainerKind,
+    /// The inventory screen; `None` for a dialog.
+    kind: Option<ContainerKind>,
+    /// The slots of the container, or the cells of a dialog.
+    container_slots: u32,
     owners: BTreeMap<SlotRefEntry, Vec<(String, CasePath)>>,
     fills: BTreeMap<SlotRefEntry, Vec<(String, CasePath)>>,
     routes: BTreeMap<SlotRefEntry, Vec<(String, CasePath)>>,
@@ -42,8 +57,8 @@ struct SlotClaims<'a> {
 impl SlotClaims<'_> {
     fn check_bounds(&self, owner: &str, slot: &SlotRefEntry, report: &mut ValidationReport) {
         let valid = match slot.area {
-            SlotAreaEntry::Container => slot.index < self.kind.slot_count(),
-            SlotAreaEntry::Player => slot.index < 36,
+            SlotAreaEntry::Container => slot.index < self.container_slots,
+            SlotAreaEntry::Player => self.kind.is_some() && slot.index < 36,
         };
         if !valid {
             report.push(
@@ -142,7 +157,7 @@ fn validate_inputs(window: &WindowEntry, claims: &mut SlotClaims, report: &mut V
     }
     for (name, input) in &window.inputs {
         claims.own(&format!("anvil input `{name}`"), &[], &[input.slot], report);
-        if claims.kind != ContainerKind::Anvil {
+        if claims.kind != Some(ContainerKind::Anvil) {
             report.push(
                 "inventory.input.surface_mismatch",
                 format!("manifest.windows.{window_name}.inputs.{name}"),

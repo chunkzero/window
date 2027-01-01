@@ -107,6 +107,12 @@ pub fn preview_item_files(client_files: Vec<SourceFileInput>, previews_json: Str
         .map_err(|error| error.to_string())
 }
 
+/// The paths of the files `files` lacks to draw the item models `models` in a dialog.
+pub fn dialog_item_files(files: Vec<SourceFileInput>, models: Vec<String>) -> Result<Vec<String>, String> {
+    let files = files.into_iter().map(|file| (file.path, file.contents)).collect();
+    window_core::pipeline::dialog_item_files(&files, &models).map_err(|error| error.to_string())
+}
+
 #[cfg(target_family = "wasm")]
 fn source_files(files: Vec<SourceFile>) -> Vec<SourceFileInput> {
     files.into_iter().map(|file| SourceFileInput { path: file.path, contents: file.contents }).collect()
@@ -145,6 +151,10 @@ impl Guest for Component {
 
     fn preview_item_files(client_files: Vec<SourceFile>, previews_json: String) -> Result<Vec<String>, String> {
         preview_item_files(source_files(client_files), previews_json)
+    }
+
+    fn dialog_item_files(files: Vec<SourceFile>, models: Vec<String>) -> Result<Vec<String>, String> {
+        dialog_item_files(source_files(files), models)
     }
 }
 

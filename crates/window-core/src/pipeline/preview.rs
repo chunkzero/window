@@ -3,8 +3,7 @@
 //! A preview draws the laid-out surface the way the client composes it: the static composite, the active case of
 //! every switch, art layers and runtime sprites in the color their tint is at, and text fitted as the runtime fits
 //! it. An item slot draws the model of the item its state names when the project supplies the client's files, and is an
-//! outlined placeholder otherwise. Text in Minecraft's
-//! default font is drawn at that font's advances, with the client's own glyphs when the project supplies them and the
+//! outlined placeholder otherwise. A dialog's exit button is drawn under its canvas. Text in Minecraft's default font is drawn at that font's advances, with the client's own glyphs when the project supplies them and the
 //! bundled small-caps glyphs otherwise.
 
 use std::borrow::Cow;
@@ -16,20 +15,23 @@ use serde::Deserialize;
 
 use crate::authoring::{ParsedProject, Replacement, sprite_key};
 use crate::compose::{Composite, Texture, blit_sprite, compose_draws, multiply};
+use crate::dialog;
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::InventorySlotRef;
 use crate::ir::{
-    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, Draw, Handle, HandleKind, HandleRole, HandleUse, HoverIr,
-    ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr, SpriteSlotIr, SwitchIr,
-    bar_columns,
+    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, Draw, FooterIr, Handle, HandleKind, HandleRole, HandleUse,
+    HoverIr, ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr, SpriteSlotIr,
+    SwitchIr, bar_columns,
 };
 use crate::model::{GeneratedStyle, SpriteDef};
-use crate::surface::{ContainerKind, Surface};
+use crate::surface::ContainerKind;
 use crate::{Error, Result, fullscreen, text_font};
 
 use super::bars::columns;
+use super::dialog::{above, count_corner};
 use super::glyphs::{Layers, compose_layers};
 use super::hover::{Shown, check_limits};
+use super::items::{ItemFiles, qualified};
 use super::metrics::{GlyphMetrics, bitmap_metrics};
 use super::sprites::texture_source_path;
 use super::{CompileInput, OutputFile, anvil, decode_textures};
@@ -42,12 +44,15 @@ mod text;
 mod tests;
 
 use client::ClientFont;
-use items::{Item, ItemFiles};
+use items::{Item, Place};
 use text::{Shadow, TextPainter};
 
 const MAX_SCALE: u32 = 16;
 /// The most pixels a finished preview image may hold, the area of 4096 x 4096.
 const MAX_PIXELS: u64 = 4096 * 4096;
+/// Minecraft's button under the art of a dialog's footer, without its bevel.
+const BUTTON_FILL: [u8; 4] = [0x6f, 0x6f, 0x6f, 0xff];
+const BUTTON_OUTLINE: [u8; 4] = [0, 0, 0, 0xff];
 const ITEM_OUTLINE: [u8; 4] = [0xff, 0x40, 0xff, 0xc0];
 /// The text shader that draws hovers discards fragments with alpha below 0.1.
 const HOVER_MIN_ALPHA: u8 = 26;
@@ -105,22 +110,19 @@ pub struct StateEntry {
 pub enum StateValue {
     /// A flag or toggle, or whether an `items` handle holds an item.
     Bool(bool),
-    /// The item an `items` handle holds.
-    Item {
-        /// The item's id, in the `minecraft` namespace when it names none.
-        item: String,
-    },
     /// Text, a value or selection case, a tint's palette entry, a catalog sprite name, or an input's contents.
     Text(String),
+    /// The item an `items` handle holds.
+    Item(ItemState),
     /// A collection's filled cells and selected cell.
     #[serde(rename_all = "snake_case")]
     Collection {
         /// How many leading cells hold an item; the length of `items` or else every cell when omitted.
         #[serde(default)]
         count: Option<u32>,
-        /// The ids of the items the leading cells hold.
+        /// The items the leading cells hold.
         #[serde(default)]
-        items: Option<Vec<String>>,
+        items: Option<Vec<ItemState>>,
         /// The cell drawing the collection's selected sprite; none when omitted.
         #[serde(default)]
         selected: Option<u32>,
@@ -129,12 +131,45 @@ pub enum StateValue {
     Other(serde_json::Value),
 }
 
+/// A previewed stack: its item, or its item and count.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "AuthoredItem")]
+pub struct ItemState {
+    /// The item's id, in the `minecraft` namespace when it names none.
+    pub item: String,
+    pub count: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AuthoredItem {
+    Id(String),
+    Stack {
+        item: String,
+        #[serde(default = "one")]
+        count: u32,
+    },
+}
+
+fn one() -> u32 {
+    1
+}
+
+impl From<AuthoredItem> for ItemState {
+    fn from(item: AuthoredItem) -> Self {
+        match item {
+            AuthoredItem::Id(item) => Self { item, count: 1 },
+            AuthoredItem::Stack { item, count } => Self { item, count },
+        }
+    }
+}
+
 impl std::fmt::Display for StateValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Bool(value) => write!(f, "{value}"),
             Self::Text(value) => write!(f, "{value:?}"),
-            Self::Item { item } => write!(f, "the item {item:?}"),
+            Self::Item(ItemState { item, .. }) => write!(f, "the item {item:?}"),
             Self::Collection { .. } => f.write_str("a collection state"),
             Self::Other(value) => write!(f, "{value}"),
         }
@@ -152,13 +187,13 @@ pub fn requests_from_json(bytes: &[u8]) -> Result<Vec<PreviewRequest>> {
 pub fn item_files(client: &BTreeMap<String, Vec<u8>>, requests: &[PreviewRequest]) -> Result<Vec<String>> {
     let files = ItemFiles::new(client);
     for entry in requests.iter().flat_map(|request| &request.state) {
-        let ids = match &entry.value {
-            StateValue::Item { item } => std::slice::from_ref(item),
+        let items = match &entry.value {
+            StateValue::Item(item) => std::slice::from_ref(item),
             StateValue::Collection { items: Some(items), .. } => items,
             _ => continue,
         };
-        for id in ids {
-            Item::load(&files, id)?;
+        for ItemState { item, .. } in items {
+            Item::load(&files, item, Place::Slot)?;
         }
     }
     Ok(files.into_missing().into_iter().collect())
@@ -322,7 +357,10 @@ struct Pane<'a> {
     backdrop: Option<Backdrop>,
     /// The shadow of slot text.
     shadow: Shadow,
-    container: Option<ContainerKind>,
+    /// The window drawn, if it is one.
+    window: Option<&'a LaidOutWindow>,
+    /// The exit button of a dialog, if it draws something.
+    footer: Option<&'a FooterIr>,
     slots: &'a [SlotIr],
     sprite_slots: &'a [SpriteSlotIr],
     switches: &'a [SwitchIr],
@@ -338,14 +376,15 @@ struct Pane<'a> {
 
 impl<'a> Pane<'a> {
     fn window(w: &'a LaidOutWindow) -> Self {
-        let Surface::Container(kind) = w.surface;
+        let kind = if w.dialog.is_some() { "dialog" } else { "window" };
         Self {
-            label: format!("window `{}`", w.name),
+            label: format!("{kind} `{}`", w.name),
             name: &w.name,
-            rect: Rect::from_parts(Point::new(0, 0), kind.gui_size()),
+            rect: Rect::from_parts(Point::new(0, 0), w.surface.gui_size()),
             backdrop: None,
             shadow: Shadow::Slot,
-            container: Some(kind),
+            window: Some(w),
+            footer: w.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()),
             slots: &w.slots,
             sprite_slots: &w.sprite_slots,
             switches: &w.switches,
@@ -367,7 +406,8 @@ impl<'a> Pane<'a> {
             rect: Rect::new(0, 0, h.width, h.height),
             backdrop: None,
             shadow: if h.shader.is_some() { Shadow::ShaderHud } else { Shadow::Slot },
-            container: None,
+            window: None,
+            footer: None,
             slots: &h.slots,
             sprite_slots: &[],
             switches: &h.switches,
@@ -389,7 +429,8 @@ impl<'a> Pane<'a> {
             rect: Rect::from_parts(Point::new(0, 0), fullscreen::CANVAS),
             backdrop: f.backdrop,
             shadow: Shadow::None,
-            container: None,
+            window: None,
+            footer: None,
             slots: &f.slots,
             sprite_slots: &[],
             switches: &f.switches,
@@ -404,20 +445,39 @@ impl<'a> Pane<'a> {
         }
     }
 
+    /// The runtime layers of the surface and of the exit button.
+    fn layers(&self) -> impl Iterator<Item = &'a Layer> + use<'a> {
+        self.layers.iter().chain(self.footer.map_or(&[][..], |footer| &footer.layers))
+    }
+
+    fn container(&self) -> Option<ContainerKind> {
+        self.window.and_then(|window| window.surface.container())
+    }
+
+    /// The surface, and the strip with the exit button.
+    fn surface_bounds(&self) -> Bounds {
+        let mut bounds = Bounds::new(&self.rect);
+        if self.footer.is_some() {
+            bounds.include(0, i64::from(dialog::FOOTER.y), dialog::FOOTER.width, dialog::FOOTER.height);
+        }
+        bounds
+    }
+
     /// The surface and every static draw, before they are composed.
     fn bounds(&self) -> Bounds {
         let cases = self.switches.iter().flat_map(|switch| &switch.cases).flat_map(|case| &case.draws);
         let art = self.art.iter().flat_map(|art| &art.draws);
-        let mut bounds = Bounds::new(&self.rect);
-        for rect in self.draws.iter().chain(cases).chain(art).map(Draw::dest) {
+        let footer = self.footer.iter().flat_map(|footer| &footer.draws);
+        let mut bounds = self.surface_bounds();
+        for rect in self.draws.iter().chain(footer).chain(cases).chain(art).map(Draw::dest) {
             bounds.include(i64::from(rect.x), i64::from(rect.y), rect.width, rect.height);
         }
         bounds
     }
 
-    /// The GUI rect of a backing inventory slot.
+    /// The GUI rect of the item in `slot`.
     fn slot_rect(&self, slot: InventorySlotRef) -> Option<Rect> {
-        self.container.and_then(|kind| kind.slot_ref_rect(slot))
+        self.window.and_then(|window| window.slot_rect(slot))
     }
 }
 
@@ -471,7 +531,7 @@ impl<'a> State<'a> {
             };
             let expected = match (handle.kind, &*value) {
                 (HandleKind::Flag | HandleKind::Toggle | HandleKind::Items, StateValue::Bool(_))
-                | (HandleKind::Items, StateValue::Item { .. })
+                | (HandleKind::Items, StateValue::Item(_))
                 | (HandleKind::Text | HandleKind::Input, StateValue::Text(_))
                 | (HandleKind::Collection, StateValue::Collection { .. }) => None,
                 (HandleKind::Value | HandleKind::Selection | HandleKind::Tint, StateValue::Text(value))
@@ -535,7 +595,7 @@ impl<'a> State<'a> {
         let value: Cow<'_, str> = match self.values.get(&(id, use_.at.as_slice())).map(|value| &**value) {
             Some(StateValue::Bool(value)) => value.to_string().into(),
             Some(StateValue::Text(value)) => value.as_str().into(),
-            Some(StateValue::Item { .. } | StateValue::Collection { .. } | StateValue::Other(_)) => return None,
+            Some(StateValue::Item(_) | StateValue::Collection { .. } | StateValue::Other(_)) => return None,
             None => match (&handle.initial, handle.kind) {
                 (Some(initial), _) => initial.as_str().into(),
                 (None, HandleKind::Value | HandleKind::Selection) => handle.values.first()?.as_str().into(),
@@ -564,7 +624,7 @@ impl<'a> State<'a> {
     }
 
     /// The filled cell count, the known items of the leading cells, and the selected cell of `collection`.
-    fn collection(&self, collection: &CollectionIr) -> Result<(usize, &[String], Option<usize>)> {
+    fn collection(&self, collection: &CollectionIr) -> Result<(usize, &[ItemState], Option<usize>)> {
         let cells = collection.slots.len();
         let Some(StateValue::Collection { count, items, selected }) =
             self.get(HandleRole::Collection, &collection.name)
@@ -582,7 +642,7 @@ impl<'a> State<'a> {
         }
         let count = count.map_or(cells, |n| n as usize);
         if items.len() > count {
-            let message = format!("collection `{name}` holds {count} items; got {} item ids", items.len());
+            let message = format!("collection `{name}` holds {count} items; got {} of them", items.len());
             return Err(fail(self.preview, message));
         }
         Ok((count, items, selected.map(|n| n as usize)))
@@ -690,6 +750,12 @@ impl Canvas {
         }
     }
 
+    fn fill(&mut self, rect: &Rect, rgba: [u8; 4]) {
+        for (x, y) in (rect.y..rect.bottom()).flat_map(|y| (rect.x..rect.right()).map(move |x| (x, y))) {
+            self.blend(x, y, rgba);
+        }
+    }
+
     /// Draws the 1px border of `rect`.
     fn outline(&mut self, rect: &Rect, rgba: [u8; 4]) {
         for x in rect.x..rect.right() {
@@ -703,6 +769,9 @@ impl Canvas {
     }
 }
 
+/// The items drawn so far, `None` for one that cannot be.
+type LoadedItems = BTreeMap<(String, Place), Option<Rc<Item>>>;
+
 /// What every preview of a build draws with.
 struct Scene<'a> {
     project: &'a ParsedProject,
@@ -711,16 +780,16 @@ struct Scene<'a> {
     /// Files of the Minecraft client, and of the pack in their place, by path.
     client: &'a BTreeMap<String, Vec<u8>>,
     files: ItemFiles<'a>,
-    /// The items drawn so far by id, `None` for one that cannot be.
-    items: RefCell<BTreeMap<String, Option<Rc<Item>>>>,
+    items: RefCell<LoadedItems>,
 }
 
 /// A preview before it is scaled up.
 struct Drawing {
     canvas: Canvas,
-    /// The items over the canvas, which the client draws at the resolution of the screen, by GUI slot corner.
-    items: Vec<(Point, Rc<Item>)>,
-    /// The hovers and region outlines over the items.
+    /// The items over the canvas, which the client draws at the resolution of the screen, by GUI slot.
+    items: Vec<(Rect, Rc<Item>)>,
+    place: Place,
+    /// The counts, hovers and region outlines over the items.
     over: Option<Canvas>,
 }
 
@@ -732,8 +801,8 @@ impl Drawing {
             Canvas { texture: resize(&canvas.texture, width, height).into_owned(), origin: canvas.origin }
         };
         let mut image = enlarge(self.canvas);
-        for (at, item) in &self.items {
-            item.draw(&mut image, *at, scale);
+        for (slot, item) in &self.items {
+            item.draw(&mut image, slot, scale, self.place);
         }
         if let Some(over) = self.over {
             let over = enlarge(over).texture;
@@ -777,8 +846,7 @@ impl Scene<'_> {
 
         let rasters = Rasters::new(&request.name, self.project);
         let placements = pane
-            .layers
-            .iter()
+            .layers()
             .map(|layer| self.placement(&rasters, layer, pane, &state, &hidden))
             .collect::<Result<Vec<_>>>()?;
         let fullscreen = matches!(request.target, PreviewTarget::Fullscreen(_));
@@ -788,15 +856,17 @@ impl Scene<'_> {
                 hovers.extend(self.hover(pane, region, fullscreen)?);
             }
         }
-        let mut bounds = Bounds::new(&pane.rect);
-        let drawn: Vec<&Layer> = pane.layers.iter().chain(hovers.iter().flat_map(|hover| hover.layers)).collect();
+        let mut bounds = pane.surface_bounds();
+        let drawn: Vec<&Layer> = pane.layers().chain(hovers.iter().flat_map(|hover| hover.layers)).collect();
         let cases = pane.switches.iter().zip(&layers.cases).flat_map(|(switch, comps)| {
             let shown = drawn.contains(&&Layer::Switch(switch.name.clone()));
             comps.iter().filter(move |_| shown)
         });
         let art = pane.art.iter().zip(&layers.art);
         let art = art.filter(|(art, _)| drawn.contains(&&Layer::Art(art.name.clone()))).map(|(_, comp)| comp);
-        for comp in std::iter::once(&layers.base).chain(cases).chain(art).filter(|comp| comp.has_content) {
+        for comp in
+            std::iter::once(&layers.base).chain(&layers.footer).chain(cases).chain(art).filter(|comp| comp.has_content)
+        {
             let b = &comp.bounds;
             bounds.include(i64::from(b.x), i64::from(b.y), b.width, b.height);
         }
@@ -819,40 +889,67 @@ impl Scene<'_> {
             canvas.texture.rgba.as_chunks_mut::<4>().0.fill([r, g, b, alpha]);
         }
         let field = ContainerKind::ANVIL_TEXT_FIELD;
-        if pane.container == Some(ContainerKind::Anvil)
+        if pane.container() == Some(ContainerKind::Anvil)
             && let Replacement::Sprite(sprite) = &self.project.options.vanilla.anvil.field
         {
             canvas.blit(self.sprite(&rasters, sprite)?.0, field.origin());
         }
         canvas.blit_composite(&layers.base, None);
+        if let Some(footer) = pane.footer {
+            let button = dialog::button(footer.width);
+            canvas.fill(&button, BUTTON_FILL);
+            canvas.outline(&button, BUTTON_OUTLINE);
+        }
+        if let Some(footer) = &layers.footer {
+            canvas.blit_composite(footer, None);
+        }
 
         let scope = Scope { pane, layers, state: &state, hidden: &hidden, active: &active };
-        for (layer, placement) in pane.layers.iter().zip(&placements) {
+        for (layer, placement) in pane.layers().zip(&placements) {
             match placement {
                 Some(placement) => placement.draw(&mut canvas),
                 None => self.draw_layer(&mut canvas, layer, &scope)?,
             }
         }
 
-        let mut items = Vec::new();
+        let mut stacks: Vec<(InventorySlotRef, Option<&ItemState>)> = Vec::new();
         for item in pane.items.iter().filter(|item| hidden.shows(Member::Item, &item.name)) {
-            let id = match state.get(HandleRole::Item, &item.name) {
+            let stack = match state.get(HandleRole::Item, &item.name) {
                 Some(StateValue::Bool(false)) => continue,
-                Some(StateValue::Item { item }) => Some(item.as_str()),
+                Some(StateValue::Item(stack)) => Some(stack),
                 _ => None,
             };
-            for rect in item.slots.iter().filter_map(|slot| pane.slot_rect(*slot)) {
-                self.item(&mut canvas, &mut items, &request.name, id, &rect)?;
-            }
+            stacks.extend(item.slots.iter().map(|slot| (*slot, stack)));
         }
         for collection in
             pane.collections.iter().filter(|collection| hidden.shows(Member::Collection, &collection.name))
         {
-            let (count, ids, _) = state.collection(collection)?;
-            for (i, slot) in collection.slots[..count].iter().enumerate() {
-                if let Some(rect) = pane.slot_rect(*slot) {
-                    self.item(&mut canvas, &mut items, &request.name, ids.get(i).map(String::as_str), &rect)?;
-                }
+            let (count, items, _) = state.collection(collection)?;
+            stacks.extend(collection.slots[..count].iter().enumerate().map(|(i, slot)| (*slot, items.get(i))));
+        }
+        let cells = pane.window.and_then(|window| window.dialog.as_ref()).map(|dialog| &dialog.cells);
+        let place = if cells.is_some() { Place::Cell } else { Place::Slot };
+        let mut items = Vec::new();
+        let mut counts = Vec::new();
+        for (slot, stack) in stacks {
+            let Some(rect) = pane.slot_rect(slot) else { continue };
+            let cell = cells.and_then(|cells| cells.get(slot.index as usize));
+            if let (Some(cell), Some(ItemState { item, .. })) = (cell, stack)
+                && !cell.models.contains(&qualified(item))
+            {
+                let message =
+                    format!("{} shows nothing for `{item}`; its models: {}", pane.label, cell.models.join(", "));
+                return Err(fail(&request.name, message));
+            }
+            let drawn = stack.map(|stack| self.item(&request.name, &stack.item, place)).transpose()?.flatten();
+            match drawn {
+                Some(item) => items.push((rect, item)),
+                None => canvas.outline(&rect, ITEM_OUTLINE),
+            }
+            if let Some(count) = stack.map(|stack| stack.count).filter(|count| *count != 1)
+                && !cell.is_some_and(above)
+            {
+                counts.push((count_corner(&rect), count.to_string()));
             }
         }
         if let Some(input) = pane.input {
@@ -864,10 +961,14 @@ impl Scene<'_> {
             self.painter.draw_line(&mut canvas, None, content, at, Rgb::new(0xff, 0xff, 0xff), Shadow::Vanilla, false);
         }
         let mut over = None;
-        if !hovers.is_empty() || request.outlines {
+        if !counts.is_empty() || !hovers.is_empty() || request.outlines {
             let size = &canvas.texture;
             let empty = Canvas { texture: Texture::transparent(size.width, size.height), origin: canvas.origin };
             let over = over.insert(empty);
+            for (corner, count) in &counts {
+                let at = Point::new(corner.x - self.painter.advance(count), corner.y);
+                self.painter.draw_line(over, None, count, at, Rgb::new(0xff, 0xff, 0xff), Shadow::Vanilla, false);
+            }
             for PreviewHover { origin, texture, layers } in &hovers {
                 for y in 0..texture.height {
                     for x in 0..texture.width {
@@ -887,7 +988,7 @@ impl Scene<'_> {
                 }
             }
         }
-        Ok(Drawing { canvas, items, over })
+        Ok(Drawing { canvas, items, place, over })
     }
 
     /// What `region` draws while hovered, checked against the limits of the pack.
@@ -937,35 +1038,21 @@ impl Scene<'_> {
         Ok(())
     }
 
-    /// Adds the item `id` in the slot at `rect` to `items`, or outlines the slot when the item cannot be drawn.
-    fn item(
-        &self,
-        canvas: &mut Canvas,
-        items: &mut Vec<(Point, Rc<Item>)>,
-        preview: &str,
-        id: Option<&str>,
-        rect: &Rect,
-    ) -> Result<()> {
-        if let Some(id) = id.filter(|_| !self.client.is_empty()) {
-            if !Item::exists(self.client, id) {
-                return Err(fail(preview, format!("neither the pack nor the client has an item `{id}`")));
-            }
-            let known = self.items.borrow().get(id).cloned();
-            let item = match known {
-                Some(item) => item,
-                None => {
-                    let item = Item::load(&self.files, id)?.map(Rc::new);
-                    self.items.borrow_mut().insert(id.to_string(), item.clone());
-                    item
-                }
-            };
-            if let Some(item) = item {
-                items.push((rect.origin(), item));
-                return Ok(());
-            }
+    /// The item `id`, or `None` when it cannot be drawn.
+    fn item(&self, preview: &str, id: &str, place: Place) -> Result<Option<Rc<Item>>> {
+        if self.client.is_empty() {
+            return Ok(None);
         }
-        canvas.outline(rect, ITEM_OUTLINE);
-        Ok(())
+        if !Item::exists(self.client, id) {
+            return Err(fail(preview, format!("neither the pack nor the client has an item `{id}`")));
+        }
+        let key = (id.to_string(), place);
+        if let Some(item) = self.items.borrow().get(&key) {
+            return Ok(item.clone());
+        }
+        let item = Item::load(&self.files, id, place)?.map(Rc::new);
+        self.items.borrow_mut().insert(key, item.clone());
+        Ok(item)
     }
 
     /// Where a runtime sprite layer draws its sprite, if it shows one.

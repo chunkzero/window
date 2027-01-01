@@ -98,7 +98,9 @@ fn runtime_sprites_are_duplicated_by_y_font_not_texture() {
     ];
     let runtime_sprites = pickaxe_sprite();
 
-    let assets = Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new() };
+    let files = BTreeMap::new();
+    let assets =
+        Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new(), files: &files };
     let out =
         compile_layouts(&[w], &[], &[], &assets, "window", &PackTarget::default(), &BuildOptions::default()).unwrap();
     let paths: Vec<&str> = out.files.iter().map(|f| f.path.as_str()).collect();
@@ -133,7 +135,9 @@ fn collection_selection_places_its_sprite_over_each_cell_box() {
     }];
 
     let runtime_sprites = pickaxe_sprite();
-    let assets = Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new() };
+    let files = BTreeMap::new();
+    let assets =
+        Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new(), files: &files };
     let out =
         compile_layouts(&[w], &[], &[], &assets, "window", &PackTarget::default(), &BuildOptions::default()).unwrap();
     let cells = &out.manifest.windows["shop"].collections["products"].selection;
@@ -174,7 +178,9 @@ fn compile_tool_window() -> CompileOutput {
         sprite_handle("icon", &[]),
     ]);
     let runtime_sprites = tool_sprites();
-    let assets = Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new() };
+    let files = BTreeMap::new();
+    let assets =
+        Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &TextFonts::new(), files: &files };
     compile_layouts(&[w], &[], &[], &assets, "window", &PackTarget::default(), &BuildOptions::default()).unwrap()
 }
 

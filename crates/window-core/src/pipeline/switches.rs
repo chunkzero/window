@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use crate::Result;
 use crate::bake;
 use crate::compose::Composite;
+use crate::dialog;
 use crate::geometry::Point;
 use crate::ir::{ArtIr, Layer, SwitchIr};
 use crate::manifest::{ArtEntry, BarEntry, SwitchCaseEntry, SwitchEntry};
@@ -24,8 +25,16 @@ pub(super) struct Surface<'a> {
     pub(super) file_base: &'a str,
     /// The point layers are net-zero from.
     pub(super) origin: Point,
+    /// The layers of a dialog's footer, which are net-zero from the footer's own origin.
+    pub(super) footer: &'a [Layer],
     /// The layers a window draws in hovers, whose glyphs hold their place instead.
     pub(super) hovers: Option<&'a HoverLayers<'a>>,
+}
+
+impl Surface<'_> {
+    fn origin_of(&self, layer: &Layer) -> Point {
+        if self.footer.contains(layer) { dialog::FOOTER_ORIGIN } else { self.origin }
+    }
 }
 
 impl CompileContext<'_> {
@@ -36,9 +45,10 @@ impl CompileContext<'_> {
         switches: &[SwitchIr],
         cases: &[Vec<Composite>],
     ) -> Result<BTreeMap<String, SwitchEntry>> {
-        let Surface { pane, key_prefix, file_base, origin, hovers } = *surface;
+        let Surface { pane, key_prefix, file_base, hovers, .. } = *surface;
         let mut entries = BTreeMap::new();
         for (switch, comps) in switches.iter().zip(cases) {
+            let origin = surface.origin_of(&Layer::Switch(switch.name.clone()));
             let hovers = hovers.filter(|hovers| hovers.has(&Layer::Switch(switch.name.clone())));
             let mut out = Vec::with_capacity(switch.cases.len());
             for (case, comp) in switch.cases.iter().zip(comps) {
@@ -78,9 +88,10 @@ impl CompileContext<'_> {
         art: &[ArtIr],
         comps: &[Composite],
     ) -> Result<BTreeMap<String, ArtEntry>> {
-        let Surface { pane, key_prefix, file_base, origin, hovers } = *surface;
+        let Surface { pane, key_prefix, file_base, hovers, .. } = *surface;
         let mut entries = BTreeMap::new();
         for (art, comp) in art.iter().zip(comps) {
+            let origin = surface.origin_of(&Layer::Art(art.name.clone()));
             let file = format!("{file_base}_{}", art.name);
             let key = art_key(key_prefix, &art.name);
             let hovers = hovers.filter(|hovers| hovers.has(&Layer::Art(art.name.clone())));

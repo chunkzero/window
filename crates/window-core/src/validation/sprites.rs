@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::ValidationReport;
 use super::json::{extend_bitmap_glyphs, font_path, one_char, parse_json, providers};
-use crate::ir::sprite_slot_only;
+use crate::ir::{Layer, sprite_slot_only};
 use crate::manifest::{Manifest, WindowEntry};
 
 pub(super) fn validate_sprite_fonts(manifest: &Manifest, files: &BTreeMap<&str, &[u8]>, report: &mut ValidationReport) {
@@ -29,7 +29,8 @@ impl WindowSprites<'_> {
     fn validate_slots(&self, report: &mut ValidationReport) {
         let Self { manifest, window_name, window, .. } = self;
         for (slot_name, slot) in &window.sprite_slots {
-            let expected_ascent = i64::from(7 - (slot.y - window.surface.title_origin[1]));
+            let origin = window.surface.origin_of(&Layer::SpriteSlot(slot_name.clone()));
+            let expected_ascent = i64::from(7 - (slot.y - origin[1]));
             let names: Vec<&str> = match (&slot.sprite, sprite_slot_only(&window.handles, slot_name)) {
                 (Some(sprite), _) => vec![sprite.as_str()],
                 (None, []) => manifest.sprites.keys().map(String::as_str).collect(),

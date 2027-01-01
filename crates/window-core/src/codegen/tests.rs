@@ -30,7 +30,13 @@ pub(super) fn manifest(windows: BTreeMap<String, WindowEntry>, huds: BTreeMap<St
 
 pub(super) fn window(container: &str, size: [u32; 2], title_origin: [i32; 2]) -> WindowEntry {
     WindowEntry {
-        surface: SurfaceEntry { kind: "container".into(), container: container.into(), size, title_origin },
+        surface: SurfaceEntry {
+            kind: "container".into(),
+            container: container.into(),
+            size,
+            title_origin,
+            dialog: None,
+        },
         static_text: String::new(),
         slots: BTreeMap::new(),
         sprite_slots: BTreeMap::new(),

@@ -150,17 +150,19 @@ public enum class LayerKind {
     ART,
 }
 
-/** Surface metadata: the container kind, GUI size, and title cursor origin. */
+/** Surface metadata: the container kind, GUI size, and title cursor origin, and the screen of a dialog. */
 @Serializable
 public data class SurfaceEntry(
-    /** Surface kind discriminator (v1: always `"container"`). */
+    /** Surface kind discriminator (`"container"` or `"dialog"`). */
     val kind: String,
-    /** window-core container kind id, e.g. `"generic_9x6"`. */
+    /** window-core container kind id, e.g. `"generic_9x6"`, or `"dialog"`. */
     val container: String,
     /** GUI texture size `[width, height]` in pixels. */
     val size: List<Int>,
     /** Where the title cursor starts `[x, y]` in GUI pixels. */
     @SerialName("title_origin") val titleOrigin: List<Int>,
+    /** The screen of a dialog; null for a container. */
+    val dialog: DialogEntry? = null,
 )
 
 /** A dynamic text slot or static label. */

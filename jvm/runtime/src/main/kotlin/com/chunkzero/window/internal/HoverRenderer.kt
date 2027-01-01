@@ -59,7 +59,7 @@ internal class HoverRenderer(
         if (width == null) warnOnce("region '$name'", "its tooltip")
 
         val hover = entry.regions.getValue(name).hover!!
-        val line = HoverLine(fonts, artFont)
+        val line = HoverLine(fonts, artFont, dialog = entry.surface.kind == "dialog")
         line.art(hover.text, NamedTextColor.WHITE)
         for (layer in hover.layers) {
             when (layer.kind) {

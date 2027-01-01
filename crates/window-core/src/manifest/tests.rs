@@ -33,6 +33,7 @@ fn sample_window() -> WindowEntry {
             container: "generic_9x6".into(),
             size: [176, 222],
             title_origin: [8, 6],
+            dialog: None,
         },
         static_text: "\u{E000}".into(),
         slots: BTreeMap::from([("title".into(), sample_title_slot())]),

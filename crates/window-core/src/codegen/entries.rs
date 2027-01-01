@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use crate::ir::{FullscreenMode, Hitbox, Layer, Tooltip};
 use crate::manifest::{
-    AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, ControlEntry, ControlTooltipEntry, FontMetricsEntry,
-    FullscreenCanvasEntry, FullscreenSurfaceEntry, HoverEntry, HoverFontsEntry, HoverGlyphsEntry, HudShaderEntry,
-    HudSurfaceEntry, ItemEntry, RegionEntry, SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry,
-    SpriteSlotEntry, SurfaceEntry, SwitchCaseEntry, SwitchEntry, TextOverflow,
+    AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, ControlEntry, ControlTooltipEntry, DialogBodyEntry,
+    DialogCellEntry, DialogEntry, DialogFooterEntry, FontMetricsEntry, FullscreenCanvasEntry, FullscreenSurfaceEntry,
+    HoverEntry, HoverFontsEntry, HoverGlyphsEntry, HudShaderEntry, HudSurfaceEntry, ItemEntry, RegionEntry,
+    SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry,
+    SwitchCaseEntry, SwitchEntry, TextOverflow,
 };
 
 use super::literals::{
@@ -16,12 +17,65 @@ use super::literals::{
 use super::writer::{Call, indent, list_of};
 
 pub(super) fn surface_entry_expr(surface: &SurfaceEntry, level: usize) -> String {
-    Call::new("SurfaceEntry", level)
+    let call = Call::new("SurfaceEntry", level)
         .arg("kind", kt_string(&surface.kind))
         .arg("container", kt_string(&surface.container))
         .arg("size", format!("listOf({}, {})", surface.size[0], surface.size[1]))
-        .arg("titleOrigin", format!("listOf({}, {})", surface.title_origin[0], surface.title_origin[1]))
-        .finish()
+        .arg("titleOrigin", format!("listOf({}, {})", surface.title_origin[0], surface.title_origin[1]));
+    match &surface.dialog {
+        Some(dialog) => call.arg("dialog", dialog_entry_expr(dialog, level + 1)),
+        None => call,
+    }
+    .finish()
+}
+
+fn dialog_entry_expr(dialog: &DialogEntry, level: usize) -> String {
+    let inner = level + 1;
+    let call = Call::new("DialogEntry", level)
+        .arg("top", dialog_body_expr(&dialog.top, inner))
+        .arg("main", dialog_body_expr(&dialog.main, inner))
+        .arg("scene", optional_string_expr(dialog.scene.as_ref()))
+        .arg("cells", list_of(dialog.cells.iter().map(|cell| dialog_cell_expr(cell, inner + 1)), inner));
+    match &dialog.footer {
+        Some(footer) => call.arg("footer", dialog_footer_expr(footer, inner)),
+        None => call,
+    }
+    .finish()
+}
+
+fn dialog_body_expr(body: &DialogBodyEntry, level: usize) -> String {
+    Call::new("DialogBodyEntry", level).arg("width", body.width).arg("end", kt_string(&body.end)).finish()
+}
+
+fn dialog_cell_expr(cell: &DialogCellEntry, level: usize) -> String {
+    let call = Call::new("DialogCellEntry", level)
+        .arg("x", cell.x)
+        .arg("y", cell.y)
+        .arg("width", cell.width)
+        .arg("height", cell.height)
+        .arg("lead", kt_string(&cell.lead))
+        .arg("hit", kt_string(&cell.hit));
+    let call = if cell.above { call.arg("above", true) } else { call };
+    let call = if cell.models.is_empty() { call } else { call.arg("models", string_list_expr(&cell.models)) };
+    match &cell.count {
+        Some(count) => call.arg(
+            "count",
+            Call::new("DialogCountEntry", level + 1)
+                .arg("right", count.right)
+                .arg("font", kt_string(&count.font))
+                .finish(),
+        ),
+        None => call,
+    }
+    .finish()
+}
+
+fn dialog_footer_expr(footer: &DialogFooterEntry, level: usize) -> String {
+    let call = Call::new("DialogFooterEntry", level)
+        .arg("width", footer.width)
+        .arg("origin", format!("listOf({}, {})", footer.origin[0], footer.origin[1]))
+        .arg("static", kt_string(&footer.static_text));
+    if footer.layers.is_empty() { call } else { call.arg("layers", layers_expr(&footer.layers, level + 1)) }.finish()
 }
 
 pub(super) fn hud_surface_entry_expr(surface: &HudSurfaceEntry, level: usize) -> String {

@@ -1,0 +1,6 @@
+{
+  "packFormat": 104,
+  "window": { "coreShaders": { "hover": true } },
+  "kotlinPackage": "golden.dialog",
+  "kotlinTarget": "minestom"
+}

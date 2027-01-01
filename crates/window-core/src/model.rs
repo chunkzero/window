@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::geometry::{Insets, Point, Size};
 use crate::inventory::{InventorySlotRef, SlotPattern};
 use crate::ir::{Align, Backdrop, FullscreenMode, Handle, HudChannel, HudShader, Rgb};
-use crate::surface::ContainerKind;
+use crate::surface::Surface;
 
 mod flex;
 mod generated;
@@ -85,18 +85,42 @@ pub struct FontDef {
 pub struct Window {
     /// Window name (manifest key); from the `window` node's argument.
     pub name: String,
-    /// Target container kind.
-    pub container: ContainerKind,
+    /// The screen the window is drawn in.
+    pub surface: Surface,
     /// Extra visual overflow allowed outside the container GUI.
     pub bleed: Insets,
     /// Frame drawn first, over the GUI rect grown by `bleed`.
     pub frame: Option<String>,
     /// The root elements, laid out in the GUI rect.
     pub children: Vec<Element>,
+    /// What a dialog's exit button draws; `None` leaves it all but invisible.
+    pub footer: Option<Footer>,
     /// Typed handles by id; their elements carry the entry names of their uses.
     pub handles: BTreeMap<String, Handle>,
     /// Authored name shown in errors and diagnostics.
     pub debug_name: Option<String>,
+}
+
+/// The exit button of a dialog: one click target, which closes the dialog.
+#[derive(Clone, Debug)]
+pub struct Footer {
+    /// The width of the button.
+    pub width: u32,
+    /// The elements drawn over the button, laid out in its rect.
+    pub children: Vec<Element>,
+}
+
+/// The cells of an item or collection in a dialog, which has no slots to take them from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cells {
+    pub columns: u32,
+    pub rows: u32,
+    /// The side of each item in pixels; 16 draws it as in a slot.
+    pub size: u32,
+    /// The space between the boxes of neighboring cells.
+    pub gap: u32,
+    /// The item models the cells can show. The pack draws the page's items, so it has to know them.
+    pub models: Vec<String>,
 }
 
 /// One authored HUD.
@@ -270,6 +294,8 @@ pub enum Element {
         slots: Option<Vec<InventorySlotRef>>,
         /// Slot pattern populated by the runtime.
         pattern: Option<SlotPattern>,
+        /// Its one cell in a dialog.
+        cells: Option<Cells>,
         /// Authored name shown in errors and diagnostics.
         debug_name: Option<String>,
     },
@@ -281,6 +307,8 @@ pub enum Element {
         slots: Option<Vec<InventorySlotRef>>,
         /// Slot pattern, flattened into cells in authoring order.
         pattern: Option<SlotPattern>,
+        /// Its grid of cells in a dialog, row by row.
+        cells: Option<Cells>,
         /// Optional frame drawn around every resolved inventory cell.
         frame: Option<String>,
         /// Optional sprite the runtime draws over the selected cell's 18x18 box.

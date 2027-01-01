@@ -60,8 +60,8 @@ export interface PreviewsOptions {
     output: string;
     /**
      * A Minecraft client jar, or a directory extracted from one, whose own files previews draw default-font text
-     * and items with. Relative to the project root. Without it, or when it cannot be read, that text draws in stand-in
-     * glyphs and items as outlines.
+     * and items with. Relative to the project root; defaults to `clientAssets`. Without either, or when it cannot be
+     * read, that text draws in stand-in glyphs and items as outlines.
      */
     assets?: string;
 }
@@ -75,6 +75,11 @@ export interface WindowOptions {
     experimental?: ExperimentalOptions;
     /** Output size report and budget; see docs/AUTHORING.md. */
     size?: SizeOptions;
+    /**
+     * A Minecraft client jar, or a directory extracted from one, relative to the project root. Dialogs that list
+     * `models` of the game, or of the pack with parents of the game, are built from its item definitions and models. Previews draw with it too.
+     */
+    clientAssets?: string;
     /** Render `defineWindows({ previews })`; see docs/AUTHORING.md. */
     previews?: PreviewsOptions;
     /** Generate Kotlin bindings. */
@@ -100,6 +105,7 @@ const OPTION_TREE: OptionTree = {
     },
     experimental: { anvilUpdates: "boolean" },
     size: { report: "boolean", budget: "positive integer" },
+    clientAssets: "string",
     previews: { output: "string", assets: "string" },
 };
 
@@ -165,7 +171,7 @@ export function checkOptions(config: unknown, bindings: "authored" | "plugin" = 
 }
 
 /** The directory rpp must let the plugin read to open the client jar or directory `assets`. */
-export function clientDirectory(assets: string): string {
+export function clientDirectory(assets: string, option: string): string {
     const path = assets.replace(/^(\.\/+)+/, "").replace(/\/+$/, "");
     if (!/\.(jar|zip)$/i.test(path)) {
         return path;
@@ -173,7 +179,7 @@ export function clientDirectory(assets: string): string {
     const end = path.lastIndexOf("/");
     if (end <= 0) {
         throw new Error(
-            `Window option \`previews.assets\` must name a jar inside a directory of the project, such as ` +
+            `Window option \`${option}\` must name a jar inside a directory of the project, such as ` +
                 `"minecraft/client.jar"; got ${JSON.stringify(assets)}`,
         );
     }
@@ -252,10 +258,14 @@ export type PreviewItemFiles = (clientFiles: SourceFile[], previewsJson: string)
 /** Reads the files at `paths` in the client jar or directory `source`; a path ending in `/` reads all under it. */
 export type ReadClientAssets = (source: string, paths: string[]) => SourceFile[];
 
-/** What draws previews. */
-export interface Previewer {
+/** The paths of the files `files` lacks to draw the item models `models` in a dialog. */
+export type DialogItemFiles = (files: SourceFile[], models: string[]) => string[];
+
+/** What draws previews, and finds the files the items of previews and dialogs need. */
+export interface ItemTools {
     render: RenderPreviews;
     itemFiles: PreviewItemFiles;
+    dialogItemFiles: DialogItemFiles;
     openClient(): ReadClientAssets;
 }
 
@@ -574,7 +584,7 @@ function replacesVanillaTextures(vanilla: VanillaOptions | undefined): boolean {
  * Compile the project's definitions and write the pack files, warnings, Kotlin and Blood bindings, and previews. Previews are
  * rendered only with `previews.output` set; declared without it, they warn and write nothing.
  */
-export function generate(ctx: WindowContext, compile: Compile, previewer?: Previewer): void {
+export function generate(ctx: WindowContext, compile: Compile, tools?: ItemTools): void {
     const { documents, previews, files, warnings } = collectInputs(ctx);
     for (const warning of warnings) {
         console.warn(warning);
@@ -584,7 +594,7 @@ export function generate(ctx: WindowContext, compile: Compile, previewer?: Previ
     if (documents.length === 0 && !replacesVanillaTextures(options.vanilla)) {
         if (previews.length > 0) {
             const project = buildProject(documents, options, packFormat(ctx.pack.format));
-            emitPreviews(ctx, previewer, JSON.stringify(project), files, previews);
+            emitPreviews(ctx, tools, JSON.stringify(project), files, previews);
         }
         return;
     }
@@ -594,7 +604,13 @@ export function generate(ctx: WindowContext, compile: Compile, previewer?: Previ
             : { packageName: options.kotlin.packageName, target: kotlinTarget(options.kotlin.target) };
     const project = buildProject(documents, options, packFormat(ctx.pack.format));
     const projectJson = JSON.stringify(project);
-    const output = compile(options.namespace ?? "window", projectJson, files, kotlin, options.blood);
+    const items = readDialogItems(ctx, tools, project);
+    let output: CompileOutput;
+    try {
+        output = compile(options.namespace ?? "window", projectJson, [...files, ...items.files], kotlin, options.blood);
+    } catch (error) {
+        throw items.unread === undefined ? error : new Error(`${reasonOf(error)} (${items.unread})`);
+    }
     for (const file of output.files) {
         ctx.emit(file.path, file.contents.val);
     }
@@ -614,13 +630,13 @@ export function generate(ctx: WindowContext, compile: Compile, previewer?: Previ
     if (output.sizeReport !== undefined) {
         console.log(output.sizeReport);
     }
-    emitPreviews(ctx, previewer, projectJson, files, previews);
+    emitPreviews(ctx, tools, projectJson, files, previews);
 }
 
 /** Render the declared previews, or warn that none is rendered when `previews.output` is unset. */
 function emitPreviews(
     ctx: WindowContext,
-    previewer: Previewer | undefined,
+    tools: ItemTools | undefined,
     projectJson: string,
     files: SourceFile[],
     previews: readonly unknown[],
@@ -634,42 +650,82 @@ function emitPreviews(
         );
         return;
     }
-    if (previewer === undefined) {
+    if (tools === undefined) {
         throw new Error("Window: nothing renders previews");
     }
     const previewsJson = JSON.stringify(previews);
-    const clientFiles = readClientFiles(ctx, previewer, previewsJson);
-    for (const file of previewer.render(projectJson, files, clientFiles, previewsJson)) {
+    const clientFiles = readClientFiles(ctx, tools, previewsJson);
+    for (const file of tools.render(projectJson, files, clientFiles, previewsJson)) {
         ctx.emitOutput("previews", file.path, file.contents.val);
     }
 }
 
+/** The item models the cells of dialogs list, anywhere in `value`. */
+function listedModels(value: unknown, out: Set<string>): Set<string> {
+    if (Array.isArray(value)) {
+        for (const item of value) {
+            listedModels(item, out);
+        }
+    } else if (isFields(value)) {
+        const models = value["models"];
+        if (Array.isArray(models)) {
+            for (const model of models) {
+                out.add(String(model));
+            }
+        }
+        for (const field of Object.values(value)) {
+            listedModels(field, out);
+        }
+    }
+    return out;
+}
+
+function reasonOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
 /**
- * The files of the client at `previews.assets` the previews draw with, or none, with a warning, when it cannot be
- * read. The pack's own item definitions, models and textures replace the client's.
+ * The item definitions and models that the dialogs of `project` need, from the pack or else from `clientAssets`. Some
+ * may be absent, which the compiler reports by dialog and item; `unread` then says why the client gave none.
  */
-function readClientFiles(ctx: WindowContext, previewer: Previewer, previewsJson: string): SourceFile[] {
-    const assets = ctx.options.previews?.assets;
-    if (assets === undefined) {
-        return [];
+function readDialogItems(
+    ctx: WindowContext,
+    tools: ItemTools | undefined,
+    project: ProjectJson,
+): { files: SourceFile[]; unread?: string } {
+    const models = [...listedModels(project.windows, new Set())];
+    if (tools === undefined || models.length === 0) {
+        return { files: [] };
     }
-    let read: ReadClientAssets;
-    let files: SourceFile[];
-    try {
-        read = previewer.openClient();
-        files = read(assets, CLIENT_FONT_DIRECTORIES);
-    } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        console.warn(
-            `Window: previews draw stand-in text and items because \`previews.assets\` cannot be read: ${reason}`,
-        );
-        return [];
-    }
+    const files: SourceFile[] = [];
+    const assets = ctx.options.clientAssets;
+    let read: ReadClientAssets | undefined;
+    let unread: string | undefined;
+    const readClient: ReadPaths = (paths) => {
+        if (assets === undefined || unread !== undefined) {
+            return [];
+        }
+        try {
+            read ??= tools.openClient();
+            return read(assets, paths);
+        } catch (error) {
+            unread = `\`clientAssets\` cannot be read: ${reasonOf(error)}`;
+            return [];
+        }
+    };
+    addMissing(ctx, files, () => tools.dialogItemFiles(files, models), readClient);
+    return unread === undefined ? { files } : { files, unread };
+}
+
+type ReadPaths = (paths: string[]) => SourceFile[];
+
+/** Adds the files `missing` names to `files`, from the pack or else through `readClient`, until it names no new one. */
+function addMissing(ctx: WindowContext, files: SourceFile[], missing: () => string[], readClient: ReadPaths): void {
     const requested = new Set<string>();
     for (;;) {
-        const paths = previewer.itemFiles(files, previewsJson).filter((path) => !requested.has(path));
+        const paths = missing().filter((path) => !requested.has(path));
         if (paths.length === 0) {
-            return files;
+            return;
         }
         const inClient: string[] = [];
         for (const path of paths) {
@@ -681,6 +737,38 @@ function readClientFiles(ctx: WindowContext, previewer: Previewer, previewsJson:
                 files.push({ path, contents });
             }
         }
-        files.push(...read(assets, inClient));
+        if (inClient.length > 0) {
+            files.push(...readClient(inClient));
+        }
     }
+}
+
+/**
+ * The files of the client the previews draw with, or none, with a warning, when it cannot be read. The pack's own item
+ * definitions, models and textures replace the client's.
+ */
+function readClientFiles(ctx: WindowContext, tools: ItemTools, previewsJson: string): SourceFile[] {
+    const option = ctx.options.previews?.assets === undefined ? "clientAssets" : "previews.assets";
+    const assets = ctx.options.previews?.assets ?? ctx.options.clientAssets;
+    if (assets === undefined) {
+        return [];
+    }
+    let read: ReadClientAssets;
+    let files: SourceFile[];
+    try {
+        read = tools.openClient();
+        files = read(assets, CLIENT_FONT_DIRECTORIES);
+    } catch (error) {
+        console.warn(
+            `Window: previews draw stand-in text and items because \`${option}\` cannot be read: ${reasonOf(error)}`,
+        );
+        return [];
+    }
+    addMissing(
+        ctx,
+        files,
+        () => tools.itemFiles(files, previewsJson),
+        (paths) => read(assets, paths),
+    );
+    return files;
 }

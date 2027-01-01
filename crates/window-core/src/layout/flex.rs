@@ -182,7 +182,10 @@ impl<T: LayoutTarget> Solver<'_, T> {
                 };
             }
             // Placed by their own slots, not by the box.
-            Element::Item { .. } | Element::Collection { .. } | Element::AnvilInput { .. } | Element::Section(_) => {
+            Element::Item { cells: None, .. }
+            | Element::Collection { cells: None, .. }
+            | Element::AnvilInput { .. }
+            | Element::Section(_) => {
                 style.position = taffy::Position::Absolute;
             }
             Element::Label { .. } | Element::Slot { .. } => {
@@ -226,6 +229,8 @@ impl<T: LayoutTarget> Solver<'_, T> {
             | Element::Sprite { .. }
             | Element::SpriteSlot { .. }
             | Element::Bar(_)
+            | Element::Item { cells: Some(_), .. }
+            | Element::Collection { cells: Some(_), .. }
             | Element::Region(_) => self.measure(el),
             other => Err(self.target.layout_err(format!(
                 "{} cannot be laid out inside a flex box; give it a slot source or place it in a section",
@@ -398,9 +403,7 @@ impl<T: LayoutTarget> Solver<'_, T> {
     /// Lays a section's children out on a grid with one track per slot, then places each child on its area.
     pub(super) fn place_section(&mut self, section: &SlotSection) -> Result<Size> {
         let label = section_name(section);
-        let kind = self.target.container_kind().ok_or_else(|| {
-            self.target.layout_err(format!("{label} sections are only available in container windows"))
-        })?;
+        let kind = self.target.container_kind().ok_or_else(|| self.target.section_err(label))?;
         let dims = kind.section_size(section.section);
         let bounds = kind.section_bounds(section.section);
         if let Some(frame) = &section.frame {
@@ -711,9 +714,8 @@ fn describe(el: &Element) -> String {
 fn fills_box(el: &Element) -> bool {
     match el {
         Element::Region(region) => region.size.is_none(),
-        Element::Item { slots: None, pattern: None, .. } | Element::Collection { slots: None, pattern: None, .. } => {
-            true
-        }
+        Element::Item { slots: None, pattern: None, cells: None, .. }
+        | Element::Collection { slots: None, pattern: None, cells: None, .. } => true,
         _ => false,
     }
 }

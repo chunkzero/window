@@ -18,7 +18,7 @@ import type {
     Compile,
     CompileOutput,
     KotlinOptions,
-    Previewer,
+    ItemTools,
     ReadClientAssets,
     RenderPreviews,
     SourceFile,
@@ -63,8 +63,13 @@ function fake(
 }
 
 /** Previews through `render`, reading the client through `read` when one is given. */
-function previewer(render: RenderPreviews, read?: ReadClientAssets, itemFiles: Previewer["itemFiles"] = () => []) {
-    return { render, itemFiles, openClient: () => read ?? assert.fail("the client must not be read") };
+function previewer(render: RenderPreviews, read?: ReadClientAssets, itemFiles: ItemTools["itemFiles"] = () => []) {
+    return {
+        render,
+        itemFiles,
+        dialogItemFiles: () => [],
+        openClient: () => read ?? assert.fail("the client must not be read"),
+    };
 }
 
 const shop = raw.ui({ name: "shop", container: "generic_9x6" });
@@ -423,7 +428,7 @@ test("previewed items are fetched until none names another file, from the pack b
     };
     generate(ctx, () => assert.fail("nothing is compiled"), previewer(render, read, itemFiles));
 
-    assert.deepEqual(reads.slice(1), [[], ["texture.png", "absent.png"]]);
+    assert.deepEqual(reads.slice(1), [["texture.png", "absent.png"]]);
     assert.deepEqual(
         received.slice(-2).map((file) => [file.path, new TextDecoder().decode(file.contents)]),
         [
@@ -433,10 +438,50 @@ test("previewed items are fetched until none names another file, from the pack b
     );
 });
 
+test("the files of a dialog's items come from the pack before the client", () => {
+    const market = { windows: [{ name: "market", container: "dialog", children: [{ models: ["pack:a", "b"] }] }] };
+    const build = (read: ReadClientAssets, compile: Compile) => {
+        const { ctx, emitted } = fake({ "window/a.ts": market }, {}, { clientAssets: "minecraft/client.jar" });
+        emitted.set("a.json", bytes("pack"));
+        const dialogItemFiles = (files: SourceFile[], models: string[]) => {
+            assert.deepEqual(models, ["pack:a", "b"]);
+            return ["a.json", "b.json"].filter((path) => !files.some((file) => file.path === path));
+        };
+        generate(ctx, compile, { ...previewer(() => [], read), dialogItemFiles });
+    };
+
+    let received: string[][] = [];
+    build(
+        (source, paths) => paths.map((path) => ({ path, contents: bytes(source) })),
+        (_namespace, _json, files) => {
+            received = files.map((file) => [file.path, new TextDecoder().decode(file.contents)]);
+            return { files: [], kotlinFiles: [], bloodFiles: [], warnings: [] };
+        },
+    );
+    assert.deepEqual(received, [
+        ["a.json", "pack"],
+        ["b.json", "minecraft/client.jar"],
+    ]);
+
+    const unreadable = () =>
+        build(
+            () => {
+                throw new Error("no such file");
+            },
+            () => {
+                throw new Error("dialog `market`: item model `b` needs `b.json`");
+            },
+        );
+    assert.throws(unreadable, /dialog `market`.*`b.json` \(`clientAssets` cannot be read: no such file\)/);
+});
+
 test("the plugin reads a client directory itself, but the directory around a jar", () => {
-    assert.equal(clientDirectory("./minecraft/client.jar"), "minecraft");
-    assert.equal(clientDirectory("../shared/26.2/"), "../shared/26.2");
-    assert.throws(() => clientDirectory("./client.jar"), /must name a jar inside a directory of the project/);
+    assert.equal(clientDirectory("./minecraft/client.jar", "clientAssets"), "minecraft");
+    assert.equal(clientDirectory("../shared/26.2/", "clientAssets"), "../shared/26.2");
+    assert.throws(
+        () => clientDirectory("./client.jar", "clientAssets"),
+        /`clientAssets` must name a jar inside a directory of the project/,
+    );
 });
 
 test("previews of a target no document lists are rendered against an empty project", (t) => {
