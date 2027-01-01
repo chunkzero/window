@@ -134,7 +134,7 @@ fn Page.nbt(g: Page, title: mc.Text, items: Map<bloodyhell.Slot, bloodyhell.Stac
     if head is .Some(profile) { item.push(("minecraft:profile", profile.clone())) }
     // A notice has a button that Esc presses too, and nothing else below its bodies.
     .Compound([
-        ("type", .Str("minecraft:notice")), ("title", text_nbt(mc.Text { extra: [g.header.clone(), mc.Text.of(g.dialog.title_end)] })), ("pause", .Byte(0)), ("after_action", .Str("none")),
+        ("type", .Str("minecraft:notice")), ("title", text_nbt(mc.Text { extra: [g.header.clone(), mc.Text { text: g.dialog.title_end.clone(), font: title.font.clone() }] })), ("pause", .Byte(0)), ("after_action", .Str("none")),
         ("action", .Compound([("label", text_nbt(g.footer)), ("width", .Int(g.dialog.button)), ("action", answer("type", "minecraft:custom", [session]))])),
         ("body", .List([
             .Compound([("type", .Str("minecraft:plain_message")), ("width", .Int(g.dialog.top.width)), ("contents", g.dialog.top.nbt(title, above))]),

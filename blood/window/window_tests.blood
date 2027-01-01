@@ -209,7 +209,8 @@ test "a dialog's page has its items, clicks and footer" {
     assert drawn.contains("\u{e000}") && !drawn.contains("\u{e001}") && !drawn.contains("Leave") && !drawn.contains("Shop") && !drawn.contains("\n")
     let header = page(p).header.to_plain()
     assert header.contains("\u{e002}") && header.contains("Shop") && !header.contains("Leave")
-    assert dig(n, ["title", "extra", "1", "text"]) == .Str("=")
+    // Only the pack's font has the spacers that end the title.
+    assert dig(n, ["title", "extra", "1", "text"]) == .Str("=") && dig(n, ["title", "extra", "1", "font"]) == .Str("s:ui")
     let footer = page(p).footer.to_plain()
     assert footer.contains("\u{e001}") && footer.contains("Leave") && footer.contains(space(STEPS[..], 6))
     for part in [dig(n, ["body", "0", "contents"]), dig(n, ["body", "1", "description", "contents"]), dig(n, ["action"]), dig(n, ["title"])] { assert holds_compounds(part) }
