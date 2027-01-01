@@ -1,0 +1,102 @@
+/// A workshop in a dialog: what players make there goes on its shelf, and into what else they make.
+namespace example
+
+struct Thing { model: str, name: str, about: str, kind: ui.WorkshopKind, needs: Vec<(str, u32)> }
+
+priv fn thing(model: str, name: str, about: str, kind: ui.WorkshopKind, needs: Vec<(str, u32)> = []) -> Thing {
+    Thing { model: model.clone(), name: name.clone(), about: about.clone(), kind, needs: needs.clone() }
+}
+
+fn things() -> Vec<Thing> {
+    [
+        thing("copper", "Copper", "Fresh from the mine", .Parts), thing("plate", "Iron Plate", "Rolled flat", .Parts), thing("crystal", "Crystal", "It hums a little", .Parts),
+        thing("gear", "Gear", "Turns other gears", .Parts, [("plate", 1)]), thing("coil", "Coil", "Mostly copper", .Parts, [("copper", 3)]),
+        thing("crate", "Crate", "Holds its own weight", .Parts, [("plate", 2)]), thing("lamp", "Lamp", "Brighter than it looks", .Machines, [("crystal", 1), ("copper", 1)]),
+        thing("flask", "Flask", "Do not drink", .Machines, [("crystal", 2)]), thing("engine", "Engine", "Runs on optimism", .Machines, [("gear", 2), ("coil", 1), ("plate", 2)]),
+        thing("robot", "Robot", "Wants to help", .Machines, [("engine", 1), ("lamp", 2), ("gear", 2)]),
+    ]
+}
+
+/// What the workshop is like for one player.
+struct Bench {
+    kind: ui.WorkshopKind = .All
+    ready: bool = false
+    /// The model of a thing.
+    picked: str = "gear"
+    /// How many they have by model, and what they ever made.
+    stock: Map<str, u32> = Map.new()
+    made: Set<str> = Set.new()
+    list: window.List = window.List.pages(6)
+}
+
+fn Bench.has(b: Bench, model: str) -> u32 { b.stock.get_cloned(model) ?? 0 }
+
+fn Bench.can_make(b: Bench, t: Thing) -> bool { b.has(t.model) < 64 && !t.needs.any { x => b.has(x.0) < x.1 } }
+
+fn Bench.found(b: Bench) -> Vec<Thing> { [t.clone() for t in things() if (b.kind == .All || t.kind == b.kind) && (!b.ready || b.can_make(t))] }
+
+/// A thing as an item. Without any it still shows, as one.
+fn Bench.stack(b: Bench, t: Thing) -> bloodyhell.Stack {
+    let n = b.has(t.model)
+    bloodyhell.Stack.of(mc.item.PAPER, std.num.max(n, 1).to_u8()).with { e =>
+        e.model = .Some("example:${t.model}")
+        e.name = .Some(mc.Text.of(t.name).colored(0xffb20b))
+        e.lore = [mc.Text.of(t.about), mc.Text.of(if n == 0 { "You have none" } else { "You have $n" }).colored(if n == 0 { 0xff6060 } else { 0x8dff5a })]
+    }
+}
+
+fn Bench.view(b: Bench) -> ui.Workshop {
+    let (all, found) = (things(), b.found())
+    let n = found.len()
+    let at: Option<u32> = .None
+    for i in 0..n { if found[i].model == b.picked { at = b.list.cell_of(i, n) } }
+    let pick = all[0].clone()
+    for t in all { if t.model == b.picked { pick = t.clone() } }
+    let needs: Vec<bloodyhell.Stack> = []
+    for (model, count) in pick.needs {
+        for t in all { if t.model == model {
+            let (has, want) = (b.has(model), count)
+            needs.push(bloodyhell.Stack.of(mc.item.PAPER, want.to_u8()).with { e =>
+                e.model = .Some("example:$model")
+                e.name = .Some(mc.Text.of("$want ${t.name}").colored(if has < want { 0xff6060 } else { 0x8dff5a }))
+                e.lore = [mc.Text.of("You have $has")]
+            })
+        } }
+    }
+    let made = b.made.len()
+    ui.Workshop {
+        kind: b.kind, ready: b.ready,
+        shelf: [b.stack(t) for t in b.list.visible(found)], shelf_selected: at,
+        can_previous: b.list.can_previous(n), can_next: b.list.can_next(n), page: mc.Text.of("${b.list.page(n)} / ${b.list.page_count(n)}"),
+        thing: b.stack(pick), thing_name: mc.Text.of(pick.name), about: mc.Text.of(pick.about), needs,
+        can_make: b.can_make(pick), make_label: mc.Text.of(if pick.needs.is_empty() { "Fetch one" } else if b.can_make(pick) { "Make one" } else { "Parts are missing" }),
+        tally: mc.Text.of("$made of ${all.len()} made"), progress: made.to_f64() / all.len().to_f64(),
+        leave: mc.Text.of(if made == all.len() { "Close up, all done" } else { "Close up for today" }),
+    }
+}
+
+/// False if nothing came of it that the window shows.
+fn Bench.did(mut b: Bench, act: ui.WorkshopAct) -> bool {
+    let found = b.found()
+    let n = found.len()
+    match act {
+        .Kind(kind) => {
+            b.kind = kind
+            b.list.first()
+        }
+        .Ready(on) => {
+            b.ready = on
+            b.list.first()
+        }
+        .Shelf(cell) => if b.list.at(cell, n) is .Some(i) { b.picked = found[i].model.clone() },
+        .Previous => b.list.previous(n),
+        .Next => b.list.next(n),
+        .Make => for t in things() { if t.model == b.picked && b.can_make(t) {
+            for (model, count) in t.needs { b.stock.insert(model.clone(), b.has(model) - count) }
+            b.stock.insert(t.model.clone(), b.has(t.model) + 1)
+            let _ = b.made.insert(t.model.clone())
+        } },
+        .Closed => return false,
+    }
+    true
+}

@@ -1,4 +1,5 @@
-/// A market made of Window's UIs: a window with tabs, pages and a toggle, a search in an anvil, and a HUD.
+/// A market made of Window's UIs: a window with tabs, pages and a toggle, a search in an anvil, and a HUD. Next to it is
+/// a workshop in a dialog.
 namespace example
 
 struct Good { item: mc.Item, name: str, price: u32, category: ui.MarketCategory }
@@ -32,6 +33,7 @@ struct Shopper {
     list: window.List = window.List.pages(18)
     /// The name of a good.
     picked: Option<str> = .None
+    bench: Bench = Bench {}
 }
 
 fn Shopper.found(x: Shopper) -> Vec<Good> {
@@ -65,6 +67,7 @@ fn Shopper.market(x: Shopper) -> ui.Market {
 @derive(bloodyhell.Arg)
 enum Cmd {
     Market
+    Workshop
     /// Coins out of thin air.
     Coins { amount: u32 }
 }
@@ -76,7 +79,10 @@ pub struct Game {
     shoppers: Map<bloodyhell.EntityId, Shopper> = Map.new()
 }
 
-impl java.Tap for Game {}
+impl java.Tap for Game {
+    // Dialogs need this.
+    fn incoming(mut g: Game, mut s: bloodyhell.Server, from: java.Player, mut p: java.wire.client.Any) -> bloodyhell.Reply { window.tap(mut g, mut s, from.id(), p) }
+}
 
 impl bedrock.Tap for Game {}
 
@@ -138,6 +144,11 @@ fn Game.did(mut g: Game, mut s: bloodyhell.Server, player: bloodyhell.EntityId, 
             .Back => (),
             .Closed => return,
         },
+        .Workshop(act) => {
+            if x.bench.did(act) { g.windows.show(mut s, player, x.bench.view()) }
+            g.shoppers.insert(player, x)
+            return
+        }
     }
     g.windows.show(mut s, player, x.market())
     g.shoppers.insert(player, x)
@@ -149,7 +160,7 @@ fn Game.happened(mut g: Game, mut s: bloodyhell.Server, e: bloodyhell.Event) -> 
             s.spawn(player, g.world, mc.Pos.new(0.5, -60.0, 0.5))
             g.shoppers.insert(player, Shopper {})
             if g.pack is .Some(p) { s.offer_pack([player], p) }
-            s.say([player], mc.Text.of("Say /market"))
+            s.say([player], mc.Text.of("Say /market or /workshop"))
         }
         .Quit { player } => { let _ = g.shoppers.remove(player) }
         .NeedChunk { world, at } => {
@@ -166,6 +177,9 @@ fn Game.happened(mut g: Game, mut s: bloodyhell.Server, e: bloodyhell.Event) -> 
                 // Window's UIs come with a resource pack for Java, so Bedrock players get to know what there is in words.
                 .Market => if !g.windows.show(mut s, player, x.market()) {
                     for good in goods() { s.say([player], mc.Text.of("${good.name}: ${good.price}")) }
+                },
+                .Workshop => if !g.windows.show(mut s, player, x.bench.view()) {
+                    for t in things() { s.say([player], mc.Text.of("${t.name}: ${t.about}")) }
                 },
                 .Coins { amount } => {
                     x.coins = x.coins.saturating_add(amount)
