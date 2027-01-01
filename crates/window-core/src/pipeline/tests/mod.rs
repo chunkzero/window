@@ -16,7 +16,7 @@ fn compile_windows(
     namespace: &str,
 ) -> Result<CompileOutput> {
     let fonts = text_font::resolve(&BTreeMap::new(), &BTreeMap::new()).unwrap();
-    let assets = Assets { textures, runtime_sprites: &BTreeMap::new(), text_fonts: &fonts };
+    let assets = Assets { textures, runtime_sprites: &BTreeMap::new(), text_fonts: &fonts, files: &BTreeMap::new() };
     compile_layouts(windows, &[], &[], &assets, namespace, &PackTarget::default(), &BuildOptions::default())
 }
 
@@ -50,6 +50,7 @@ fn bare_window(name: &str, kind: ContainerKind, draws: Vec<Draw>) -> LaidOutWind
         switches: vec![],
         art: Vec::new(),
         layers: vec![],
+        dialog: None,
         handles: BTreeMap::new(),
         warnings: vec![],
     }

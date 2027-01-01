@@ -10,6 +10,16 @@ pub(super) fn validate_static_segments(manifest: &Manifest, metrics: &FontAdvanc
         validate_segment(&window.static_text, 0, metrics, report, format!("{location}.static"));
         validate_cases(&window.switches, metrics, report, &location);
         validate_art(&window.art, metrics, report, &location);
+        if let Some(dialog) = &window.surface.dialog {
+            let location = format!("{location}.surface.dialog");
+            for (index, cell) in dialog.cells.iter().enumerate() {
+                let text = format!("{}{}", cell.lead, cell.hit);
+                validate_segment(&text, 0, metrics, report, format!("{location}.cells.{index}.hit"));
+            }
+            if let Some(footer) = &dialog.footer {
+                validate_segment(&footer.static_text, 0, metrics, report, format!("{location}.footer.static"));
+            }
+        }
     }
     for (name, hud) in &manifest.huds {
         let location = format!("manifest.huds.{name}");

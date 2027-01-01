@@ -12,9 +12,10 @@ use super::{
     BuildOptions, CoreShaders, Experimental, HudGroup, PackTarget, ParsedProject, Replacement, SizeOptions, Vanilla,
     VanillaAnvil,
 };
+use crate::dialog;
 use crate::ir::Handle;
-use crate::model::{Art, FontDef, Fullscreen, Hud, Window};
-use crate::surface::ContainerKind;
+use crate::model::{Art, FontDef, Footer, Fullscreen, Hud, Window};
+use crate::surface::{ContainerKind, DIALOG, Surface};
 use crate::{Error, Result};
 
 #[derive(Debug, Default, Deserialize)]
@@ -180,13 +181,22 @@ struct TargetDto {
 #[serde(deny_unknown_fields)]
 struct WindowDto {
     name: String,
+    /// The container of an inventory window, or `dialog`.
     container: String,
     #[serde(default)]
     bleed: InsetsDto,
     frame: Option<ArtRefDto>,
     #[serde(default)]
     children: Vec<ElementDto>,
+    footer: Option<FooterDto>,
     debug_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FooterDto {
+    width: u32,
+    children: Vec<ElementDto>,
 }
 
 impl ProjectDto {
@@ -309,16 +319,20 @@ fn convert_fullscreens(fullscreens: Vec<FullscreenDto>, art: &mut Art) -> Result
 
 impl WindowDto {
     fn into_window(mut self, art: &mut Art) -> Result<Window> {
-        let container = ContainerKind::parse(&self.container).ok_or_else(|| {
-            let valid: Vec<&str> = ContainerKind::ALL.iter().map(|k| k.id()).collect();
-            Error::Validation(format!(
-                "window `{}` uses unknown container `{}`; valid ids: {}",
-                self.name,
-                self.container,
-                valid.join(", ")
-            ))
-        })?;
-        let owner = format!("window `{}`", self.name);
+        let surface = if self.container == DIALOG {
+            Surface::Dialog
+        } else {
+            Surface::Container(ContainerKind::parse(&self.container).ok_or_else(|| {
+                let valid: Vec<&str> = ContainerKind::ALL.iter().map(|k| k.id()).collect();
+                Error::Validation(format!(
+                    "window `{}` uses unknown container `{}`; valid ids: {}",
+                    self.name,
+                    self.container,
+                    valid.join(", ")
+                ))
+            })?)
+        };
+        let owner = format!("{} `{}`", if surface == Surface::Dialog { "dialog" } else { "window" }, self.name);
         let in_window = |error: Error| match error {
             Error::Validation(message) => Error::Validation(format!("{owner}: {message}")),
             other => other,
@@ -326,13 +340,30 @@ impl WindowDto {
         intern(art, &mut self.frame, ArtUse::Frame).map_err(in_window)?;
         intern_art(&mut self.children, art).map_err(in_window)?;
         let mut children = self.children;
+        let footer_width = self.footer.as_ref().map(|footer| footer.width);
+        if let Some(width) = footer_width
+            && (surface != Surface::Dialog || width == 0 || width > dialog::CANVAS.width)
+        {
+            return Err(Error::Validation(format!(
+                "{owner} has a footer {width} px wide; only dialogs have one, at most {} px wide",
+                dialog::CANVAS.width
+            )));
+        }
+        // The footer shares the dialog's handles.
+        let canvas_children = children.len();
+        children.extend(self.footer.into_iter().flat_map(|footer| footer.children));
+        intern_art(&mut children[canvas_children..], art).map_err(in_window)?;
         let handles = collect_handles(&mut children, &owner, false)?;
+        let footer_children = children.split_off(canvas_children);
         Ok(Window {
             name: self.name,
-            container,
+            surface,
             bleed: self.bleed.into_insets(),
             frame: self.frame.map(|frame| frame.name()).transpose()?,
             children: convert_children(children)?,
+            footer: footer_width
+                .map(|width| Ok::<_, Error>(Footer { width, children: convert_children(footer_children)? }))
+                .transpose()?,
             handles,
             debug_name: self.debug_name,
         })

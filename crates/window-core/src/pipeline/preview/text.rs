@@ -200,6 +200,11 @@ impl<'a> TextPainter<'a> {
         self.draw_glyphs(canvas, font, &self.glyphs(font, content, bold), at, color, shadow);
     }
 
+    /// How far `content` moves the cursor in Minecraft's default font.
+    pub(super) fn advance(&self, content: &str) -> i32 {
+        self.glyphs(None, content, false).iter().map(|glyph| self.drawn_advance(None, glyph)).sum()
+    }
+
     fn glyphs(&self, font: Option<&TextFont>, content: &str, bold: bool) -> Vec<Glyph> {
         let base = Style { bold, color: None };
         self.styled(font, content, base, base)

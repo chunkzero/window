@@ -50,7 +50,14 @@ pub(in crate::hud) const POSITION_TEX_COLOR: Interface = Interface {
 
 pub(in crate::hud) const GUI: Interface = Interface {
     attributes: &["Position", "Color"],
-    varyings: &["vertexColor", "windowPromptFill", "windowPromptOpen", "windowPromptPos"],
+    varyings: &[
+        "vertexColor",
+        "windowPromptFill",
+        "windowPromptOpen",
+        "windowPromptPos",
+        "windowDialogPos",
+        "windowDialogFrame",
+    ],
 };
 
 pub(in crate::hud) const ENTITY: Interface = Interface {

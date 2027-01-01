@@ -18,6 +18,11 @@ pub(super) fn window_surface(
     let sprites = &window.sprite_slots;
     let entries = Entries { slots: &window.slots, sprite_slots: sprites, switches: &window.switches, art: &window.art };
     layers.extend(tree_layers(manifest, &window.layers, &entries, origin, glyphs, Some(0)));
+    if let Some(footer) = window.surface.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()) {
+        let art = static_layer(manifest, &footer.static_text, footer.origin, glyphs, Some(0));
+        layers.extend(art.map(|layer| DebugLayer { id: "footer".into(), ..layer }));
+        layers.extend(tree_layers(manifest, &footer.layers, &entries, footer.origin, glyphs, Some(0)));
+    }
     DebugSurface {
         kind: window.surface.kind.clone(),
         target: window.surface.container.clone(),

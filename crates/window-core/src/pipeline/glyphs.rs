@@ -19,12 +19,14 @@ pub(super) struct Layers {
     pub(super) base: Composite,
     pub(super) cases: Vec<Vec<Composite>>,
     pub(super) art: Vec<Composite>,
+    /// The static art of a dialog's footer.
+    pub(super) footer: Option<Composite>,
 }
 
 impl Layers {
     /// Every composite with content.
     pub(super) fn composites(&self) -> impl Iterator<Item = &Composite> {
-        let all = std::iter::once(&self.base).chain(self.cases.iter().flatten()).chain(&self.art);
+        let all = std::iter::once(&self.base).chain(self.cases.iter().flatten()).chain(&self.art).chain(&self.footer);
         all.filter(|comp| comp.has_content)
     }
 }
@@ -45,7 +47,12 @@ pub(super) fn compose_layers(
     let mut cache = RasterCache::default();
     let windows = windows
         .iter()
-        .map(|w| layers(&w.name, &w.draws, &w.switches, &w.art, textures, &mut cache))
+        .map(|w| {
+            let layers = layers(&w.name, &w.draws, &w.switches, &w.art, textures, &mut cache)?;
+            let footer = w.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref());
+            let footer = footer.map(|footer| compose_draws_cached(&footer.draws, &w.name, textures, &mut cache));
+            Ok(Layers { footer: footer.transpose()?, ..layers })
+        })
         .collect::<Result<_>>()?;
     let huds = huds
         .iter()
@@ -73,7 +80,7 @@ fn layers(
         })
         .collect::<Result<_>>()?;
     let art = art.iter().map(|art| compose_draws_cached(&art.draws, name, textures, cache)).collect::<Result<_>>()?;
-    Ok(Layers { base: compose_draws_cached(draws, name, textures, cache)?, cases, art })
+    Ok(Layers { base: compose_draws_cached(draws, name, textures, cache)?, cases, art, footer: None })
 }
 
 /// Allocate codepoints across the whole build: one key per static, case, or art layer composite
@@ -98,9 +105,15 @@ pub(super) fn allocate_codepoints(
             &w.switches,
             &w.art,
             layers,
-            false,
+            w.dialog.is_some(),
             &hover_layers(&w.regions),
         );
+        if let Some(dialog) = &w.dialog {
+            keys.extend(super::dialog::hit_keys(dialog));
+        }
+        if let Some(footer) = layers.footer.as_ref().filter(|footer| footer.has_content) {
+            composite_keys(&mut keys, footer_key(&w.name), footer, true);
+        }
     }
     for (h, layers) in huds.iter().zip(&composites.huds) {
         layer_keys(&mut keys, &hud_key_prefix(&h.name), &h.switches, &h.art, layers, false, &none);
@@ -123,7 +136,7 @@ pub(super) fn allocate_codepoints(
     allocate(&keys)
 }
 
-/// Inserts the keys of every composite with content; `tiled` composites get one key per [`tiles`] glyph. A bar among
+/// Inserts the keys of every composite with content; `tiled` composites get one key per [`tiles`] glyph. Everything among
 /// `hovers` is one glyph.
 fn layer_keys(
     keys: &mut BTreeSet<String>,
@@ -138,6 +151,7 @@ fn layer_keys(
         composite_keys(keys, format!("{prefix}/static"), &layers.base, tiled);
     }
     for (switch, cases) in switches.iter().zip(&layers.cases) {
+        let tiled = tiled && !hovers.contains(&Layer::Switch(switch.name.clone()));
         for (case, comp) in switch.cases.iter().zip(cases) {
             if comp.has_content {
                 composite_keys(keys, case_key(prefix, &switch.name, &case.value), comp, tiled);
@@ -146,10 +160,11 @@ fn layer_keys(
     }
     for (art, comp) in art.iter().zip(&layers.art) {
         let key = art_key(prefix, &art.name);
-        if art.bar.is_some() && !hovers.contains(&Layer::Art(art.name.clone())) {
+        let hovered = hovers.contains(&Layer::Art(art.name.clone()));
+        if art.bar.is_some() && !hovered {
             keys.extend(clip_keys(&key, &comp.texture));
         } else if comp.has_content {
-            composite_keys(keys, key, comp, tiled);
+            composite_keys(keys, key, comp, tiled && !hovered);
         }
     }
 }
@@ -195,6 +210,11 @@ pub(super) fn static_key(window: &str) -> String {
     format!("{}/static", window_key_prefix(window))
 }
 
+/// The codepoint allocation key for the static composite of a dialog's footer.
+pub(super) fn footer_key(window: &str) -> String {
+    format!("{}/footer", window_key_prefix(window))
+}
+
 pub(super) fn hud_static_key(hud: &str) -> String {
     format!("{}/static", hud_key_prefix(hud))
 }
@@ -219,7 +239,7 @@ pub(super) const MAX_GLYPH_SIZE: u32 = 256;
 
 impl CompileContext<'_> {
     /// Emits `comp` and returns its text, net-zero from `origin`. Window and HUD composites are one glyph, which must
-    /// fit [`MAX_GLYPH_SIZE`]; a full-screen composite is split into tiles of at most that size, each glyph placed at
+    /// fit [`MAX_GLYPH_SIZE`]; a dialog or full-screen composite is split into tiles of at most that size, each glyph placed at
     /// its own ascent and the empty tiles skipped.
     pub(super) fn bake_composite(
         &mut self,
@@ -230,7 +250,7 @@ impl CompileContext<'_> {
         key: String,
         part: Part,
     ) -> Result<String> {
-        if pane.kind != PaneKind::Fullscreen {
+        if matches!(pane.kind, PaneKind::Window | PaneKind::Hud) {
             let ascent = origin.y + 7 - comp.bounds.y;
             let glyph = self.emit_static_glyph(comp, ascent, pane, file_base, key, part)?;
             return Ok(bake::bake_static_with_advance(glyph.glyph, &comp.bounds, origin, glyph.advance));

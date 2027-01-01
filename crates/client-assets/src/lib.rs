@@ -1,4 +1,4 @@
-//! Reads the assets previews draw with from a Minecraft client jar, or from a directory laid out like one.
+//! Reads the assets dialogs and previews draw with from a Minecraft client jar, or from a directory laid out like one.
 
 use std::fmt::Display;
 use std::fs::{self, File};

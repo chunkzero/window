@@ -61,6 +61,7 @@ const TEXT_KEYS = [
 const FLEX_KEYS = ["x", "y", "frame", "tint", "style", "theme", "children", "layout", "debug_name"] as const;
 const SECTIONS: readonly SlotSection[] = ["container", "player", "hotbar"];
 const PLACEMENT_KEYS = ["slots", "pattern", "transform"] as const;
+const CELL_KEYS = ["models", "size"] as const;
 const FIT_KEYS = ["overflow", "lines", "line_height"] as const;
 
 function requireObject<T extends object>(value: T | undefined, label: string): T {
@@ -256,7 +257,7 @@ export function text(content: string | Text, opts?: SlotOptions): LabelElement |
 
 /** Real item stacks in the slots it covers, rendered by an `items` handle. */
 export function items(bind: Items, opts: ItemOptions = {}): ItemElement {
-    const out = element("item", opts, [...PLACEMENT_KEYS, "layout", "style", "debug_name"]);
+    const out = element("item", opts, [...PLACEMENT_KEYS, ...CELL_KEYS, "layout", "style", "debug_name"]);
     return { ...out, ...bound(bind, ["items"], "items source") } as unknown as ItemElement;
 }
 
@@ -266,6 +267,10 @@ export function collection(bind: Collection, opts: CollectionOptions = {}): Coll
         "frame",
         "selected_sprite",
         ...PLACEMENT_KEYS,
+        ...CELL_KEYS,
+        "columns",
+        "rows",
+        "gap",
         "action",
         "layout",
         "style",

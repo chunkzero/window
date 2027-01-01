@@ -39,9 +39,22 @@ pub const HOVER_GLYPH_ID: Rgb = Rgb { r: 0x57, g: 0x48, b: 0x56 };
 /// [`HOVER_GLYPH_ID`].
 pub const HOVER_SIZE_MARK: u8 = 0xa9;
 
+/// Takes the place of [`HOVER_SIZE_MARK`] in a glyph placed from the middle of a dialog's canvas instead of the GUI's.
+pub const HOVER_DIALOG_MARK: u8 = 0xaa;
+
+/// What the text shader needs to know to draw hovers.
+#[derive(Clone, Copy, Debug)]
+pub struct HoverShader<'a> {
+    /// The glyph cell sizes of hover text.
+    pub cells: &'a [(f32, f32)],
+    /// Whether the pack has dialogs, whose hovers are placed on their canvas and whose focus frames are hidden.
+    pub dialogs: bool,
+}
+
 /// Emits core text shaders that relocate shader-placed HUDs, where `row_offsets` holds the rows each of `huds` is
-/// baked below its source origin, that with `hover`, the glyph cell sizes of hover text, move hover glyphs out of tooltips onto their regions, and
-/// that with `fullscreen` draw full-screen windows on their canvas and hide the HUD strip while one is open.
+/// baked below its source origin, that with `hover` move hover glyphs out of tooltips onto their regions and hide the
+/// focus frames of dialogs, and that with `fullscreen` draw full-screen windows on their canvas and hide the HUD strip
+/// while one is open.
 ///
 /// Fails when shader-placed HUDs exist, `hover` is set, or `fullscreen` is set but `pack_format` is unknown or has
 /// no shader profile, since baked marker colors, HUD placement, hover glyphs, and full-screen canvases only render
@@ -50,7 +63,7 @@ pub fn emit(
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
     row_offsets: &[i32],
-    hover: Option<&[(f32, f32)]>,
+    hover: Option<HoverShader<'_>>,
     fullscreen: bool,
 ) -> Result<ShaderOutput> {
     let markers = segment_markers(huds)?;
@@ -112,7 +125,7 @@ pub fn horse_entity_shader(pack_format: Option<u32>) -> Option<ShaderFile> {
 fn shader_files(
     profile: ShaderProfile,
     rules: &[HudShaderRule],
-    hover: Option<&[(f32, f32)]>,
+    hover: Option<HoverShader<'_>>,
     fullscreen: bool,
 ) -> Vec<ShaderFile> {
     profile.sources(rules, hover, fullscreen).into_iter().map(|(name, contents)| shader_file(name, contents)).collect()

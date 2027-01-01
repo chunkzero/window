@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "golden:item/crate"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "golden:item/gem",
+        "transformation": [0.5, 0, 0, 0.5, 0, 0.5, 0, 0, 0, 0, 0.5, 1, 0, 0, 0, 1]
+      }
+    ]
+  }
+}

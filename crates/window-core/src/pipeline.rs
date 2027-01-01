@@ -15,6 +15,7 @@ use crate::authoring::{BuildOptions, PackTarget, ParsedProject};
 use crate::compose::Texture;
 use crate::font::{shifted_suffix, spacer_table, text_font_suffix};
 use crate::geometry::Size;
+use crate::hud::HoverShader;
 use crate::ir::{LaidOutFullscreen, LaidOutHud, LaidOutWindow, SlotIr};
 use crate::manifest::{HudEntry, Manifest, SpriteEntry, VERSION, WindowEntry};
 use crate::size::{Part, SizeLedger};
@@ -23,6 +24,7 @@ use crate::{Error, Result, text_font, vanilla};
 
 mod anvil;
 mod bars;
+mod dialog;
 mod fonts;
 mod fullscreen;
 mod glyphs;
@@ -30,6 +32,7 @@ mod hover;
 mod hover_fonts;
 mod hud;
 mod inventory;
+mod items;
 mod metrics;
 pub mod preview;
 mod sprites;
@@ -40,6 +43,7 @@ mod window;
 #[cfg(test)]
 mod tests;
 
+pub use dialog::scene::dialog_item_files;
 use sprites::RuntimeSpriteAsset;
 pub(crate) use sprites::texture_source_path;
 
@@ -49,7 +53,8 @@ pub struct CompileInput {
     /// Resource namespace for emitted fonts/textures (default `"window"`).
     pub namespace: String,
     /// Pack-source files keyed by pack-source-relative forward-slash path. PNGs
-    /// are decoded for sprite and frame references; TypeScript source files are
+    /// are decoded for sprite and frame references, and the item definitions and
+    /// models that [`dialog_item_files`] asks for are read for dialogs; TypeScript source files are
     /// handled by the rpp plugin before this input reaches the compiler.
     pub files: BTreeMap<String, Vec<u8>>,
 }
@@ -124,7 +129,8 @@ pub fn compile_project(project: &ParsedProject, input: &CompileInput) -> Result<
     let fullscreens = crate::layout::solve_fullscreens(project, &texture_size, &text_fonts)?;
     let runtime_sprites = sprites::runtime_sprite_assets(project, &textures, &input.namespace)?;
 
-    let assets = Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &text_fonts };
+    let assets =
+        Assets { textures: &textures, runtime_sprites: &runtime_sprites, text_fonts: &text_fonts, files: &input.files };
     let output =
         compile_layouts(&windows, &huds, &fullscreens, &assets, &input.namespace, &project.target, &project.options)?;
     let validation = crate::validation::validate_compiled(&output, &input.files);
@@ -157,6 +163,8 @@ struct Assets<'a> {
     textures: &'a BTreeMap<String, Texture>,
     runtime_sprites: &'a BTreeMap<String, RuntimeSpriteAsset>,
     text_fonts: &'a TextFonts,
+    /// Every source file, among which are the item definitions and models dialogs show.
+    files: &'a BTreeMap<String, Vec<u8>>,
 }
 
 /// Compile laid-out windows, HUDs, and full-screen windows into pack artifacts. Each
@@ -187,7 +195,7 @@ fn compile_layouts(
         )));
     }
 
-    let Assets { textures, runtime_sprites, text_fonts } = *assets;
+    let Assets { textures, runtime_sprites, text_fonts, files } = *assets;
     let uses_runtime_sprites = uses_runtime_sprites(&windows);
     if uses_runtime_sprites && runtime_sprites.is_empty() {
         return Err(Error::Validation("runtime sprite slots require at least one catalog sprite".into()));
@@ -228,6 +236,7 @@ fn compile_layouts(
     for (w, comp) in windows.iter().zip(&composites.windows) {
         window_entries.insert(w.name.clone(), window::compile_window(&mut ctx, w, comp)?);
     }
+    dialog::scene::emit_scenes(&mut ctx, &windows, files)?;
     let markers = crate::hud::segment_markers(&huds)?;
     let mut hud_entries = BTreeMap::new();
     let mut row_offsets = Vec::with_capacity(huds.len());
@@ -251,9 +260,10 @@ fn compile_layouts(
     // The glyph sheets of text fonts drawn only in hovers are emitted with the other fonts.
     fonts::emit_fonts(&mut ctx)?;
     let hover = if hover { Some(ctx.emit_hover_fonts()?) } else { None };
-    let cells = hover.as_ref().map(|(_, cells)| cells.as_slice());
+    let dialogs = windows.iter().any(|w| w.dialog.is_some());
+    let hover_shader = hover.as_ref().map(|(_, cells)| HoverShader { cells, dialogs });
     // Shader-placed HUDs were rejected above unless `coreShaders.hud` is on, so without it `huds` holds no rule.
-    hud::emit_shader_files(&mut ctx, target.pack_format, &huds, &row_offsets, cells, !fullscreens.is_empty())?;
+    hud::emit_shader_files(&mut ctx, target.pack_format, &huds, &row_offsets, hover_shader, !fullscreens.is_empty())?;
     let mut manifest = ctx.manifest(sprites, window_entries, hud_entries);
     manifest.fullscreens = fullscreen_entries;
     manifest.fullscreen_canvas = fullscreen_canvas;
@@ -295,6 +305,8 @@ struct CompileContext<'a> {
     sprite_fonts: BTreeMap<i32, BTreeSet<String>>,
     /// `coreShaders.hover`: whether regions draw hovers.
     hover: bool,
+    /// The glyphs taking the clicks of dialog cells emitted so far.
+    hit_glyphs: BTreeSet<String>,
     /// The hover glyphs emitted so far.
     hover_glyphs: BTreeSet<char>,
     /// The text fonts hovers draw with.
@@ -323,6 +335,7 @@ impl<'a> CompileContext<'a> {
             text_font_offsets: BTreeSet::new(),
             sprite_fonts: BTreeMap::new(),
             hover: false,
+            hit_glyphs: BTreeSet::new(),
             hover_glyphs: BTreeSet::new(),
             hover_text_fonts: BTreeSet::new(),
         }

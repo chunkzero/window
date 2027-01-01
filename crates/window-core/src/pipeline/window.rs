@@ -2,10 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::compose::Composite;
+use crate::dialog;
 use crate::geometry::{Point, Rect};
 use crate::ir::{Align, LaidOutWindow, Layer, Rgb, SlotIr, sprite_slot_only, tint_palettes};
-use crate::manifest::{SlotEntry, SlotLinesEntry, SpriteSlotEntry, SurfaceEntry, TextOverflow, WindowEntry};
+use crate::manifest::{
+    DialogEntry, SlotEntry, SlotLinesEntry, SpriteSlotEntry, SurfaceEntry, TextOverflow, WindowEntry,
+};
 use crate::size::{Pane, PaneKind, Part};
 use crate::{Error, Result, bake};
 
@@ -18,28 +20,49 @@ use super::switches::Surface;
 pub(super) fn compile_window(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, layers: &Layers) -> Result<WindowEntry> {
     ctx.warnings.extend(w.warnings.iter().cloned());
     let title_origin = w.surface.title_origin();
-    let static_text = bake_static(ctx, w, &layers.base, title_origin)?;
+    let static_text = if layers.base.has_content {
+        ctx.bake_composite(
+            &layers.base,
+            title_origin,
+            pane(w),
+            &w.name,
+            static_key(&w.name),
+            Part::static_art(pane(w)),
+        )?
+    } else {
+        bake::bake_empty()
+    };
+    let origin_of =
+        |layer: &Layer| if w.footer_layers().contains(layer) { dialog::FOOTER_ORIGIN } else { title_origin };
     let prefix = window_key_prefix(&w.name);
     let hovers = HoverLayers::of(w);
-    let surface =
-        Surface { pane: pane(w), key_prefix: &prefix, file_base: &w.name, origin: title_origin, hovers: Some(&hovers) };
+    let surface = Surface {
+        pane: pane(w),
+        key_prefix: &prefix,
+        file_base: &w.name,
+        origin: title_origin,
+        footer: w.footer_layers(),
+        hovers: Some(&hovers),
+    };
     let switches = ctx.switch_entries(&surface, &w.switches, &layers.cases)?;
     let art = ctx.art_entries(&surface, &w.art, &layers.art)?;
 
     let mut slots = BTreeMap::new();
     for slot in &w.slots {
-        let entry = if hovers.has(&Layer::Slot(slot.name.clone())) {
+        let layer = Layer::Slot(slot.name.clone());
+        let entry = if hovers.has(&layer) {
             hover_slot_entry(ctx, slot)?
         } else {
-            slot_entry(ctx, slot, slot.rect.y - title_origin.y, None)?
+            slot_entry(ctx, slot, slot.rect.y - origin_of(&layer).y, None)?
         };
         slots.insert(slot.name.clone(), entry);
     }
-    let sprite_slots = sprite_slots(ctx, w, title_origin.y);
+    let sprite_slots = sprite_slots(ctx, w, &origin_of)?;
     let inventory = compile_inventory(ctx, w, &switches, title_origin.y)?;
+    let dialog = w.dialog.as_ref().map(|dialog| ctx.dialog_entry(w, dialog, layers, pane(w))).transpose()?;
 
     Ok(WindowEntry {
-        surface: surface_entry(&w.surface),
+        surface: surface_entry(&w.surface, dialog),
         static_text,
         slots,
         sprite_slots,
@@ -56,30 +79,22 @@ pub(super) fn compile_window(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, la
 }
 
 fn pane(w: &LaidOutWindow) -> Pane<'_> {
-    Pane { kind: PaneKind::Window, name: &w.name }
+    Pane { kind: if w.dialog.is_some() { PaneKind::Dialog } else { PaneKind::Window }, name: &w.name }
 }
 
-fn bake_static(
+fn sprite_slots(
     ctx: &mut CompileContext<'_>,
     w: &LaidOutWindow,
-    comp: &Composite,
-    title_origin: Point,
-) -> Result<String> {
-    if !comp.has_content {
-        return Ok(bake::bake_empty());
-    }
-    // Ascent places the composite's top edge: A = title_y + 7 - top_y.
-    let ascent = title_origin.y + 7 - comp.bounds.y;
-    let glyph =
-        ctx.emit_static_glyph(comp, ascent, pane(w), &w.name, static_key(&w.name), Part::static_art(pane(w)))?;
-    Ok(bake::bake_static_with_advance(glyph.glyph, &comp.bounds, title_origin, glyph.advance))
-}
-
-fn sprite_slots(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, title_y: i32) -> BTreeMap<String, SpriteSlotEntry> {
+    origin_of: &impl Fn(&Layer) -> Point,
+) -> Result<BTreeMap<String, SpriteSlotEntry>> {
     let mut entries = BTreeMap::new();
     for sprite_slot in &w.sprite_slots {
         let only = sprite_slot_only(&w.handles, &sprite_slot.name);
-        let font = ctx.sprite_font(sprite_slot.rect.y - title_y, only);
+        if w.dialog.is_some() {
+            ctx.check_sprites_stay_on_canvas(&w.name, sprite_slot, only)?;
+        }
+        let origin = origin_of(&Layer::SpriteSlot(sprite_slot.name.clone()));
+        let font = ctx.sprite_font(sprite_slot.rect.y - origin.y, only);
         let entry = sprite_slot_entry(font, &sprite_slot.rect, sprite_slot.align, None);
         let slot = SpriteSlotEntry {
             only: only.to_vec(),
@@ -89,7 +104,7 @@ fn sprite_slots(ctx: &mut CompileContext<'_>, w: &LaidOutWindow, title_y: i32) -
         };
         entries.insert(sprite_slot.name.clone(), slot);
     }
-    entries
+    Ok(entries)
 }
 
 /// The vertical offsets `slot` can draw at when its box top lies `k` pixels below the font baseline origin: `k`, then
@@ -169,14 +184,14 @@ pub(super) fn sprite_slot_entry(font: String, rect: &Rect, align: Align, sprite:
     }
 }
 
-fn surface_entry(surface: &crate::surface::Surface) -> SurfaceEntry {
-    let crate::surface::Surface::Container(kind) = surface;
+fn surface_entry(surface: &crate::surface::Surface, dialog: Option<DialogEntry>) -> SurfaceEntry {
     let size = surface.gui_size();
     let origin = surface.title_origin();
     SurfaceEntry {
-        kind: "container".into(),
-        container: kind.id().to_string(),
+        kind: if dialog.is_some() { "dialog" } else { "container" }.into(),
+        container: surface.id().to_string(),
         size: [size.width, size.height],
         title_origin: [origin.x, origin.y],
+        dialog,
     }
 }

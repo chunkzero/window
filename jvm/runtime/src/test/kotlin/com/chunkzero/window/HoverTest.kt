@@ -1,6 +1,8 @@
 package com.chunkzero.window
 
 import com.chunkzero.window.host.WindowItem
+import com.chunkzero.window.internal.HoverFonts
+import com.chunkzero.window.internal.HoverLine
 import com.chunkzero.window.internal.hasStaticTitle
 import com.chunkzero.window.manifest.Align
 import com.chunkzero.window.manifest.ArtEntry
@@ -15,6 +17,7 @@ import com.chunkzero.window.manifest.TooltipEntry
 import com.chunkzero.window.manifest.WindowManifest
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import net.kyori.adventure.key.Key
@@ -40,6 +43,8 @@ private data class Drawn(
     val x: Int,
     val y: Int,
     val color: Int = 0x3F3F3F,
+    /** Whether the shader counts from the middle of a dialog's canvas. */
+    val dialog: Boolean = false,
 )
 
 /** What a client with the pack's shader shows for a tooltip line. */
@@ -124,7 +129,7 @@ private class Line(
         shadow: ShadowColor,
     ): Drawn {
         val place = cursor shr 12
-        (place shr 10) shouldBe 1
+        (place shr 10) shouldBeIn listOf(1, 3)
         (shadow.alpha() shr 7) shouldBe 1
         val y = (((shadow.alpha() and 7) shl 6) or (shadow.red() shr 2)) - 256
         val red = ((shadow.red() and 3) shl 4) or (shadow.green() shr 4)
@@ -134,6 +139,7 @@ private class Line(
             (place and 1023) - 512,
             y,
             (red shl 16) or (green shl 8) or (shadow.blue() and 63),
+            dialog = place shr 10 == 3,
         )
     }
 }
@@ -203,6 +209,21 @@ class HoverTest :
             line.text shouldContainExactly
                 listOf(Drawn("a", 10, -10), Drawn("i", 20, -10), Drawn("é", 22, -13, 0x3F1515))
             line.art shouldContainExactly listOf(FRAME to ShadowColor.shadowColor(255, 255, 255, 254))
+            line.cursor shouldBe 0
+        }
+
+        "text in a dialog is marked as placed from the middle of its canvas" {
+            val fonts = HoverFonts(manifest())
+            val hover = HoverLine(fonts, Key.key("window:ui"), dialog = true)
+            hover.art(FRAME, NamedTextColor.WHITE)
+            for ((char, x) in listOf('a' to -194, 'i' to 193)) {
+                val glyph = fonts.glyph(fonts.default, char.code)!!
+                hover.char(fonts.default, char.code, glyph, 0xFFFFFF, x, -85)
+            }
+
+            val line = Line(hover.build())
+            line.text shouldContainExactly
+                listOf(Drawn("a", -194, -85, dialog = true), Drawn("i", 193, -85, dialog = true))
             line.cursor shouldBe 0
         }
 

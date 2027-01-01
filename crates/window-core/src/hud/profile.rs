@@ -1,5 +1,6 @@
 use std::fmt;
 
+use super::HoverShader;
 use super::renderer::{
     pack104, render_dynamic_text_intensity_fragment, render_gui_fragment, render_gui_vertex,
     render_horse_entity_vertex, render_position_tex_color_fragment, render_position_tex_color_vertex,
@@ -54,9 +55,10 @@ impl ShaderProfile {
     pub(super) fn sources(
         self,
         rules: &[HudShaderRule],
-        hover: Option<&[(f32, f32)]>,
+        hover: Option<HoverShader<'_>>,
         fullscreen: bool,
     ) -> Vec<(&'static str, String)> {
+        let dialogs = hover.is_some_and(|hover| hover.dialogs);
         match self {
             Self::Pack9To13LegacyFog => rendertype_sources(
                 |mode, see| render_v150_text_shader(rules, false, true, mode, see),
@@ -94,8 +96,10 @@ impl ShaderProfile {
                 if fullscreen {
                     sources.push(("position_tex_color.vsh", render_position_tex_color_vertex()));
                     sources.push(("position_tex_color.fsh", render_position_tex_color_fragment()));
-                    sources.push(("gui.vsh", render_gui_vertex()));
-                    sources.push(("gui.fsh", render_gui_fragment()));
+                }
+                if fullscreen || dialogs {
+                    sources.push(("gui.vsh", render_gui_vertex(fullscreen, dialogs)));
+                    sources.push(("gui.fsh", render_gui_fragment(fullscreen, dialogs)));
                 }
                 sources
             }
@@ -107,12 +111,17 @@ impl ShaderProfile {
                     ("text.fsh", pack104::render_text_fragment(fullscreen)),
                 ];
                 if fullscreen {
-                    let (sprite, gui) = (&pack104::POSITION_TEX_COLOR, &pack104::GUI);
+                    let sprite = &pack104::POSITION_TEX_COLOR;
                     sources.extend([
                         ("position_tex_color.vsh", pack104::vertex(&render_position_tex_color_vertex(), sprite)),
                         ("position_tex_color.fsh", pack104::fragment(&render_position_tex_color_fragment(), sprite)),
-                        ("gui.vsh", pack104::vertex(&render_gui_vertex(), gui)),
-                        ("gui.fsh", pack104::fragment(&render_gui_fragment(), gui)),
+                    ]);
+                }
+                if fullscreen || dialogs {
+                    let gui = &pack104::GUI;
+                    sources.extend([
+                        ("gui.vsh", pack104::vertex(&render_gui_vertex(fullscreen, dialogs), gui)),
+                        ("gui.fsh", pack104::fragment(&render_gui_fragment(fullscreen, dialogs), gui)),
                     ]);
                 }
                 sources

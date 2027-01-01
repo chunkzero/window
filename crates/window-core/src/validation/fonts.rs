@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::ValidationReport;
 use super::json::{extend_bitmap_glyphs, font_path, one_char, parse_json, providers};
+use crate::ir::Layer;
 use crate::manifest::Manifest;
 
 pub(super) fn validate_shifted_fonts(
@@ -28,13 +29,14 @@ pub(super) fn validate_shifted_fonts(
 fn shifted_font_offsets(manifest: &Manifest) -> BTreeMap<&str, i32> {
     let mut expected: BTreeMap<&str, i32> = BTreeMap::new();
     for window in manifest.windows.values() {
-        for slot in window.slots.values() {
+        for (name, slot) in &window.slots {
+            let origin = window.surface.origin_of(&Layer::Slot(name.clone()));
             // Hover text is placed by the shader, not by its font.
             let hovers = manifest.hover_fonts.as_ref();
             for (font, dy) in
                 slot.fonts().into_iter().filter(|(font, _)| !hovers.is_some_and(|h| h.fonts.contains_key(*font)))
             {
-                expected.insert(font, slot.y + dy - window.surface.title_origin[1]);
+                expected.insert(font, slot.y + dy - origin[1]);
             }
         }
     }

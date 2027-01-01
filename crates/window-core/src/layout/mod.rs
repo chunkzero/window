@@ -20,20 +20,22 @@ mod tooltips;
 mod visuals;
 
 use std::collections::HashSet;
+use std::mem::{replace, take};
 
 use crate::Result;
 use crate::authoring::ParsedProject;
+use crate::dialog;
 use crate::geometry::{Insets, Point, Rect, Size};
 use crate::ir::{
-    AnvilInputIr, ArtIr, CollectionIr, Draw, ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr,
-    SlotIr, SpriteSlotIr, SwitchIr,
+    AnvilInputIr, ArtIr, CellIr, CollectionIr, DialogIr, Draw, FooterIr, ItemIr, LaidOutFullscreen, LaidOutHud,
+    LaidOutWindow, Layer, RegionIr, SlotIr, SpriteSlotIr, SwitchIr,
 };
-use crate::model::{Element, Fullscreen, Hud, TextStyle, Window};
+use crate::model::{Element, Footer, Fullscreen, Hud, TextStyle, Window};
 use crate::surface::Surface;
 use crate::text_font::{TextFont, TextFonts};
 use crate::vanilla;
 
-use self::target::{FullscreenTarget, HudTarget, LayoutTarget, WindowTarget};
+use self::target::{DialogTarget, FullscreenTarget, HudTarget, LayoutTarget, WindowTarget};
 
 /// Solve layout for every window in the project.
 ///
@@ -94,12 +96,15 @@ fn solve_window(
     texture_size: &dyn Fn(&str) -> Option<Size>,
     fonts: &TextFonts,
 ) -> Result<LaidOutWindow> {
-    let surface = Surface::Container(window.container);
+    let surface = window.surface;
+    let Surface::Container(container) = surface else {
+        return solve_dialog(project, window, texture_size, fonts);
+    };
     let gui = surface.gui_size();
     let gui_rect = Rect::from_parts(Point::new(0, 0), gui);
     let target = WindowTarget {
         name: &window.name,
-        container: window.container,
+        container,
         bounds: gui_rect,
         visual_bounds: expanded(gui_rect, window.bleed),
         title_origin: surface.title_origin(),
@@ -109,25 +114,84 @@ fn solve_window(
         solver.emit_frame(frame, expanded(gui_rect, window.bleed), None, &format!("window frame `{frame}`"))?;
     }
     solver.place_children(&window.children, gui_rect)?;
-    let Solved { draws, slots, sprite_slots, regions, items, collections, inputs, switches, art, layers, warnings } =
-        solver.finish();
+    Ok(laid_out(window, solver.finish(), None))
+}
 
-    Ok(LaidOutWindow {
+/// Solves a dialog and then its footer, whose layers and static draws are its own.
+fn solve_dialog(
+    project: &ParsedProject,
+    window: &Window,
+    texture_size: &dyn Fn(&str) -> Option<Size>,
+    fonts: &TextFonts,
+) -> Result<LaidOutWindow> {
+    let target = DialogTarget { name: &window.name, footer: false };
+    let canvas = target.bounds();
+    let mut solver = Solver::new(project, texture_size, fonts, target);
+    if let Some(frame) = &window.frame {
+        solver.emit_frame(frame, canvas, None, &format!("dialog frame `{frame}`"))?;
+    }
+    solver.place_children(&window.children, canvas)?;
+    let footer = window.footer.as_ref().map(|footer| solver.place_footer(footer)).transpose()?;
+    let mut solved = solver.finish();
+    let cells = order_cells(&mut solved);
+    Ok(laid_out(window, solved, Some(DialogIr { cells, footer })))
+}
+
+/// The cells in the order the client has to find them, which the slots of `solved` follow: of the cells under the mouse
+/// the last takes the click, so items come after the regions around them. A region that ends above its body's line also
+/// takes clicks down to it, so lower regions come after higher ones.
+fn order_cells(solved: &mut Solved) -> Vec<CellIr> {
+    let cells = take(&mut solved.cells);
+    let mut order: Vec<usize> = (0..cells.len()).collect();
+    order.sort_by_key(|&index| match cells[index].models.is_empty() {
+        true => (false, cells[index].hit.y),
+        false => (true, 0),
+    });
+    let mut moved = vec![0; cells.len()];
+    for (to, &from) in order.iter().enumerate() {
+        moved[from] = to as u32;
+    }
+    let slots = solved.regions.iter_mut().filter_map(|region| region.slots.as_mut());
+    let slots = slots.chain(solved.items.iter_mut().map(|item| &mut item.slots));
+    for slot in slots.chain(solved.collections.iter_mut().map(|collection| &mut collection.slots)).flatten() {
+        slot.index = moved[slot.index as usize];
+    }
+    order.into_iter().map(|index| cells[index].clone()).collect()
+}
+
+fn laid_out(window: &Window, solved: Solved, dialog: Option<DialogIr>) -> LaidOutWindow {
+    LaidOutWindow {
         name: window.name.clone(),
-        surface,
-        draws,
-        slots,
-        sprite_slots,
-        regions,
-        items,
-        collections,
-        inputs,
-        switches,
-        art,
-        layers,
+        surface: window.surface,
+        draws: solved.draws,
+        slots: solved.slots,
+        sprite_slots: solved.sprite_slots,
+        regions: solved.regions,
+        items: solved.items,
+        collections: solved.collections,
+        inputs: solved.inputs,
+        switches: solved.switches,
+        art: solved.art,
+        layers: solved.layers,
+        dialog,
         handles: window.handles.clone(),
-        warnings,
-    })
+        warnings: solved.warnings,
+    }
+}
+
+impl Solver<'_, DialogTarget<'_>> {
+    /// Lays out the exit button: what it draws becomes the footer's own.
+    fn place_footer(&mut self, footer: &Footer) -> Result<FooterIr> {
+        let outer = (take(&mut self.draws), take(&mut self.layers), take(&mut self.art_run));
+        self.target.footer = true;
+        let placed = self.place_children(&footer.children, dialog::button(footer.width));
+        self.target.footer = false;
+        let draws = replace(&mut self.draws, outer.0);
+        let layers = replace(&mut self.layers, outer.1);
+        self.art_run = outer.2;
+        placed?;
+        Ok(FooterIr { width: footer.width, draws, layers })
+    }
 }
 
 fn solve_hud(
@@ -259,6 +323,7 @@ struct Solved {
     switches: Vec<SwitchIr>,
     art: Vec<ArtIr>,
     layers: Vec<Layer>,
+    cells: Vec<CellIr>,
     warnings: Vec<String>,
 }
 
@@ -289,6 +354,8 @@ struct Solver<'a, T> {
     art: Vec<ArtIr>,
     art_run: ArtRun,
     layers: Vec<Layer>,
+    /// The cells of a dialog so far.
+    cells: Vec<CellIr>,
     warnings: Vec<String>,
     next_label: usize,
     next_region: usize,
@@ -322,6 +389,7 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
             art: Vec::new(),
             art_run: ArtRun::default(),
             layers: Vec::new(),
+            cells: Vec::new(),
             warnings: Vec::new(),
             next_label: 0,
             next_region: 0,
@@ -370,6 +438,7 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
             switches: self.switches,
             art: self.art,
             layers: self.layers,
+            cells: self.cells,
             warnings: self.warnings,
         }
     }
@@ -416,6 +485,14 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
 
     fn place_element(&mut self, el: &Element, origin: Point) -> Result<Size> {
         match el {
+            Element::Item { name, cells: Some(cells), .. } => {
+                let slots = self.item_cell(name, cells, origin)?;
+                self.place_item(name, slots)
+            }
+            Element::Collection { name, cells: Some(cells), frame, selected_sprite, action, .. } => {
+                let slots = self.collection_cells(name, cells, origin)?;
+                self.place_collection(name, slots, frame.as_deref(), selected_sprite.clone(), *action)
+            }
             Element::Item { name, slots, pattern, .. } => {
                 self.require_inventory(name)?;
                 let slots = self.resolve_required_slots(name, slots.as_ref(), pattern.as_ref())?;

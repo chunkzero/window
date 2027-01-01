@@ -752,3 +752,50 @@ fn a_hover_draws_over_the_items() {
     assert_eq!(shot.get(20, 18), BLUE);
     assert_eq!(shot.get(20, 26), RED);
 }
+
+#[test]
+fn a_dialog_draws_its_items_in_their_cells_with_counts_and_its_button_below() {
+    let item = |id: &str| json!({ "model": model(id) });
+    let flat = json!({ "parent": "item/generated", "textures": { "layer0": "red" } });
+    let mut large = flat.clone();
+    large["display"] = json!({ "gui": { "scale": [2, 2, 1] } });
+    let client = client_files(
+        &[
+            ("minecraft/items/gem", item("gem")),
+            ("minecraft/items/large", item("large")),
+            ("minecraft/models/gem", flat),
+            ("minecraft/models/large", large),
+        ],
+        &[("minecraft/textures/red", square(1, |_, _| RED))],
+    );
+    let project = json!({ "windows": [{
+        "name": "market", "container": "dialog",
+        "children": [{ "type": "flex", "x": 100, "y": 60, "children": [
+            { "type": "item", "handle": { "kind": "items", "id": "prize" }, "size": 32, "models": ["gem", "large"] }
+        ] }],
+        "footer": { "width": 100, "children": [image("blue.png")] },
+    }] });
+    let shot = |value: Value| {
+        let request = json!({ "name": "shot", "target": { "kind": "window", "name": "market" },
+                              "state": [{ "handle": "prize", "value": value }] });
+        render_with(project.clone(), request, Vec::new(), client.clone())
+    };
+    let gem = shot(json!({ "item": "gem", "count": 12 })).unwrap();
+    assert_eq!((gem.width, gem.height), (388, 203));
+    assert_eq!(columns(&gem, RED), Some((100, 131)));
+    assert_eq!((gem.get(100, 60), gem.get(100, 59)[3], gem.get(100, 92)[3]), (RED, 0, 0));
+    let white = columns(&gem, [255; 4]).expect("the count is drawn");
+    assert!(white.0 > 116 && (129..132).contains(&white.1), "{white:?}");
+    assert_eq!(gem.get(144, 180), BUTTON_OUTLINE);
+    let blue = columns(&gem, BLUE).expect("the footer is drawn");
+    assert!(blue.0 >= 144 && blue.1 < 244, "{blue:?}");
+
+    let large = shot(json!({ "item": "large" })).unwrap();
+    assert_eq!(columns(&large, RED), Some((84, 147)), "nothing cuts an item off at its cell");
+
+    let error = shot(json!({ "item": "stone" })).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        "preview `shot`: dialog `market` shows nothing for `stone`; its models: minecraft:gem, minecraft:large"
+    );
+}

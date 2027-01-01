@@ -20,7 +20,10 @@ internal class HoverLine(
     private val fonts: HoverFonts,
     /** The pack's main font, which holds the art. */
     private val artFont: Key,
+    /** Whether the hover is a dialog's, whose text the shader places from the middle of the canvas. */
+    dialog: Boolean,
 ) {
+    private val textStart = X_SCALE * ((if (dialog) DIALOG_X else CONTAINER_X) + X_OFFSET)
     private val parts = ArrayList<Component>()
     private val run = StringBuilder()
     private var runFont = fonts.default
@@ -34,7 +37,7 @@ internal class HoverLine(
         columns: Int? = null,
     ) {
         if (art.isEmpty() || columns == 0) return
-        // The text shader never places a glyph this far right, so without it art is off the screen.
+        // The text shader never takes a glyph here for text, so without it art is off the screen.
         move(ART_X)
         val alpha = columns?.coerceIn(1, ALL_COLUMNS - 1) ?: ALL_COLUMNS
         style(artFont, ShadowColor.shadowColor(color.red(), color.green(), color.blue(), alpha))
@@ -64,7 +67,7 @@ internal class HoverLine(
                 128 or (glyph.cell shl 3) or (top shr 6),
             ),
         )
-        val at = X_SCALE * (X_COUNT + X_OFFSET + x)
+        val at = textStart + X_SCALE * x
         run.space(at - cursor)
         run.appendCodePoint(codePoint)
         cursor = at + glyph.advance
@@ -105,6 +108,10 @@ internal class HoverLine(
         const val X_SCALE = 4096
         const val X_COUNT = 1024
         const val X_OFFSET = 512
+
+        /** Where the [X_COUNT] places of text start, which tell the shader what they count from. */
+        const val CONTAINER_X = 1024
+        const val DIALOG_X = 3072
         const val Y_OFFSET = 256
         const val ART_X = 1 shl 23
         const val ALL_COLUMNS = 254

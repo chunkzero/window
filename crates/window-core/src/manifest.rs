@@ -12,9 +12,11 @@ use crate::inventory::{InventorySlotArea, InventorySlotRef};
 use crate::ir::{Align, Handle, Hitbox, Layer};
 use crate::{Error, Result};
 
+mod dialog;
 mod fullscreen;
 mod hud;
 
+pub use dialog::{DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry};
 pub use fullscreen::{
     ControlEntry, ControlTooltipEntry, CursorEntry, FullscreenCanvasEntry, FullscreenEntry, FullscreenSurfaceEntry,
     HorseEntry,
@@ -266,14 +268,25 @@ pub struct SwitchCaseEntry {
 /// Surface description.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SurfaceEntry {
-    /// Surface kind discriminator; v1: always `"container"`.
+    /// `container` or `dialog`.
     pub kind: String,
-    /// Container kind id, e.g. `generic_9x6`.
+    /// Container kind id, e.g. `generic_9x6`, or `dialog`.
     pub container: String,
     /// GUI texture size `[width, height]`.
     pub size: [u32; 2],
     /// Title cursor origin `[x, y]` in GUI space.
     pub title_origin: [i32; 2],
+    /// The screen of a dialog; `None` for a container.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialog: Option<DialogEntry>,
+}
+
+impl SurfaceEntry {
+    /// Where the text drawing `layer` starts.
+    pub fn origin_of(&self, layer: &Layer) -> [i32; 2] {
+        let footer = self.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref());
+        footer.filter(|footer| footer.layers.contains(layer)).map_or(self.title_origin, |footer| footer.origin)
+    }
 }
 
 /// Which backing inventory a control slot belongs to.

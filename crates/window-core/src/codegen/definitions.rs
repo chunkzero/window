@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::manifest::{ArtEntry, FullscreenEntry, HudEntry, Manifest, SlotEntry, WindowEntry};
+use crate::manifest::{ArtEntry, DialogEntry, FullscreenEntry, HudEntry, Manifest, SlotEntry, WindowEntry};
 use crate::pipeline::OutputFile;
 use crate::{Error, Result};
 
@@ -103,6 +103,7 @@ fn entry_functions<T>(
 /// Manifest classes referenced by the window entries, in import order.
 fn window_imports(manifest: &Manifest) -> Vec<&'static str> {
     let any = |test: &dyn Fn(&WindowEntry) -> bool| manifest.windows.values().any(test);
+    let dialogs = |test: &dyn Fn(&DialogEntry) -> bool| any(&|w| w.surface.dialog.as_ref().is_some_and(test));
     let has_slots = any(&|w| !w.slots.is_empty());
     let has_sprite_slots = any(&|w| {
         !w.sprite_slots.is_empty() || w.collections.values().any(|collection| !collection.selection.is_empty())
@@ -116,11 +117,18 @@ fn window_imports(manifest: &Manifest) -> Vec<&'static str> {
             || !w.inputs.is_empty()
     });
     let has_layers = any(&|w| {
-        !w.layers.is_empty() || w.regions.values().any(|r| r.hover.as_ref().is_some_and(|h| !h.layers.is_empty()))
+        !w.layers.is_empty()
+            || w.surface.dialog.as_ref().and_then(|d| d.footer.as_ref()).is_some_and(|f| !f.layers.is_empty())
+            || w.regions.values().any(|r| r.hover.as_ref().is_some_and(|h| !h.layers.is_empty()))
     });
     [
         (has_slots || has_sprite_slots, "Align"),
         (any(&|w| !w.collections.is_empty()), "CollectionEntry"),
+        (dialogs(&|_| true), "DialogBodyEntry"),
+        (dialogs(&|d| !d.cells.is_empty()), "DialogCellEntry"),
+        (dialogs(&|d| d.cells.iter().any(|cell| cell.count.is_some())), "DialogCountEntry"),
+        (dialogs(&|_| true), "DialogEntry"),
+        (dialogs(&|d| d.footer.is_some()), "DialogFooterEntry"),
         (any(&|w| !w.inputs.is_empty()), "AnvilInputEntry"),
         (any(&|w| !w.art.is_empty()), "ArtEntry"),
         (any(&|w| w.art.values().any(|art| art.bar.is_some())), "BarEntry"),

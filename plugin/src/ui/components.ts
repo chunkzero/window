@@ -22,6 +22,7 @@ import type { Sprite as SpriteHandle, Text as TextHandle, Tint, Toggle as Toggle
 import type {
     CaseElement,
     Element,
+    FooterElement,
     Fullscreen as FullscreenDef,
     Hud as HudDef,
     Window as WindowDef,
@@ -208,13 +209,25 @@ export interface SwitchFlagProps extends ItemProps, DebugProps {
     children: { readonly true: Child; readonly false: Child };
 }
 
-export interface ItemsProps extends ItemProps, SlotSource, DebugProps {
+/** What items need in a `<Dialog>`, which has no slots. */
+interface CellProps {
+    /**
+     * The item models the stacks can have, by id such as `"minecraft:diamond"`: a stack's `item_model`, which is its
+     * item's id unless the server sets another. The pack draws a dialog's items, so a stack with any other model shows
+     * nothing. Only for dialogs, which require it.
+     */
+    models?: readonly string[];
+    /** The side of each item in pixels; 16 by default, as in a slot. Only for dialogs. */
+    size?: number;
+}
+
+export interface ItemsProps extends ItemProps, SlotSource, CellProps, DebugProps {
     /** The `items` handle rendering the stacks. */
     bind: ItemsHandle;
     style?: StyleValue<ItemStyle>;
 }
 
-export interface CollectionProps extends ItemProps, SlotSource, DebugProps {
+export interface CollectionProps extends ItemProps, SlotSource, CellProps, DebugProps {
     /** The `collection` handle supplying the cells. */
     bind: Collection;
     frame?: ArtRef;
@@ -222,9 +235,11 @@ export interface CollectionProps extends ItemProps, SlotSource, DebugProps {
     selected?: ArtRef;
     /** `false` for a display-only collection. */
     action?: boolean;
-    /** Width in slots; defaults to the full section width. */
+    /** Width in slots; defaults to the full section width. In a dialog, the cells per row; 1 by default. */
     columns?: number;
     rows?: number;
+    /** Pixels between the cells of a dialog collection, each a pixel larger than its item on every side. */
+    gap?: number;
     style?: StyleValue<CollectionStyle>;
 }
 
@@ -262,6 +277,25 @@ export interface InventoryProps extends DebugProps {
     /** Overrides vars for the whole window. */
     theme?: VarTheme;
     children?: Child;
+}
+
+/** A dialog: 388x170 pixels to lay out in, drawn in Minecraft's dialog screen. */
+export interface DialogProps extends Omit<
+    BoxProps,
+    keyof ItemProps | "x" | "y" | "tint" | "width" | "height" | "style"
+> {
+    style?: StyleValue<HudStyle>;
+    name: string;
+}
+
+/** The exit button of a `<Dialog>`, 20 pixels high. */
+export interface FooterProps extends Omit<
+    BoxProps,
+    keyof ItemProps | "x" | "y" | "width" | "height" | "style" | "theme"
+> {
+    style?: StyleValue<HudStyle>;
+    /** The button's width in pixels, up to 388. */
+    width: number;
 }
 
 export type HudAnchor =
@@ -311,6 +345,7 @@ type RenderNode =
     | { windows: WindowDef[] }
     | { huds: HudDef[] }
     | { fullscreens: FullscreenDef[] }
+    | FooterElement
     | CaseElement;
 
 function flatten(child: Child, out: (RenderNode | string)[]): void {
@@ -346,12 +381,17 @@ function renderNodes(children: Child): RenderNode[] {
 }
 
 function nodes(children: Child): Element[] {
-    return renderNodes(children).map((node) => {
-        if (!("type" in node) || node.type === "case") {
-            throw new Error("Inventory/Hud/Fullscreen roots belong in fragments, and <Case> inside <Switch>");
-        }
-        return node;
-    });
+    return renderNodes(children).map(childNode);
+}
+
+function childNode(node: RenderNode): Element {
+    if (!("type" in node) || node.type === "case") {
+        throw new Error("Inventory/Dialog/Hud/Fullscreen roots belong in fragments, and <Case> inside <Switch>");
+    }
+    if (node.type === "footer") {
+        throw new Error("<Footer> belongs directly inside <Dialog>");
+    }
+    return node;
 }
 
 function text(children: Child): string {
@@ -593,7 +633,10 @@ export function Switch<V extends string>(input: SwitchProps | SwitchOnProps<V> |
     return switchNode(props, bound(props.bind, ["value", "selection", "flag", "toggle"], "<Switch bind>"), cases);
 }
 
-/** Real item stacks in the slots it covers: its parent box's, or in a section its `span`/`at` area. */
+/**
+ * Real item stacks in the slots it covers: its parent box's, or in a section its `span`/`at` area. In a dialog it shows
+ * one stack, `size` pixels large, and lists the `models` it can have.
+ */
 export function Items(input: ItemsProps): Element {
     const props = withStyle(input, STYLE_KEYS.item!, "Items");
     return clean({
@@ -601,17 +644,21 @@ export function Items(input: ItemsProps): Element {
         ...bound(props.bind, ["items"], "<Items bind>"),
         slots: props.slots,
         pattern: props.pattern,
+        models: props.models,
+        size: props.size,
         ...layout(props),
         ...debug(props),
     }) as Element;
 }
 
-/** A scrolling item collection; by default it spans the full section width. */
+/**
+ * A scrolling item collection; by default it spans the full section width. In a dialog it is a grid of `columns` by
+ * `rows` cells, and lists the `models` its stacks can have.
+ */
 export function Collection(input: CollectionProps): Element {
     const props = withStyle(input, STYLE_KEYS.collection!, "Collection");
-    const full =
-        props.columns === undefined && props.span === undefined && props.at === undefined && props.col === undefined;
-    return clean({
+    const cells = props.models !== undefined || props.size !== undefined || props.gap !== undefined;
+    const common = {
         type: "collection",
         ...bound(props.bind, ["collection"], "<Collection bind>"),
         frame: props.frame,
@@ -619,6 +666,15 @@ export function Collection(input: CollectionProps): Element {
         action: props.action,
         slots: props.slots,
         pattern: props.pattern,
+    };
+    if (cells) {
+        const { columns, rows, size, gap, models } = props;
+        return clean({ ...common, columns, rows, size, gap, models, ...layout(props), ...debug(props) }) as Element;
+    }
+    const full =
+        props.columns === undefined && props.span === undefined && props.at === undefined && props.col === undefined;
+    return clean({
+        ...common,
         ...layout({
             ...props,
             span: props.span ?? [props.columns ?? 1, props.rows ?? 1],
@@ -653,6 +709,45 @@ export function Inventory(input: InventoryProps): { windows: WindowDef[] } {
         ...debug(props),
     }) as WindowDef;
     return ui(cascade(def, props.text));
+}
+
+/**
+ * A dialog, drawn in Minecraft's own dialog screen: a 388x170 canvas whose children lay out as a column by default, in a
+ * root box filling it. It takes the elements of an inventory window except slots: `<Region>` takes clicks wherever it
+ * lies, and `<Items>` and `<Collection>` list the item `models` they can show. Nothing can be clicked in rows 17 to 26.
+ * A `<Footer>` among its children draws the exit button. Default-export it from a `.tsx` file under `window/`.
+ */
+export function Dialog(input: DialogProps): { windows: WindowDef[] } {
+    const props = withStyle(input, STYLE_KEYS.hud!, "Dialog");
+    requireName(props.name, "Dialog");
+    const { name, theme, debugName, children, ...box } = props;
+    const named = debugName === undefined ? {} : { debugName };
+    const rendered = renderNodes(children);
+    const footers = rendered.filter((node): node is FooterElement => "type" in node && node.type === "footer");
+    if (footers.length > 1) {
+        throw new Error(`<Dialog> \`${name}\` has ${footers.length} <Footer> elements; a dialog has one exit button`);
+    }
+    const content = rendered.filter((node) => !footers.includes(node as FooterElement)).map(childNode);
+    const root = Box({ ...named, ...box, direction: box.direction ?? "column", children: content as Child });
+    const footer = footers[0] && { width: footers[0].width, children: cascade(footers[0].children, box.text) };
+    return ui(
+        clean({ name, container: "dialog", theme, children: [root], footer, ...debug(named) }) as unknown as WindowDef,
+    );
+}
+
+/**
+ * The exit button of a `<Dialog>`, at the bottom of the screen under the canvas. Clicking anywhere on it closes the
+ * dialog, as Esc does. Its children are laid out in the button, centered by default, and may hold text, art, and live
+ * values, but nothing else to click.
+ */
+export function Footer(input: FooterProps): FooterElement {
+    const props = withStyle(input, STYLE_KEYS.hud!, "Footer");
+    const { width, ...box } = props;
+    if (!Number.isInteger(width) || width < 1) {
+        throw new Error("<Footer> requires `width`, the button's width in pixels");
+    }
+    const root = Box({ ...box, align: box.align ?? "center", justify: box.justify ?? "center" });
+    return { type: "footer", width, children: [root] };
 }
 
 const ANCHORS: Record<HudAnchor, [number, number]> = {

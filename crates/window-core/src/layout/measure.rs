@@ -2,7 +2,7 @@ use super::target::LayoutTarget;
 use super::{Solver, debug_name_of};
 use crate::Result;
 use crate::geometry::Size;
-use crate::model::{Element, SpriteDef};
+use crate::model::{Cells, Element, SpriteDef};
 use crate::pipeline::texture_source_path;
 
 impl<'a, T: LayoutTarget> Solver<'a, T> {
@@ -33,6 +33,8 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
                 self.require_interaction("region")?;
                 Ok(region.size.unwrap_or_default())
             }
+            Element::Item { cells: Some(cells), .. } => Ok(Size::new(cells.size, cells.size)),
+            Element::Collection { cells: Some(cells), .. } => Ok(grid_size(cells)),
             Element::Item { .. } | Element::Collection { .. } | Element::AnvilInput { .. } | Element::Section(_) => {
                 Ok(Size::new(0, 0))
             }
@@ -63,4 +65,14 @@ impl<'a, T: LayoutTarget> Solver<'a, T> {
     pub(super) fn required_slot_width(&self, name: &str, width: Option<u32>) -> Result<u32> {
         width.ok_or_else(|| self.target.layout_err(format!("slot `{name}` requires `width` unless a box lays it out")))
     }
+}
+
+/// The distance between neighboring cells of a dialog collection: the item, a pixel around it as in a slot, and the gap.
+pub(super) fn cell_pitch(cells: &Cells) -> u32 {
+    cells.size + 2 + cells.gap
+}
+
+fn grid_size(cells: &Cells) -> Size {
+    let pitch = cell_pitch(cells);
+    Size::new(cells.columns * pitch - cells.gap, cells.rows * pitch - cells.gap)
 }

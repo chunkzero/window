@@ -19,6 +19,9 @@ pub(super) fn generate_window(
     namespace: &str,
     taken: &mut Taken,
 ) -> Result<String> {
+    if window.surface.dialog.is_some() {
+        return Err(Error::Validation(format!("window `{name}` is a dialog, which Blood code does not support yet")));
+    }
     let ty = pascal(name);
     taken.claim(&ty, format!("window `{name}`"))?;
     taken.claim(&format!("{ty}Act"), format!("what players do in window `{name}`"))?;

@@ -38,16 +38,22 @@ const window: (config?: WindowConfig, access?: Access) => PluginEntry = (config 
             : { kotlin: { packageName: kotlin.package, target: kotlinTarget(kotlin.target) } }),
         ...(blood === undefined ? {} : { blood: { namespace: blood.namespace } }),
     };
-    const assets = rest.previews?.assets;
+    const assets = {
+        clientAssets: rest.clientAssets,
+        "previews.assets": rest.previews?.assets,
+    };
+    const readable = Object.entries(assets).flatMap(([option, path]) =>
+        path === undefined ? [] : [clientDirectory(path, option)],
+    );
     return configure(options, {
         ...access,
-        ...(assets === undefined
+        ...(readable.length === 0
             ? {}
             : {
                   security: "trusted",
                   permissions: {
                       ...access?.permissions,
-                      read: [...(access?.permissions?.read ?? []), clientDirectory(assets)],
+                      read: [...(access?.permissions?.read ?? []), ...new Set(readable)],
                   },
               }),
         ...(Object.keys(outputs).length === 0 ? {} : { outputs: { ...access?.outputs, ...outputs } }),

@@ -8,6 +8,7 @@ use crate::compose::Texture;
 use crate::geometry::{Point, Rect};
 use crate::{Error, Result};
 
+use super::super::items::asset_path;
 use super::{Canvas, multiply_rgba};
 
 const DEFAULT_FONT: &str = "minecraft:default";
@@ -170,12 +171,6 @@ fn advance(sheet: &Texture, source: &Rect, height: u32) -> i32 {
     let inked = |x: &u32| (0..source.height).any(|y| sheet.get(source.x as u32 + x, source.y as u32 + y)[3] != 0);
     let ink = (0..source.width).rev().find(inked).map_or(0, |x| x + 1);
     (0.5 + ink as f32 * height as f32 / source.height.max(1) as f32) as i32 + 1
-}
-
-/// The jar path of the resource `id`, whose namespace defaults to `minecraft`.
-pub(super) fn asset_path(id: &str, directory: &str, extension: &str) -> String {
-    let (namespace, path) = id.split_once(':').unwrap_or(("minecraft", id));
-    format!("assets/{namespace}/{directory}/{path}{extension}")
 }
 
 fn client_file<'a>(files: &'a BTreeMap<String, Vec<u8>>, path: &str) -> Result<&'a [u8]> {

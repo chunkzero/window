@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::compose::Composite;
 use crate::font::{MAX_TEXT_ROW, MIN_ASCENT, MIN_TEXT_ROW};
 use crate::geometry::Point;
-use crate::hud::{SegmentMarkers, TintedSegment, tinted_segments};
+use crate::hud::{HoverShader, SegmentMarkers, TintedSegment, tinted_segments};
 use crate::ir::{HudShader, LaidOutHud, Rgb, tint_palettes};
 use crate::manifest::{HudEntry, HudShaderEntry, HudSurfaceEntry};
 use crate::size::{Pane, PaneKind, Part};
@@ -29,7 +29,8 @@ pub(super) fn compile_hud(
     let static_text = bake_static(ctx, h, &layers.base, origin)?;
     let file_base = format!("hud_{}", h.name);
     let prefix = hud_key_prefix(&h.name);
-    let surface = Surface { pane: pane(h), key_prefix: &prefix, file_base: &file_base, origin, hovers: None };
+    let surface =
+        Surface { pane: pane(h), key_prefix: &prefix, file_base: &file_base, origin, footer: &[], hovers: None };
     let switches = ctx.switch_entries(&surface, &h.switches, &layers.cases)?;
     let mut art = ctx.art_entries(&surface, &h.art, &layers.art)?;
 
@@ -149,13 +150,13 @@ fn shader_entry(shader: HudShader, static_marker: Rgb, row_offset: i32) -> HudSh
 }
 
 /// Emits the shaders that relocate `huds`, where `row_offsets` holds each HUD's baked row offset in the same order,
-/// that with `hover`, the glyph cell sizes of hover text, draw hovers, and that with `fullscreen` draw full-screen windows.
+/// that with `hover` draw hovers, and that with `fullscreen` draw full-screen windows.
 pub(super) fn emit_shader_files(
     ctx: &mut CompileContext<'_>,
     pack_format: Option<u32>,
     huds: &[&LaidOutHud],
     row_offsets: &[i32],
-    hover: Option<&[(f32, f32)]>,
+    hover: Option<HoverShader<'_>>,
     fullscreen: bool,
 ) -> Result<()> {
     let output = crate::hud::emit(pack_format, huds, row_offsets, hover, fullscreen)?;
