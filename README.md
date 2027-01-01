@@ -15,7 +15,7 @@ screen open, and the player aims a cursor by turning.
 
 > [!WARNING]
 >
-> Window is early alpha software (`0.1.0-alpha.1`). There are known bugs, and the TypeScript API, generated Kotlin, and
+> Window is early alpha software (`0.1.0-alpha.2`). There are known bugs, and the TypeScript API, generated Kotlin, and
 > runtime will change in breaking ways between releases. Pin a version and expect to update your UIs when you upgrade.
 
 ## How it works
@@ -88,7 +88,7 @@ With [rpp](https://github.com/chunkzero/rpp) `0.1.0-alpha.1` or newer, add the p
 version, since `rpp add` does not pick prereleases by itself:
 
 ```bash
-rpp add window@0.1.0-alpha.1
+rpp add window@0.1.0-alpha.2
 ```
 
 Then configure where the generated Kotlin goes:
@@ -117,7 +117,7 @@ repositories {
     maven("https://maven.chunkzero.com")
     mavenCentral()
 }
-dependencies { implementation("com.chunkzero.window:window-minestom:0.1.0-alpha.1") }
+dependencies { implementation("com.chunkzero.window:window-minestom:0.1.0-alpha.2") }
 ```
 
 Nightly versions come from `https://maven.chunkzero.com/nightlies`; see [Releasing](docs/RELEASING.md).
