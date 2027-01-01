@@ -47,6 +47,7 @@ import {
     shelf,
     status,
     train,
+    trainPage,
 } from "./handles.ts";
 
 const gold = "#ffb20b";
@@ -87,6 +88,7 @@ function Shelf() {
                 </Button>
             </Row>
             <Column frame={art.recess} grow={1} justify="center" align="center" gap={2}>
+                <Hotspot onClick={trainPage} tooltip="Read about trains" />
                 <Text color="#bceeff">Next train</Text>
                 <Text bind={train} width={90} align="center" color={gold} />
             </Column>

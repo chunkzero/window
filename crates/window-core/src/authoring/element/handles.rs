@@ -157,8 +157,10 @@ impl Collector<'_> {
         if kind == HandleKind::Builtin {
             dto.default_action = Some(click.id.clone());
         }
+        dto.link = kind == HandleKind::Link;
         dto.name = Some(entry.clone());
-        self.record(click, HandleRole::Click, entry, click.set.clone());
+        let role = if dto.link { HandleRole::Link } else { HandleRole::Click };
+        self.record(click, role, entry, click.set.clone());
         Ok(())
     }
 
@@ -244,11 +246,12 @@ impl Collector<'_> {
                 | HandleKind::Action
                 | HandleKind::Fraction
                 | HandleKind::Tooltip
+                | HandleKind::Link
         );
         if !handle.shape.is_empty() && (!indexable || handle.shape.len() > 2 || handle.shape.contains(&0)) {
             return Err(self.err(format!(
-                "{} `{id}` has an invalid shape; flags, values, text, sprites, items, actions, fractions, and \
-                 tooltips take `[n]` or `[rows, columns]` of positive sizes",
+                "{} `{id}` has an invalid shape; flags, values, text, sprites, items, actions, fractions, \
+                 tooltips, and links take `[n]` or `[rows, columns]` of positive sizes",
                 kind.id()
             )));
         }
@@ -387,6 +390,7 @@ fn parse_kind(kind: &str) -> Option<HandleKind> {
         "tint" => HandleKind::Tint,
         "fraction" => HandleKind::Fraction,
         "tooltip" => HandleKind::Tooltip,
+        "link" => HandleKind::Link,
         _ => return None,
     })
 }
@@ -400,10 +404,11 @@ fn role_accepts(role: HandleRole, kind: HandleKind) -> bool {
         HandleRole::Collection => kind == K::Collection,
         HandleRole::Input => kind == K::Input,
         HandleRole::Switch => matches!(kind, K::Flag | K::Toggle | K::Value | K::Selection),
-        HandleRole::Click => matches!(kind, K::Action | K::Builtin | K::Selection | K::Toggle),
+        HandleRole::Click => matches!(kind, K::Action | K::Builtin | K::Selection | K::Toggle | K::Link),
         HandleRole::Tint => kind == K::Tint,
         HandleRole::Bar => kind == K::Fraction,
         HandleRole::Tooltip => kind == K::Tooltip,
+        HandleRole::Link => kind == K::Link,
     }
 }
 
@@ -419,5 +424,6 @@ fn role_noun(role: HandleRole) -> &'static str {
         HandleRole::Tint => "a tint",
         HandleRole::Bar => "a bar's fill",
         HandleRole::Tooltip => "a tooltip",
+        HandleRole::Link => "a link",
     }
 }

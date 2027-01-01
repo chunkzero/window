@@ -218,6 +218,7 @@ impl ElementDto {
             tooltip_font: self.tooltip_font,
             hover,
             default_action: self.default_action,
+            link: self.link,
             item_model: self.item_model,
             name: self.name,
             debug_name: self.debug_name,

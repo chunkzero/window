@@ -46,6 +46,12 @@ public interface OpenDialog<I : Any> : OpenContainer<I> {
 
     /** Changes what the exit button draws. */
     public fun setFooter(footer: Component)
+
+    /**
+     * Changes what opens a web page: [links] has the URL of each cell that does, which the client opens itself, and
+     * `null` for one with nothing to click. Any other cell with a stack reports its clicks.
+     */
+    public fun setLinks(links: Map<Int, String?>)
 }
 
 /** Input for an open container, already normalised to Window's slot model. */

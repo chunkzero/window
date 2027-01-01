@@ -265,8 +265,10 @@ test "a workshop in a dialog takes clicks and shows what comes of them" {
     let (shown, _) = pages(mut k, a)
     assert shown.len() == 1 && in_workshop(k, a)
     let id = session(shown[0])
+    // A click on the gear's page isn't for the server.
+    assert answer(mut k, a, .Ints([id, 6])) is .Deny && pages(mut k, a).0.is_empty()
     // The first thing on the shelf is copper.
-    let (shelf, make): (i32, i32) = (14, 10)
+    let (shelf, make): (i32, i32) = (15, 11)
     assert answer(mut k, a, .Ints([id, shelf])) is .Deny
     assert bench(k, a).picked == "copper"
     let _ = answer(mut k, a, .Ints([id, make]))
@@ -277,9 +279,9 @@ test "a workshop in a dialog takes clicks and shows what comes of them" {
     // The same page again isn't sent.
     say(mut k, a, "workshop")
     assert pages(mut k, a).0.is_empty() && in_workshop(k, a)
-    let _ = answer(mut k, a, .Ints([id, 8]))
+    let _ = answer(mut k, a, .Ints([id, 9]))
     assert bench(k, a).list.page(10) == 2
-    let _ = answer(mut k, a, .Ints([id, 13]))
+    let _ = answer(mut k, a, .Ints([id, 14]))
     assert bench(k, a).ready && bench(k, a).list.page(10) == 1
 }
 
@@ -298,7 +300,7 @@ test "what a client makes up does nothing in a dialog" {
     let (a, b) = (k.join("Alice")?, k.join("Bob")?)
     say(mut k, a, "workshop")
     let id = session(pages(mut k, a).0[0])
-    let make = 14i32
+    let make = 11i32
     for wrong in [
         mc.Nbt.Ints([id + 1, make]), .Ints([id - 1, make]), .Ints([id, -1]), .Ints([id, 9999]), .Ints([id, make, 1]), .Ints([]), .Ints([id + 1]), .Str("x"), .Compound([("cell", .Int(make))]),
     ] { let _ = answer(mut k, a, wrong) }

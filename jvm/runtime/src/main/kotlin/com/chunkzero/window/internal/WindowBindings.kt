@@ -31,8 +31,12 @@ internal class WindowBindings<I : Any>(
     private val liveTooltips: Set<String> =
         entry.regions.values.mapNotNullTo(LinkedHashSet()) { it.hitbox?.liveTooltip }
 
+    /** The names of the links of regions. */
+    private val regionLinks: Set<String> = entry.regions.values.mapNotNullTo(LinkedHashSet()) { it.link }
+
     val sprites = HashMap<String, () -> String?>()
     val tooltips = LinkedHashMap<String, () -> Tooltip?>()
+    val links = LinkedHashMap<String, () -> String?>()
 
     /** Click handlers by action id. */
     val buttonHandlers = HashMap<String, (Click) -> Unit>()
@@ -165,6 +169,17 @@ internal class WindowBindings<I : Any>(
         bindOnce(tooltips, name, render) { "Tooltip '$name' bound more than once" }
     }
 
+    override fun link(
+        name: String,
+        render: () -> String?,
+    ) {
+        requireBindable(name)
+        require(name in regionLinks) {
+            "Unknown link '$name' in window '${definition.name}'; known links: ${regionLinks.sorted()}"
+        }
+        bindOnce(links, name, render) { "Link '$name' bound more than once" }
+    }
+
     override fun anvilInput(
         name: String,
         handler: (String) -> Unit,
@@ -197,6 +212,7 @@ internal class WindowBindings<I : Any>(
         val unboundSprites = entry.spriteSlots.filter { (key, slot) -> slot.sprite == null && key !in sprites }.keys
         checkNone(unboundSprites) { "Unbound dynamic sprite slots in window '$it'" }
         checkNone(liveTooltips - tooltips.keys) { "Unbound tooltips in window '$it'" }
+        checkNone(regionLinks - links.keys) { "Unbound links in window '$it'" }
         val defaults = entry.regions.values.mapNotNull { it.defaultAction }
         val unknownDefaults = defaults.filterTo(HashSet()) { RuntimeAction.of(it) == null }
         checkNone(unknownDefaults) { "Unknown runtime actions in window '$it'" }
@@ -225,6 +241,7 @@ internal class WindowBindings<I : Any>(
             tints.names.mapTo(this, RenderKey::Tint)
             bars.names.mapTo(this, RenderKey::Bar)
             tooltips.keys.mapTo(this, RenderKey::Tooltip)
+            links.keys.mapTo(this, RenderKey::Link)
             for ((name, collection) in entry.collections) {
                 if (name !in collectionItems) continue
                 collection.slots.indices.mapTo(this) { RenderKey.CollectionCell(name, it) }

@@ -100,6 +100,7 @@ fn sample_window() -> (LaidOutWindow, BTreeMap<String, Texture>) {
     window.regions = vec![RegionIr {
         action: Some("buy".into()),
         default_action: Some(CLOSE_ACTION.into()),
+        link: None,
         hitbox: Some(Hitbox {
             item_model: None,
             tooltip: Some(Tooltip { title: "Buy".into(), lines: vec!["Spend coins".into()] }),
@@ -120,6 +121,7 @@ fn region(name: &str, rect: Rect, slots: Option<Vec<crate::inventory::InventoryS
         unowned: false,
         action: None,
         default_action: None,
+        link: None,
         hitbox: None,
         hover: None,
         source: format!("button `{name}`"),

@@ -75,6 +75,8 @@ pub(super) struct ElementDto {
     debug_name: Option<String>,
     /// The runtime action a region bound to a builtin runs, assigned while collecting handles.
     default_action: Option<String>,
+    /// Whether a region's click opens the web page of a link handle, assigned while collecting handles.
+    link: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -210,6 +212,7 @@ impl ElementDto {
             on_click: shape.on_click,
             debug_name: shape.debug_name,
             default_action: None,
+            link: false,
         }
     }
 }

@@ -25,7 +25,7 @@ internal class SlotRoutes(
     private val regions: Map<SlotRef, List<String>> =
         buildMap<SlotRef, MutableList<String>> {
             for ((name, region) in entry.regions) {
-                if (region.action == null) continue
+                if (region.action == null && region.link == null) continue
                 for (slot in region.slots) getOrPut(slot.toApi(), ::ArrayList) += name
             }
         }
@@ -38,6 +38,26 @@ internal class SlotRoutes(
                     getOrPut(slot.toApi(), ::ArrayList) +=
                         Cell(name, index)
                 }
+            }
+        }
+
+    private val linkSlots: Set<SlotRef> =
+        entry.regions.values
+            .filter { it.link != null }
+            .flatMapTo(LinkedHashSet()) { region -> region.slots.map { it.toApi() } }
+
+    /**
+     * What the rendered window opens for a click on each slot that a link receives, by its container index: what [url]
+     * returns for the link.
+     */
+    fun links(url: (String) -> String?): Map<Int, String?> =
+        buildMap {
+            val switches = bindings.switches
+            for (slot in linkSlots) {
+                if (cells[slot]?.any { switches.collectionActive(it.name) } == true) continue
+                val name = regions.getValue(slot).firstOrNull(switches::regionActive) ?: continue
+                val link = entry.regions.getValue(name).link ?: continue
+                put(slot.index, url(link))
             }
         }
 

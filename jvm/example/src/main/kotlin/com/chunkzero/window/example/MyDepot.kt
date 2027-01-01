@@ -176,6 +176,8 @@ class MyDepot(
 
     override fun train(): Component = Component.text("0:%02d".format(seconds))
 
+    override fun trainPage(): String = "https://minecraft.wiki/w/Minecart"
+
     override fun leave(): Component = Component.text(if (loaded > 0) "Leave the crate behind" else "Leave the depot")
 
     override fun status(): Component = Component.text(feedback ?: "${shelfGoods.size} goods")

@@ -110,13 +110,18 @@ fn Page.fill<P: Pack>(mut g: Page, pack: P, items: Map<bloodyhell.Slot, bloodyhe
 }
 
 /// The page as the client reads it. What comes back from it names `session`.
-fn Page.nbt(g: Page, title: mc.Text, items: Map<bloodyhell.Slot, bloodyhell.Stack>, session: i32) -> mc.Nbt {
+fn Page.nbt(g: Page, title: mc.Text, items: Map<bloodyhell.Slot, bloodyhell.Stack>, links: Map<bloodyhell.Slot, Option<str>>, session: i32) -> mc.Nbt {
     let (above, over): (Vec<mc.Nbt>, Vec<mc.Nbt>) = ([], [])
     let head: Option<mc.Nbt> = .None
     for i in 0..g.dialog.cells.len() {
         let .Some(x) = items.get_view(.Window(i.to_u32())) else { continue }
         if x.is_empty() { continue }
-        let (lead, hit) = (text_nbt(mc.Text.of(g.dialog.cells[i].lead)), g.dialog.cells[i].hit_nbt(x, [session, i.to_i32()]))
+        let click: Option<mc.Nbt> = match links.get_cloned(.Window(i.to_u32())) {
+            .None => .Some(answer("action", "custom", [session, i.to_i32()])),
+            .Some(.Some(url)) => .Some(.Compound([("action", .Str("open_url")), ("url", .Str(url))])),
+            .Some(.None) => .None,
+        }
+        let (lead, hit) = (text_nbt(mc.Text.of(g.dialog.cells[i].lead)), g.dialog.cells[i].hit_nbt(x, click))
         if g.dialog.cells[i].above {
             above.push(lead)
             above.push(hit)
@@ -157,14 +162,51 @@ priv fn DialogBody.nbt(b: DialogBody, start: mc.Text, move more: Vec<mc.Nbt>) ->
     .Compound(out)
 }
 
-/// `cell` has the session, then the cell.
-priv fn DialogCell.hit_nbt(c: DialogCell, x: bloodyhell.Stack, cell: Vec<i32>) -> mc.Nbt {
-    let all: Vec<(str, mc.Nbt)> = [("text", .Str(c.hit.clone())), ("click_event", answer("action", "custom", cell))]
+priv fn DialogCell.hit_nbt(c: DialogCell, x: bloodyhell.Stack, move click: Option<mc.Nbt>) -> mc.Nbt {
+    let all: Vec<(str, mc.Nbt)> = [("text", .Str(c.hit.clone()))]
+    if click is .Some(event) { all.push(("click_event", event.clone())) }
     if tooltip_nbt(x) is .Some(components) {
         // Clients show nothing for more than go in a slot. The tooltip doesn't tell the count anyway.
         all.push(("hover_event", .Compound([("action", .Str("show_item")), ("id", .Str("minecraft:${x.item.name()}")), ("count", .Int(1)), ("components", components)])))
     }
     .Compound(all)
+}
+
+/// The spaces beyond Latin-1.
+const SPACES: str = "\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}"
+
+priv fn has(set: str, c: u32) -> bool {
+    for x in set.chars() { if x == c { return true } }
+    false
+}
+
+/// Whether clients read `url` as a web page. They drop a whole dialog over one that they can't read, so this takes less
+/// than they do: no address in brackets.
+fn is_web(url: str) -> bool {
+    let lower = url.lower()
+    let start = if lower.starts_with("https://") { 8u32 } else if lower.starts_with("http://") { 7 } else { return false }
+    // What is read: the host, the path, and then the query or the fragment, which may have brackets.
+    let (at, host, rest, fragment, hex) = (0u32, 0u32, false, false, 0u32)
+    for c in url.chars() {
+        at += 1
+        if at <= start { continue }
+        if hex > 0 {
+            if !has("0123456789abcdefABCDEF", c) { return false }
+            hex -= 1
+            continue
+        }
+        if c == '/' || c == '?' || c == '#' {
+            if host == 0 || c == '#' && fragment { return false }
+            rest = rest || c != '/'
+            fragment = fragment || c == '#'
+            continue
+        }
+        host += 1
+        if c == '%' { hex = 2 }
+        let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || has("%-_.!~*'();:@&=+$,", c) || (rest && has("[]", c))
+        if !plain && (c < 0xa1 || has(SPACES, c)) { return false }
+    }
+    host > 0 && hex == 0
 }
 
 /// The client sends `what` back: the session, and the cell unless the player leaves.

@@ -17,6 +17,16 @@ fn things() -> Vec<Thing> {
     ]
 }
 
+/// A web page about a thing, which few have.
+priv fn guide(model: str) -> Option<str> {
+    match model {
+        "copper" => .Some("https://minecraft.wiki/w/Copper_Ingot"),
+        "crystal" => .Some("https://minecraft.wiki/w/Amethyst_Shard"),
+        "lamp" => .Some("https://minecraft.wiki/w/Redstone_Lamp"),
+        _ => .None,
+    }
+}
+
 /// What the workshop is like for one player.
 struct Bench {
     kind: ui.WorkshopKind = .All
@@ -70,7 +80,7 @@ fn Bench.view(b: Bench) -> ui.Workshop {
         kind: b.kind, ready: b.ready,
         shelf: [b.stack(t) for t in b.list.visible(found)], shelf_selected: at,
         can_previous: b.list.can_previous(n), can_next: b.list.can_next(n), page: mc.Text.of("${b.list.page(n)} / ${b.list.page_count(n)}"),
-        thing: b.stack(pick), thing_name: mc.Text.of(pick.name), about: mc.Text.of(pick.about), needs,
+        thing: b.stack(pick), guide: guide(pick.model), thing_name: mc.Text.of(pick.name), about: mc.Text.of(pick.about), needs,
         can_make: b.can_make(pick), recipe, make_label: mc.Text.of(if pick.needs.is_empty() { "Fetch one" } else if b.can_make(pick) { "Make one" } else { "Parts are missing" }),
         tally: mc.Text.of("$made of ${all.len()} made"), progress: made.to_f64() / all.len().to_f64(),
         leave: mc.Text.of(if made == all.len() { "Close up, all done" } else { "Close up for today" }),

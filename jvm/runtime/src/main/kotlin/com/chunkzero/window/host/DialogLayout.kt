@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEventSource
 import org.slf4j.LoggerFactory
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /** What a [WindowHost] builds the page of a dialog from: its [entry], and the texts of its two bodies. */
@@ -18,6 +19,7 @@ public class DialogLayout internal constructor(
     private val composer: TitleComposer,
 ) {
     private val unknownModels: MutableSet<Pair<Int, String>> = ConcurrentHashMap.newKeySet()
+    private val badLinks: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
      * The texts of both bodies. [cells] holds what each cell of [entry] shows; `null` is a cell without a stack, which
@@ -63,6 +65,20 @@ public class DialogLayout internal constructor(
         return ""
     }
 
+    /**
+     * [url] of link [name], or `null` when it is not a web page to clients, which drop the whole dialog over one they
+     * can't read. That is logged once per link.
+     */
+    internal fun webPage(
+        name: String,
+        url: String,
+    ): String? {
+        val scheme = runCatching { URI(url).scheme }.getOrNull()
+        if (scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)) return url
+        if (badLinks.add(name)) LOGGER.warn("Link '{}' of dialog '{}' is not an http or https URL", name, this.name)
+        return null
+    }
+
     private companion object {
         val LOGGER = LoggerFactory.getLogger(DialogLayout::class.java)
     }
@@ -70,8 +86,8 @@ public class DialogLayout internal constructor(
 
 /** What a cell with a stack shows and does. */
 public class DialogCell(
-    /** Runs when the cell is clicked. */
-    public val click: ClickEvent<*>,
+    /** Runs when the cell is clicked; `null` when there is nothing to click. */
+    public val click: ClickEvent<*>?,
     /** Shows the stack's tooltip; `null` when it has none. */
     public val hover: HoverEventSource<*>?,
     /** The size of the stack, drawn when above 1. */

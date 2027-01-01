@@ -521,7 +521,10 @@ impl<'a> State<'a> {
                     .handles
                     .iter()
                     .filter(|(_, handle)| {
-                        !matches!(handle.kind, HandleKind::Builtin | HandleKind::Action | HandleKind::Tooltip)
+                        !matches!(
+                            handle.kind,
+                            HandleKind::Builtin | HandleKind::Action | HandleKind::Tooltip | HandleKind::Link
+                        )
                     })
                     .map(|(id, _)| id.as_str())
                     .collect();
@@ -571,7 +574,9 @@ impl<'a> State<'a> {
                 (HandleKind::Sprite, _) if handle.only.is_empty() => Some("a catalog sprite name".to_string()),
                 (HandleKind::Sprite, _) => Some(format!("one of {}", handle.only.join(", "))),
                 (HandleKind::Collection, _) => Some("`{ count, items, selected }`".to_string()),
-                (HandleKind::Action | HandleKind::Builtin | HandleKind::Tooltip, _) => Some("no state".to_string()),
+                (HandleKind::Action | HandleKind::Builtin | HandleKind::Tooltip | HandleKind::Link, _) => {
+                    Some("no state".to_string())
+                }
             };
             if let Some(expected) = expected {
                 let kind = handle.kind.id();

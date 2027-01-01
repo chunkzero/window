@@ -274,6 +274,32 @@ class MinestomDialogTest :
             page.cells.keys shouldBe setOf(0, 1)
         }
 
+        "a link's cell opens its page, or nothing, and keeps its tooltip" {
+            val client = Client()
+            val view = client.open(LINKED)
+            view.store = "https://example.com"
+            client.tick()
+
+            fun hit() =
+                client.pages
+                    .last()
+                    .main
+                    .contents()
+                    .children()
+                    .first { it.hoverEvent() != null }
+            hit().clickEvent() shouldBe ClickEvent.openUrl("https://example.com")
+            val page = client.pages.last()
+            page.cells.keys shouldBe setOf(0, 2)
+
+            view.store = null
+            client.tick()
+            client.tick()
+            hit().clickEvent() shouldBe null
+
+            client.send(page, page.payload(0).putInt("cell", 1))
+            view.events.shouldBeEmpty()
+        }
+
         "a cell's tooltip is its stack's, and a stack that hides it has none" {
             val client = Client()
             val view = client.open()
@@ -310,7 +336,8 @@ private class Client {
             }
         }
 
-    fun open(): MarketView = MarketView(fixture.host).also { it.session = it.open() }
+    fun open(manifest: WindowManifest = DIALOG): MarketView =
+        MarketView(fixture.host, manifest).also { it.session = it.open() }
 
     fun tick() = fixture.tick()
 
@@ -340,7 +367,9 @@ private data class Page(
 
     /** The hit text of each cell, by the cell its click names. */
     val cells: Map<Int, Component> =
-        (hits(top.contents()) + hits(main.contents())).associateBy { payload(it).getInt("cell") }
+        (hits(top.contents()) + hits(main.contents()))
+            .filter { it.clickEvent()?.payload() is ClickEvent.Payload.Custom }
+            .associateBy { payload(it).getInt("cell") }
 
     fun payload(cell: Int): CompoundBinaryTag = payload(cells.getValue(cell))
 
@@ -358,11 +387,13 @@ private fun plain(text: Component): String =
 
 private class MarketView(
     host: MinestomHost,
-) : WindowView<ItemStack>(WindowDefinition(DIALOG, "market"), host) {
+    private val manifest: WindowManifest,
+) : WindowView<ItemStack>(WindowDefinition(manifest, "market"), host) {
     val events = mutableListOf<String>()
     lateinit var session: WindowSession
     var sold by state(0)
     var page by state(0)
+    var store by state<String?>(null)
 
     fun stock(cell: Int): ItemStack = ItemStack.of(Material.DIAMOND, if (cell == 2) 64 else 1)
 
@@ -375,6 +406,7 @@ private class MarketView(
             events += "buy"
             sold++
         }
+        if (manifest == LINKED) link("store") { store }
         collectionItem("stock") { index ->
             when {
                 page == 0 -> stock(index + 1)
@@ -455,3 +487,14 @@ private val DIALOG: WindowManifest =
             windows = mapOf("market" to window),
         )
     }
+
+/** [DIALOG] with a link on the first cell of the collection. */
+private val LINKED: WindowManifest =
+    DIALOG.copy(
+        windows =
+            DIALOG.windows.mapValues { (_, window) ->
+                val cell = listOf(SlotRefEntry(SlotAreaEntry.CONTAINER, 1))
+                val store = RegionEntry(0, 0, 1, 1, slots = cell, fillSlots = emptyList(), link = "store")
+                window.copy(regions = window.regions + ("store" to store))
+            },
+    )

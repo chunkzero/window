@@ -5,6 +5,7 @@ import {
     fraction,
     input,
     items,
+    link,
     selection,
     sprite,
     text,
@@ -105,6 +106,8 @@ export const crateTotal = text("crate_total");
 /** A sealed crate takes no more goods and leaves with the next train. */
 export const sealed = toggle("sealed");
 export const train = text("train");
+/** A web page about trains. */
+export const trainPage = link("train_page");
 export const leave = text("leave");
 
 // Lobby and lookout, the full-screen windows; `tone` is shared

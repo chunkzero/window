@@ -101,7 +101,9 @@ impl Shown<'_> {
             Some(HoverIr::None | HoverIr::Content { .. }) => None,
             Some(HoverIr::Art { name, draw }) => Some(Shown { rect: *draw.dest(), art: Some((name, draw)) }),
             Some(HoverIr::Outline) => Some(Shown { rect: region.rect, art: None }),
-            None => region.action.is_some().then_some(Shown { rect: region.rect, art: None }),
+            None => {
+                (region.action.is_some() || region.link.is_some()).then_some(Shown { rect: region.rect, art: None })
+            }
         }
     }
 

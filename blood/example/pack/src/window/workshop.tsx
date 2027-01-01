@@ -1,4 +1,17 @@
-import { Bar, Box, Collection, Dialog, Footer, Header, Image, Items, Switch, Text, shape } from "plugin:window/ui";
+import {
+    Bar,
+    Box,
+    Collection,
+    Dialog,
+    Footer,
+    Header,
+    Image,
+    Items,
+    Region,
+    Switch,
+    Text,
+    shape,
+} from "plugin:window/ui";
 import { Button, Collection as Shelf, Column, Row, Tabs, Toggle, art } from "plugin:window/theme/industrial";
 
 import {
@@ -6,6 +19,7 @@ import {
     canMake,
     canNext,
     canPrevious,
+    guide,
     kind,
     leave,
     make,
@@ -85,6 +99,7 @@ export default (
             <Column grow={1} height={143} frame={art.panel} padding={8} gap={7}>
                 <Row height={82} gap={8}>
                     <Box width={82} height={82} frame={art.recess} justify="center" align="center">
+                        <Region onClick={guide} />
                         <Items bind={thing} size={64} models={models} />
                     </Box>
                     <Column grow={1} height={82} gap={6} justify="center">

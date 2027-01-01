@@ -110,6 +110,11 @@ priv fn Windows.show_dialog(mut w: Windows, mut s: bloodyhell.Server, player: bl
         if w.warnings.contains(warning) { continue }
         w.warnings.push(dbg(warning))
     }
+    for link in p.bad_links {
+        let warning = "window: the link `$link` of the dialog `${p.name}` is no http or https URL that clients read"
+        if w.warnings.contains(warning) { continue }
+        w.warnings.push(dbg(warning))
+    }
     let (session, last): (i32, Option<u64>) = (w.dialogs, .None)
     if w.find(s, player) is .Some(o) && o.name == p.name && o.place is .Dialog { session: own, page: sent, .. } {
         session = own
@@ -125,7 +130,7 @@ priv fn Windows.show_dialog(mut w: Windows, mut s: bloodyhell.Server, player: bl
         if old is .Some(o) && o.lease is .Some(l) { l.give_back(mut s, player) }
         if !(old is .Some(o) && o.place is .Dialog { .. }) { put_away(mut s, player) }
     }
-    let packet = java.wire.server.ShowDialog { dialog: .Inline(page.nbt(p.title, p.items, session)) }
+    let packet = java.wire.server.ShowDialog { dialog: .Inline(page.nbt(p.title, p.items, p.links, session)) }
     let bytes = std.bytes.Bytes.new()
     packet.put(mut bytes)
     let hash = std.hash.Xxh64.new(0)

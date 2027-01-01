@@ -93,6 +93,7 @@ pub(super) fn button(action: &str, x: i32, y: i32, width: u32, height: u32, slot
         fill_slots: None,
         action: Some(action.into()),
         default_action: None,
+        link: None,
         hitbox: None,
         hover: None,
         source: None,
@@ -133,6 +134,7 @@ pub(super) fn shop_window() -> WindowEntry {
             "window:close".into(),
             RegionEntry {
                 default_action: Some(CLOSE_ACTION.into()),
+                link: None,
                 ..button(CLOSE_ACTION, 98, 54, 18, 18, vec![container(5)])
             },
         ),

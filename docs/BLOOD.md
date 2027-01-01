@@ -113,6 +113,7 @@ What each [handle](AUTHORING.md#handles) generates:
 | `items`      | `stack: bloodyhell.Stack`                                         |                             |
 | `collection` | `goods: Vec<bloodyhell.Stack>`, and `goods_selected: Option<u32>` | `Goods(u32)`, with the cell |
 | `action`     |                                                                   | `Buy`                       |
+| `link`       | `store: Option<str>`, the http or https URL, or nothing           |                             |
 | `input`      | `query: str`, what the field is filled with                       | `Query(str)`                |
 
 - A click on a toggle or a selection does not change anything by itself. The act carries the new value: store it and

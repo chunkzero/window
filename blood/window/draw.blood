@@ -21,6 +21,10 @@ pub struct Painted {
     /// What lies in slots. An empty stack hides what the player has there.
     items: Map<bloodyhell.Slot, bloodyhell.Stack>
     presses: Map<bloodyhell.Slot, Press>
+    /// The URL that a click on a slot of a dialog opens. The server isn't told of these clicks.
+    links: Map<bloodyhell.Slot, Option<str>>
+    /// The names of links whose URL clients wouldn't read.
+    bad_links: Vec<str>
     field: Option<Field>
 }
 
@@ -68,7 +72,7 @@ pub fn Draw.new<P: Pack>(move pack: P, name: str, kind: mc.Menu, size: (i32, i32
 
 fn Draw.on<P: Pack>(move pack: P, name: str, move screen: Screen, size: (i32, i32), origin: i32) -> Draw<P> {
     let base = ink(pack.font(), 0xffffff)
-    let painted = Painted { name: name.clone(), screen, title: mc.Text {}, items: Map.new(), presses: Map.new(), field: .None }
+    let painted = Painted { name: name.clone(), screen, title: mc.Text {}, items: Map.new(), presses: Map.new(), links: Map.new(), bad_links: [], field: .None }
     Draw { pack, origin, middle: (size.0 / 2, size.1 / 2), strip: Strip { base }, painted }
 }
 
@@ -152,8 +156,17 @@ pub fn Draw.cells<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], stacks: [bloodyhe
 
 /// What a click on these slots means, the first to say so for a slot. `at` tells several of the same kind apart.
 pub fn Draw.press<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], action: str, at: u32 = 0) {
-    for s in slots { if !d.painted.presses.contains(s) { d.painted.presses.insert(s, Press { action: action.clone(), at }) } }
+    for s in slots { if !d.taken(s) { d.painted.presses.insert(s, Press { action: action.clone(), at }) } }
 }
+
+/// Clicks on these slots open `url`, unless something else takes them already. Without one there is nothing to click.
+pub fn Draw.link<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], name: str, url: Option<str>) {
+    let good = if url is .Some(x) { is_web(x) } else { true }
+    if !good { d.painted.bad_links.push(name.clone()) }
+    for s in slots { if !d.taken(s) { d.painted.links.insert(s, if good { url.clone() } else { .None }) } }
+}
+
+priv fn Draw.taken<P>(d: Draw<P>, at: bloodyhell.Slot) -> bool { d.painted.presses.contains(at) || d.painted.links.contains(at) }
 
 /// Slots in a row of which each counts `at` one further.
 pub fn Draw.press_cells<P>(mut d: Draw<P>, slots: [bloodyhell.Slot], action: str) { for i in 0..slots.len() { d.press([slots[i]], action, i.to_u32()) } }

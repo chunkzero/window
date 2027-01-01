@@ -482,6 +482,14 @@ internal object WindowEntries {
                             hit = "\uF774\uDB80\uDC02\uDB80\uDC07",
                         ),
                         DialogCellEntry(
+                            x = 8,
+                            y = 134,
+                            width = 106,
+                            height = 28,
+                            lead = "\uDB80\uDC0D\uDB80\uDC0C",
+                            hit = "\uEB9E\uDB80\uDC04\uDB80\uDC05\uDB80\uDC06\uDB80\uDC0A",
+                        ),
+                        DialogCellEntry(
                             x = 287,
                             y = 143,
                             width = 92,
@@ -1527,7 +1535,7 @@ internal object WindowEntries {
                         ),
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
-                            index = 26,
+                            index = 27,
                         ),
                     ),
                     fillSlots = listOf(
@@ -1556,7 +1564,7 @@ internal object WindowEntries {
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
-                            index = 17,
+                            index = 18,
                         ),
                     ),
                     fillSlots = null,
@@ -1582,7 +1590,7 @@ internal object WindowEntries {
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
-                            index = 18,
+                            index = 19,
                         ),
                     ),
                     fillSlots = null,
@@ -1756,17 +1764,36 @@ internal object WindowEntries {
                         text = "\uE64F\uDB80\uDC05\uDB80\uDC06\uDB80\uDC07\uDB80\uDC0A",
                     ),
                 ),
-            ),
-            items = mapOf(
-                "crate" to ItemEntry(
+                "train_page" to RegionEntry(
+                    x = 8,
+                    y = 134,
+                    width = 106,
+                    height = 28,
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
-                            index = 26,
+                            index = 17,
                         ),
                     ),
+                    fillSlots = null,
+                    action = null,
+                    defaultAction = null,
+                    hitbox = HitboxEntry(
+                        itemModel = null,
+                        tooltip = TooltipEntry(
+                            title = "Read about trains",
+                            lines = emptyList(),
+                        ),
+                    ),
+                    source = "region `train_page`",
+                    link = "train_page",
+                    hover = HoverEntry(
+                        text = "\uF416\uDB80\uDC04\uDB80\uDC05\uDB80\uDC07\uDB80\uDC09\uDB80\uDC0A",
+                    ),
                 ),
-                "crate_item[0]" to ItemEntry(
+            ),
+            items = mapOf(
+                "crate" to ItemEntry(
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
@@ -1774,7 +1801,7 @@ internal object WindowEntries {
                         ),
                     ),
                 ),
-                "crate_item[1]" to ItemEntry(
+                "crate_item[0]" to ItemEntry(
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
@@ -1782,7 +1809,7 @@ internal object WindowEntries {
                         ),
                     ),
                 ),
-                "crate_item[2]" to ItemEntry(
+                "crate_item[1]" to ItemEntry(
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
@@ -1790,11 +1817,19 @@ internal object WindowEntries {
                         ),
                     ),
                 ),
+                "crate_item[2]" to ItemEntry(
+                    slots = listOf(
+                        SlotRefEntry(
+                            area = SlotAreaEntry.CONTAINER,
+                            index = 30,
+                        ),
+                    ),
+                ),
                 "sample" to ItemEntry(
                     slots = listOf(
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
-                            index = 25,
+                            index = 26,
                         ),
                     ),
                 ),
@@ -1802,10 +1837,6 @@ internal object WindowEntries {
             collections = mapOf(
                 "goods" to CollectionEntry(
                     slots = listOf(
-                        SlotRefEntry(
-                            area = SlotAreaEntry.CONTAINER,
-                            index = 19,
-                        ),
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
                             index = 20,
@@ -1825,6 +1856,10 @@ internal object WindowEntries {
                         SlotRefEntry(
                             area = SlotAreaEntry.CONTAINER,
                             index = 24,
+                        ),
+                        SlotRefEntry(
+                            area = SlotAreaEntry.CONTAINER,
+                            index = 25,
                         ),
                     ),
                     action = true,

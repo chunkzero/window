@@ -244,7 +244,7 @@ export function region(opts: RegionOptions = {}): RegionElement {
     if (out.on_click !== undefined) {
         out.on_click = bound(
             out.on_click as ClickAction,
-            ["action", "builtin", "toggle", "selection"],
+            ["action", "builtin", "toggle", "selection", "link"],
             "region onClick",
         ).handle;
     }

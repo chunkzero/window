@@ -437,18 +437,21 @@ Notes:
   their section area, or the slots their parent box covers.
 - Slot _ownership_ and slot _routing_ are separate contracts. Exactly one active control fills any given slot:
   `regions.*.fill_slots` (defaulting to `regions.*.slots`), `items.*.slots`, `collections.*.slots`, and `inputs.*.slot`
-  must be disjoint. Independently, the `slots` of regions with an `action` must be disjoint, because a slot can only
-  route its clicks to one region. Regions, items, and collections in mutually exclusive switch cases are exempt from
-  both: two entries are exclusive when their case paths (the cases enclosing them, outermost first) pick different cases
-  of the same switch. A region over a slot an item, collection, or anvil input fills relies on the ownership/routing
-  split: it routes the slot while the other control fills it, and `fill_slots` leaves the slot out (it may be empty).
-  The runtime writes the hitbox into `fill_slots` of every active region and routes `slots`; a click on an action
-  collection's cell goes to the collection even when a region also routes that slot.
+  must be disjoint. Independently, the `slots` of regions with an `action` or `link` must be disjoint, because a slot
+  can only route its clicks to one region. Regions, items, and collections in mutually exclusive switch cases are exempt
+  from both: two entries are exclusive when their case paths (the cases enclosing them, outermost first) pick different
+  cases of the same switch. A region over a slot an item, collection, or anvil input fills relies on the
+  ownership/routing split: it routes the slot while the other control fills it, and `fill_slots` leaves the slot out (it
+  may be empty). The runtime writes the hitbox into `fill_slots` of every active region and routes `slots`; a click on
+  an action collection's cell goes to the collection even when a region also routes that slot.
 - `regions.*.action` names the handler a click runs. The runtime runs the handler bound to that id, else
   `default_action`; a region without `action` ignores clicks. Ids in the `window:` namespace (`window:close`) are
   runtime actions: codegen declares no member for them, and they always carry the same `default_action`, so they work
   unbound. A region's `action` is its entry name, so regions of the same action handle have one action each (`buy`,
   `buy~2`), all bound to the handle's member.
+- `regions.*.link`, only in dialogs and instead of `action`, names the binding that returns the http or https URL a
+  click opens. The client opens it itself: the runtime gives the cells of `slots` that URL as their click action, or no
+  click action while the binding returns none.
 - `regions.*.hitbox` is the item the runtime writes into the region's fill slots: `item_model` (default: the emitted
   invisible `{namespace}:gui/hitbox` model) and an optional `tooltip`. Without `hitbox` the slots stay empty. Instead of
   `tooltip`, `live_tooltip` names the binding that returns it, which regions can share; while it returns none the region
@@ -457,17 +460,17 @@ Notes:
 - `inputs` describes native inventory input metadata. It is currently valid only for `surface.container = "anvil"`;
   exactly one input owns container slot `0`, whose item name drives the vanilla edit field.
 - `handles` is optional metadata for codegen on windows and HUDs; runtimes ignore it. `kind` is `flag`, `toggle`,
-  `value`, `selection`, `text`, `sprite`, `tint`, `fraction`, `tooltip`, `items`, `collection`, `action`, `input`, or
-  `builtin`. `values` lists a value or selection's values or a tint's entries, `colors` a tint's color per entry,
-  `shape` an indexed handle's extents, `initial` a toggle's (`"true"`/`"false"`) or selection's initial value,
+  `value`, `selection`, `text`, `sprite`, `tint`, `fraction`, `tooltip`, `items`, `collection`, `action`, `link`,
+  `input`, or `builtin`. `values` lists a value or selection's values or a tint's entries, `colors` a tint's color per
+  entry, `shape` an indexed handle's extents, `initial` a toggle's (`"true"`/`"false"`) or selection's initial value,
   `selectable` whether a collection marks a selected cell, and `only` the sprites a sprite handle returns, which codegen
   generates as an enum of those `WindowSprite` constants. Each use names the entry it binds: a `slot`, `sprite_slot`,
   `item`, `collection`, `input`, `switch`, a region's `click`, the palette a `tint` handle picks from, the `bar` a
-  `fraction` handle fills, or a region's live `tooltip`. `at` is the index read from an indexed handle, and `value` the
-  value a condition compares with or a click sets. A use is keyed `{id}`, then `[{i}]` per index, `={value}` for a click
-  that sets a value, or `?{value}` for a condition, with `~2`, `~3`, … appended to later uses of the same key. Codegen
-  generates members only from handles and binds every use to its handle's member; an entry no handle uses gets no
-  member.
+  `fraction` handle fills, or a region's live `tooltip` or `link`. `at` is the index read from an indexed handle, and
+  `value` the value a condition compares with or a click sets. A use is keyed `{id}`, then `[{i}]` per index, `={value}`
+  for a click that sets a value, or `?{value}` for a condition, with `~2`, `~3`, … appended to later uses of the same
+  key. Codegen generates members only from handles and binds every use to its handle's member; an entry no handle uses
+  gets no member.
 - `switches` is optional on windows and HUDs. At most one case of a switch is active: the case whose `value` the
   switch's binding returns, or none until it is bound. A switch named in a case's `switches` is nested: it and
   everything in its cases are active only while that case is. A case lists only the entries directly inside it. The
@@ -557,9 +560,9 @@ A window whose `surface.kind` is `dialog` has a `surface.dialog`, and its slots 
 
 - Every text here advances by nothing, except `end`, which advances by exactly the width of the body's line. The client
   centers and wraps lines, so nothing else may move the cursor.
-- `hit` is invisible. The runtime sends it with the cell's click action and the tooltip of its stack, in the order of
-  `cells`: the client gives a click to the last one under the mouse. A cell without a stack gets none. `lead` holds the
-  spacers before it and must not carry the click, since the client finds spacers under the mouse too.
+- `hit` is invisible. The runtime sends it with the cell's click action, if any, and the tooltip of its stack, in the
+  order of `cells`: the client gives a click to the last one under the mouse. A cell without a stack gets none. `lead`
+  holds the spacers before it and must not carry the click, since the client finds spacers under the mouse too.
 - The scene's stack names each cell's item model in `custom_model_data.strings`, at the cell's index, and an empty
   string draws nothing. Its `profile` is the skin of every player head.
 - `count` places the stack's count, when above 1, ending `right` pixels from the start of the main line.

@@ -419,8 +419,8 @@ Every window is built from a few primitives, which the [`industrial`](#industria
 | `<Section of="container" \| "player" \| "hotbar">` | `section(kind)`               | slot grids; see [Slot sections](#slot-sections)                         |
 
 - A region without `width` and `height` fills its parent box and claims the slots the box covers; in a section it claims
-  its `span`/`at` area. Its `onClick` is an `action`, `selection.set(value)`, `toggle`, or `builtin`; without one it
-  only shows its `tooltip` and hitbox item.
+  its `span`/`at` area. Its `onClick` is an `action`, `selection.set(value)`, `toggle`, `builtin`, or in a dialog a
+  [`link`](#links); without one it only shows its `tooltip` and hitbox item.
 - `tooltip` is a title, `{ title, lines }`, or a [`tooltip` handle](#live-tooltips) for one that changes at runtime. Its
   text has the client's default font, or the [text font](#text-fonts) named by `tooltipFont` in the `text` of the window
   or of any container around the region: `text={{ tooltipFont: "runes" }}`. Parts that set a font keep it.
@@ -537,6 +537,32 @@ override fun offer(index: Int): Tooltip? =
   measure gets a copy of the tooltip box, also in the pack's text fonts.
 - A change sends the region's item again, and a dialog's page, as a live hover does.
 - Full-screen windows take only fixed tooltips.
+
+#### Links
+
+In a [dialog](#dialogs), a `link` handle as `onClick` makes a region or control open a web page that the server names:
+
+```tsx
+const store = link("store");
+
+<Box width={60} height={16} justify="center" align="center">
+  <Region onClick={store} tooltip="Opens the store" hover />
+  <Text>Store</Text>
+</Box>;
+```
+
+```kotlin
+override fun store(): String? = "https://example.com/store"
+```
+
+- The client first shows its own prompt with the address, and returns to the dialog after it. The server is not told of
+  the click, nor of the answer. Players can turn off the prompt, or all links, in the client's chat settings.
+- The URL must be http or https. Anything else, which would make the client drop the whole dialog, counts as none, and
+  the runtime warns once.
+- Without a URL, `null` or in Blood `.None`, there is nothing to click. The region keeps its hover and tooltip.
+- Items on the region open the page too.
+- With a `shape`, `store.at(i)` is a link of its own, and a `<Repeater onClick>` takes the handle itself.
+- Inventory windows and full-screen windows can't open web pages, so a link there is a build error.
 
 #### Live hovers
 
@@ -827,6 +853,7 @@ differs:
 - **Look of items**: counts are drawn, except in rows 0 to 16. There is no enchantment glint or durability bar, and what
   a model reads from its stack, such as dye, potion colors, or armor trims, shows its default. Player heads work, but
   all heads on a page show the skin of the first.
+- **Links**: a region or control can open a [web page](#links), without the server.
 - **Clicks**: only a plain click. Action handlers get no `Click`; right clicks, shift, and the scroll wheel never reach
   the server.
 - **Rows 17 to 26 take no clicks**, since the client leaves a gap there. Art and text may cross it; a region or an item
@@ -1053,6 +1080,7 @@ export const title = text("title");
 | `items(id)`                           | `<Items bind>`                                           | `protected abstract fun stack(): ItemStack?`                            |
 | `collection(id, { selectable? })`     | `<Collection bind>`                                      | `protected abstract val products: WindowCollection<ItemStack>`          |
 | `action(id)`                          | `onClick` of a region or control                         | `protected abstract fun onBuy(click: Click)`                            |
+| `link(id)`                            | `onClick` of a region or control in a dialog             | `protected abstract fun store(): String?`                               |
 | `input(id)`                           | `<Input bind>`                                           | `protected abstract fun onQueryChanged(value: String)`                  |
 | `builtin("window:close")`             | `onClick`; `Button close` is shorthand                   | none; the runtime closes the window                                     |
 

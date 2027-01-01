@@ -1,4 +1,16 @@
-import { action, collection, flag, fraction, input, items, selection, text, toggle, tooltip } from "plugin:window/bind";
+import {
+    action,
+    collection,
+    flag,
+    fraction,
+    input,
+    items,
+    link,
+    selection,
+    text,
+    toggle,
+    tooltip,
+} from "plugin:window/bind";
 
 export const category = selection("category", ["all", "tools", "food"]);
 export const affordable = toggle("affordable");
@@ -30,6 +42,8 @@ export const shelf = collection("shelf", { selectable: true });
 export const ready = toggle("ready");
 export const tally = text("tally");
 export const thing = items("thing");
+/** A web page about it, if there is one. */
+export const guide = link("guide");
 export const thingName = text("thing_name");
 export const about = text("about");
 export const needs = collection("needs");

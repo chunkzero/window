@@ -313,6 +313,12 @@ impl<'a> Painter<'a> {
         } else if !region.filled_slots().is_empty() {
             self.call(home.clone(), format!("d.item({filled}, bloodyhell.Stack {{}})"));
         }
+        if let Some(entry) = &region.link {
+            let (id, _, use_) = self.handles.find(HandleRole::Link, entry)?;
+            let url = element(&format!("v.{id}"), &use_.at);
+            let url = if use_.at.is_empty() { url } else { format!("{url} ?? .None") };
+            self.call(home.clone(), format!("d.link({}, {}, {url})", slots(&region.slots), string(entry)));
+        }
         if let Some(action) = &region.action {
             let click = if action == CLOSE_ACTION { None } else { self.handles.click(action)? };
             let click = match (click, &region.default_action) {
