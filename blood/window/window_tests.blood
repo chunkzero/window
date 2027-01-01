@@ -142,3 +142,93 @@ test "a list turns pages and scrolls, and follows a list that shrinks" {
     s.reveal(0, 7)
     assert s.start(7) == 0
 }
+
+/// Whether every list in there only holds compounds, as clients demand where text is read.
+priv fn holds_compounds(n: mc.Nbt) -> bool {
+    match n {
+        .Compound(es) => !es.any { e => !holds_compounds(e.1) },
+        .List(xs) => !xs.any { x => !(x is .Compound(_)) || !holds_compounds(x) },
+        _ => true,
+    }
+}
+
+priv fn dig(n: mc.Nbt, path: [str]) -> mc.Nbt {
+    let n = n.clone()
+    for key in path {
+        let next: mc.Nbt = match n {
+            .List(xs) => xs[(try std.num.parse_u64(key)).ok() ?? 0].clone(),
+            _ => if n.get_view(key) is .Some(v) { v.to_owned() } else { .Str("no $key") },
+        }
+        n = next
+    }
+    n
+}
+
+/// A dialog with a region in the top text, two cells for items, and a footer.
+priv fn dialog(stacks: [bloodyhell.Stack], note: str) -> Painted {
+    let models: Vec<str> = ["minecraft:stone", "s:gem"]
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog {
+        top: DialogBody { width: 400, end: "\n" }, main: DialogBody { width: 390, end: "|" }, scene: "s:scene", button: 150,
+        cells: [DialogCell { lead: "<", hit: "T", above: true }, DialogCell { hit: "A", models: models.clone(), count: .Some(DialogCount { right: 20, font: "s:y0" }) }, DialogCell { hit: "B", models }],
+    })
+    d.art("\u{e000}")
+    d.text(SLOT, 0xffffff, mc.Text { text: "a\n", extra: [mc.Text.of(note)] })
+    d.hitbox([.Window(0)], [mc.Text.of("Tip")])
+    d.press([.Window(0)], "tab")
+    d.cells([.Window(1), .Window(2)], stacks)
+    d.footer(4, "\u{e001}")
+    d.text(SLOT, 0xffffff, mc.Text.of("Leave"))
+    d.done()
+}
+
+priv fn page(p: Painted) -> Page { if p.screen is .Dialog(page) { page.clone() } else { Page { dialog: Dialog { top: DialogBody { width: 0, end: "" }, main: DialogBody { width: 0, end: "" }, cells: [] } } } }
+
+test "a dialog's page has its items, clicks and footer" {
+    let gem = bloodyhell.Stack.of(mc.item.PAPER, 12).with { x =>
+        x.model = .Some("s:gem")
+        x.name = .Some(mc.Text { text: "Gem", extra: [mc.Text.of(" of "), mc.Text.of("Light")] })
+        x.lore = [mc.Text.of("Shines")]
+    }
+    let p = dialog([gem], "b")
+    let n = page(p).nbt(p.title, p.items, 7)
+    let (top, scene, main) = (dig(n, ["body", "0", "contents", "extra"]), dig(n, ["body", "1", "item", "components"]), dig(n, ["body", "1", "description", "contents", "extra"]))
+    let (.List(above), .List(over)) = (top, main) else { return assert false }
+    assert dig(above[above.len() - 2], ["text"]) == .Str("T") && dig(above[above.len() - 1], ["text"]) == .Str("\n")
+    assert dig(above[above.len() - 3], ["text"]) == .Str("<") && above[above.len() - 3].get_view("click_event").is_none()
+    assert dig(above[above.len() - 2], ["click_event", "payload"]) == .Ints([7, 0]) && dig(above[above.len() - 2], ["hover_event", "components", "minecraft:lore"]) is .Str(_)
+    // The cell without a stack takes no clicks.
+    assert dig(over[1], ["text"]) == .Str("A") && dig(over[1], ["click_event", "payload"]) == .Ints([7, 1]) && dig(over[over.len() - 1], ["text"]) == .Str("|")
+    assert over.count { x => x.get_view("click_event").is_some() } == 1
+    assert dig(scene, ["minecraft:item_model"]) == .Str("s:scene") && dig(scene, ["minecraft:custom_model_data", "strings"]) == .List([.Str(""), .Str("s:gem"), .Str("")])
+    // Its count ends at 20, two letters further left than it would start.
+    assert dig(over[2], ["extra", "1", "text"]) == .Str("12") && dig(over[2], ["extra", "0", "text"]) == .Str(space(STEPS[..], 8))
+    assert dig(n, ["action", "action", "payload"]) == .Ints([7]) && dig(n, ["action", "width"]) == .Int(150)
+    let drawn = p.title.to_plain()
+    assert drawn.contains("\u{e000}") && !drawn.contains("\u{e001}") && !drawn.contains("Leave") && !drawn.contains("\n")
+    let footer = page(p).footer.to_plain()
+    assert footer.contains("\u{e001}") && footer.contains("Leave") && footer.contains(space(STEPS[..], 6))
+    for part in [dig(n, ["body", "0", "contents"]), dig(n, ["body", "1", "description", "contents"]), dig(n, ["action"]), dig(n, ["title"])] { assert holds_compounds(part) }
+}
+
+test "the shader can tell a dialog's letters from an inventory's" {
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, cells: [] })
+    d.hover("")
+    d.hover_text(TextSlot { x: 194, y: 80, width: 40, font: "s:y0" }, 0xffffff, mc.Text.of("a"))
+    assert d.hover.cursor == 4096 * 3584 + 6
+}
+
+test "a dialog doesn't show models that it wasn't built with" {
+    let g = page(dialog([bloodyhell.Stack.of(mc.item.STONE), bloodyhell.Stack.of(mc.item.DIAMOND)], ""))
+    assert g.models == ["", "minecraft:stone", ""] && g.missing == ["minecraft:diamond"]
+}
+
+test "tooltips in a dialog say what those of the stack would" {
+    let sword = bloodyhell.Stack.of(mc.item.DIAMOND_SWORD).with { x =>
+        x.enchantments = [bloodyhell.Enchanted { kind: mc.enchantment.SHARPNESS, level: 3 }]
+        x.hide = [mc.component.ATTRIBUTE_MODIFIERS]
+    }
+    let .Some(n) = tooltip_nbt(sword) else { return assert false }
+    assert dig(n, ["minecraft:enchantments", "minecraft:sharpness"]) == .Int(3)
+    assert dig(n, ["minecraft:tooltip_display", "hidden_components"]) == .List([.Str("minecraft:attribute_modifiers")])
+    assert tooltip_nbt(tooltip_item("s:hitbox", [], "")).is_none()
+}

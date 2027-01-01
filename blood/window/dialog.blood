@@ -1,0 +1,189 @@
+/// Windows drawn in the screen that Minecraft shows a server's dialogs in. Its first text draws what the title draws in an
+/// inventory, a single item draws all of the page's items, and the text over that takes the clicks. A cell of the window
+/// is a slot, `.Window` with its index.
+namespace window
+
+/// One of the two texts of a page.
+pub struct DialogBody { pub width: i32, pub end: str }
+
+/// Where a stack's count ends, and the font that places it.
+pub struct DialogCount { pub right: i32, pub font: str }
+
+pub struct DialogCell {
+    /// What comes before `hit`. Clicks would hit it too.
+    pub lead: str = ""
+    /// What is clicked and pointed at. It can't be seen.
+    pub hit: str
+    /// Whether it is in the first text.
+    pub above: bool = false
+    /// The item models it can show. None for a region.
+    pub models: Vec<str> = []
+    pub count: Option<DialogCount> = .None
+}
+
+pub struct Dialog {
+    pub top: DialogBody
+    pub main: DialogBody
+    /// The item model that draws every cell's item.
+    pub scene: str = ""
+    pub cells: Vec<DialogCell>
+    /// The width of the button that leaves.
+    pub button: i32 = 1
+}
+
+/// A dialog with what its cells hold.
+struct Page {
+    dialog: Dialog
+    footer: mc.Text = mc.Text {}
+    /// The model each cell shows, or nothing.
+    models: Vec<str> = []
+    counts: mc.Text = mc.Text {}
+    /// Models that cells hold but can't show.
+    missing: Vec<str> = []
+}
+
+/// The id of what clients send back, and the channel it reaches the game on.
+const DIALOG: str = "window:dialog"
+
+/// Vanilla's shadow of white text.
+const COUNT_SHADOW: u32 = 0xff3f3f3f
+
+pub fn Draw.dialog<P: Pack>(move pack: P, name: str, size: (i32, i32), origin: i32, move dialog: Dialog) -> Draw<P> {
+    Draw.on(pack, name, .Dialog(Page { dialog }), size, origin)
+}
+
+/// What is drawn from here on is on the button that leaves, whose label starts at `origin`.
+pub fn Draw.footer<P: Pack>(mut d: Draw<P>, origin: i32, art: str) {
+    d.painted.title = d.strip.text()
+    d.strip.runs.clear()
+    d.origin = origin
+    d.in_footer = true
+    d.art(art)
+}
+
+priv fn model_of(x: bloodyhell.Extra, item: mc.Item) -> str {
+    let model = x.model.clone() ?? (if x.without.contains(mc.component.ITEM_MODEL) { "" } else { item.name() })
+    if model.is_empty() || model.contains(":") { model } else { "minecraft:$model" }
+}
+
+/// Works out what the cells show.
+fn Page.fill<P: Pack>(mut g: Page, pack: P, items: Map<bloodyhell.Slot, bloodyhell.Stack>) {
+    let counts = Strip { base: ink(pack.font(), 0xffffff) }
+    for i in 0..g.dialog.cells.len() {
+        g.models.push("")
+        let .Some(x) = items.get_view(.Window(i.to_u32())) else { continue }
+        if x.is_empty() || g.dialog.cells[i].models.is_empty() { continue }
+        let model = model_of(x.more(), x.item)
+        if model.is_empty() { continue }
+        if !g.dialog.cells[i].models.contains(model) {
+            g.missing.push(model)
+            continue
+        }
+        g.models[i] = model
+        if x.count > 1 && g.dialog.cells[i].count is .Some(c) {
+            let (text, table, width) = ("${x.count}", pack.table(c.font), 0i32)
+            for digit in text.chars() { width += measure_char(pack.glyph(table, digit), false).advance }
+            counts.push(pack.space(c.right - width), counts.base.clone())
+            counts.push(text, Look { font: c.font.clone(), color: 0xffffff, shadow: COUNT_SHADOW })
+            counts.push(pack.space(-c.right), counts.base.clone())
+        }
+    }
+    g.counts = counts.text()
+}
+
+/// The page as the client reads it. What comes back from it names `session`.
+fn Page.nbt(g: Page, title: mc.Text, items: Map<bloodyhell.Slot, bloodyhell.Stack>, session: i32) -> mc.Nbt {
+    let (above, over): (Vec<mc.Nbt>, Vec<mc.Nbt>) = ([], [])
+    let head: Option<mc.Nbt> = .None
+    for i in 0..g.dialog.cells.len() {
+        let .Some(x) = items.get_view(.Window(i.to_u32())) else { continue }
+        if x.is_empty() { continue }
+        let (lead, hit) = (text_nbt(mc.Text.of(g.dialog.cells[i].lead)), g.dialog.cells[i].hit_nbt(x, [session, i.to_i32()]))
+        if g.dialog.cells[i].above {
+            above.push(lead)
+            above.push(hit)
+        } else {
+            over.push(lead)
+            over.push(hit)
+        }
+        if head.is_none() && !g.models[i].is_empty() && x.more().head is .Some(skin) { head = .Some(profile(skin)) }
+    }
+    if !g.counts.extra.is_empty() { over.push(text_nbt(g.counts)) }
+    let item: Vec<(str, mc.Nbt)> = [
+        ("minecraft:item_model", .Str(if g.dialog.scene.is_empty() { "minecraft:air" } else { g.dialog.scene.clone() })),
+        ("minecraft:custom_model_data", .Compound([("strings", .List([.Str(m.clone()) for m in g.models]))])),
+    ]
+    if head is .Some(profile) { item.push(("minecraft:profile", profile.clone())) }
+    // A notice has a button that Esc presses too, and nothing else below its bodies.
+    .Compound([
+        ("type", .Str("minecraft:notice")), ("title", text_nbt(mc.Text {})), ("pause", .Byte(0)), ("after_action", .Str("none")),
+        ("action", .Compound([("label", text_nbt(g.footer)), ("width", .Int(g.dialog.button)), ("action", answer("type", "minecraft:custom", [session]))])),
+        ("body", .List([
+            .Compound([("type", .Str("minecraft:plain_message")), ("width", .Int(g.dialog.top.width)), ("contents", g.dialog.top.nbt(title, above))]),
+            .Compound([
+                ("type", .Str("minecraft:item")), ("width", .Int(1)), ("height", .Int(1)), ("show_decorations", .Byte(0)), ("show_tooltip", .Byte(0)),
+                ("item", .Compound([("id", .Str("minecraft:paper")), ("count", .Int(1)), ("components", .Compound(item))])),
+                ("description", .Compound([("width", .Int(g.dialog.main.width)), ("contents", g.dialog.main.nbt(mc.Text { extra: [], ..title.clone() }, over))])),
+            ]),
+        ])),
+    ])
+}
+
+priv fn DialogBody.nbt(b: DialogBody, start: mc.Text, move more: Vec<mc.Nbt>) -> mc.Nbt {
+    more.push(text_nbt(mc.Text.of(b.end)))
+    let parts = [text_nbt(t) for t in start.extra]
+    parts.append_move(more)
+    let .Compound(all) = (mc.Text { extra: [], ..start.clone() }).to_nbt() else { return .Compound([("text", .Str("")), ("extra", .List(parts))]) }
+    let out = all.clone()
+    out.push(("extra", .List(parts)))
+    .Compound(out)
+}
+
+/// `cell` has the session, then the cell.
+priv fn DialogCell.hit_nbt(c: DialogCell, x: bloodyhell.Stack, cell: Vec<i32>) -> mc.Nbt {
+    let all: Vec<(str, mc.Nbt)> = [("text", .Str(c.hit.clone())), ("click_event", answer("action", "custom", cell))]
+    if tooltip_nbt(x) is .Some(components) {
+        // Clients show nothing for more than go in a slot. The tooltip doesn't tell the count anyway.
+        all.push(("hover_event", .Compound([("action", .Str("show_item")), ("id", .Str("minecraft:${x.item.name()}")), ("count", .Int(1)), ("components", components)])))
+    }
+    .Compound(all)
+}
+
+/// The client sends `what` back: the session, and the cell unless the player leaves.
+priv fn answer(key: str, kind: str, what: Vec<i32>) -> mc.Nbt {
+    .Compound([(key.clone(), .Str(kind.clone())), ("id", .Str(DIALOG)), ("payload", .Ints(what.clone()))])
+}
+
+priv fn profile(s: bloodyhell.Skin) -> mc.Nbt {
+    let skin: Vec<(str, mc.Nbt)> = [("name", .Str("textures")), ("value", .Str(s.textures.clone()))]
+    if !s.signature.is_empty() { skin.push(("signature", .Str(s.signature.clone()))) }
+    .Compound([("properties", .List([.Compound(skin)]))])
+}
+
+/// Passes what players do in dialogs on to the game's `on`, where `Windows.hear` takes it. Call it in `java.Tap.incoming`
+/// with every packet and return what it returns.
+pub fn tap<G: bloodyhell.Game>(mut g: G, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: java.wire.client.Any) -> bloodyhell.Reply {
+    let .CustomClickAction(a) = p else { return .Allow }
+    if a.id != DIALOG { return .Allow }
+    let data = std.bytes.Bytes.new()
+    mc.put_nbt(mut data, a.payload)
+    let _ = g.on(mut s, .Message { player, channel: DIALOG, data: data.into_vec() })
+    .Deny
+}
+
+/// The session and the cell of an answer. No cell means that the player leaves.
+fn read_answer(data: [u8]) -> Option<(i32, Option<u32>)> {
+    let r = std.bytes.Reader.new(data)
+    let .Ints(what) = mc.get_nbt(mut r)? else { return .None }
+    match what.len() {
+        1 => .Some((what[0], .None)),
+        2 if what[1] >= 0 => .Some((what[0], .Some(what[1].to_u32()))),
+        _ => .None,
+    }
+}
+
+fn send<P: java.wire.server.Packet>(mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: P) {
+    let o = std.bytes.Bytes.new()
+    p.encode(mut o)
+    s.post([player], .Raw { edition: .Java, bytes: o.into_vec() })
+}

@@ -19,16 +19,29 @@ pub enum Heard<A> {
     Other
     /// It was, but nothing the game has to know. Deny it.
     Quiet
-    /// A player did something. Deny the event. `click` is how they clicked, if they did.
+    /// A player did something. Deny the event. `click` is how they clicked, if they did. Dialogs only know `.Left`.
     Act { player: bloodyhell.EntityId, act: A, click: Option<bloodyhell.Click> }
 }
 
 /// Which windows are open. Keep it in the game's state: it is plain data and survives a reload.
-pub struct Windows { open: Map<bloodyhell.EntityId, Open> = Map.new() }
+pub struct Windows {
+    open: Map<bloodyhell.EntityId, Open> = Map.new()
+    /// How many dialogs were opened. What a client says about an earlier one can so be told apart.
+    dialogs: i32 = 0
+    /// Mistakes in what the game showed, each once. Other than release builds also print them.
+    pub warnings: Vec<str> = []
+}
+
+/// Where a window is open.
+priv enum Place {
+    Inventory(bloodyhell.InventoryId)
+    /// `page` is a hash of what was last sent, and `epoch` tells when the player was put somewhere else, which closes it.
+    Dialog { session: i32, page: u64, epoch: u32 }
+}
 
 priv struct Open {
     name: str
-    inventory: bloodyhell.InventoryId
+    place: Place
     presses: Map<bloodyhell.Slot, Press>
     field: Option<Field>
     /// What the text field says, as far as known.
@@ -47,28 +60,34 @@ pub fn can_see(s: bloodyhell.Server, player: bloodyhell.EntityId) -> bool { s.pl
 pub fn Windows.show<V: View>(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, view: V) -> bool {
     if !can_see(s, player) { return false }
     let p = view.paint()
-    if w.find(s, player) is .Some(old) && old.name == p.name && s.inventories.get_view(old.inventory) is .Some(i) && i.kind == p.kind {
-        w.update(mut s, player, p, old, i.title != p.title)
-        return true
+    match p.screen {
+        .Inventory(kind) => w.show_inventory(mut s, player, p, kind),
+        .Dialog(page) => w.show_dialog(mut s, player, p, page),
     }
-    let inventory = s.add_inventory(p.kind, p.title)
+    true
+}
+
+priv fn Windows.show_inventory(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted, kind: mc.Menu) {
+    if w.find(s, player) is .Some(old) && old.name == p.name && old.place is .Inventory(id) && s.inventories.get_view(id) is .Some(i) && i.kind == kind {
+        return w.update(mut s, player, p, old, id, i.title != p.title)
+    }
+    let inventory = s.add_inventory(kind, p.title)
     let slots = if s.inventories.get_view(inventory) is .Some(i) { i.slots.len().to_u32() } else { 0 }
     for i in 0..slots { if p.items.get_view(.Window(i)) is .Some(x) { s.set_item(inventory, i, x) } }
     if p.field is .Some(f) { s.set_item(inventory, f.slot, f.item(f.text, 0)) }
     let old = w.open.remove(player)
     s.open(player, inventory)
-    if old is .Some(o) { s.remove_inventory(o.inventory) }
+    if old is .Some(o) && o.place is .Inventory(id) { s.remove_inventory(id) }
     let lease = lay(mut s, player, if old is .Some(o) { o.lease.clone() } else { .None }, p.items)
-    w.open.insert(player, Open { name: p.name.clone(), inventory, lease, presses: p.presses.clone(), field: p.field.clone(), typed: if p.field is .Some(f) { f.text.clone() } else { "" } })
-    true
+    w.open.insert(player, Open { name: p.name.clone(), place: .Inventory(inventory), lease, presses: p.presses.clone(), field: p.field.clone(), typed: if p.field is .Some(f) { f.text.clone() } else { "" } })
 }
 
-priv fn Windows.update(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted, old: Open, retitled: bool) {
-    let had: Vec<bloodyhell.Stack> = if s.inventories.get_view(old.inventory) is .Some(i) { i.slots.clone() } else { [] }
+priv fn Windows.update(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted, old: Open, inventory: bloodyhell.InventoryId, retitled: bool) {
+    let had: Vec<bloodyhell.Stack> = if s.inventories.get_view(inventory) is .Some(i) { i.slots.clone() } else { [] }
     for i in 0..had.len() {
         if p.field is .Some(f) && f.slot.to_u64() == i { continue }
         let now = p.items.get_cloned(.Window(i.to_u32())) ?? bloodyhell.Stack {}
-        if now != had[i] { s.set_item(old.inventory, i.to_u32(), now) }
+        if now != had[i] { s.set_item(inventory, i.to_u32(), now) }
     }
     let lease = lay(mut s, player, old.lease, p.items)
     let (seed, typed) = (old.seed, old.typed.clone())
@@ -78,17 +97,65 @@ priv fn Windows.update(mut w: Windows, mut s: bloodyhell.Server, player: bloodyh
         // A new title opens it again, which empties the field.
         if refilled || retitled {
             seed += 1
-            s.set_item(old.inventory, f.slot, f.item(typed, seed))
+            s.set_item(inventory, f.slot, f.item(typed, seed))
         }
     }
-    if retitled { s.set_title(old.inventory, p.title) }
-    w.open.insert(player, Open { name: old.name.clone(), inventory: old.inventory, presses: p.presses.clone(), field: p.field.clone(), typed, seed, lease })
+    if retitled { s.set_title(inventory, p.title) }
+    w.open.insert(player, Open { name: old.name.clone(), place: .Inventory(inventory), presses: p.presses.clone(), field: p.field.clone(), typed, seed, lease })
+}
+
+priv fn Windows.show_dialog(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, p: Painted, page: Page) {
+    for model in page.missing {
+        let warning = "window: the dialog `${p.name}` can't show the item model $model, which its `models` don't list"
+        if w.warnings.contains(warning) { continue }
+        w.warnings.push(dbg(warning))
+    }
+    let (session, last): (i32, Option<u64>) = (w.dialogs, .None)
+    if w.find(s, player) is .Some(o) && o.name == p.name && o.place is .Dialog { session: own, page: sent, .. } {
+        session = own
+        last = .Some(sent)
+    } else {
+        w.dialogs = w.dialogs.wrapping_add(1)
+        session = w.dialogs
+        // Otherwise leaving the dialog would lead back to what was open.
+        let old = w.open.remove(player)
+        if old is .Some(o) && o.place is .Inventory(id) { s.remove_inventory(id) }
+        s.close(player)
+        if s.players.get_view(player) is .Some(x) && x.form.is_some() { s.close_form(player) }
+        if old is .Some(o) && o.lease is .Some(l) { l.give_back(mut s, player) }
+        if !(old is .Some(o) && o.place is .Dialog { .. }) { put_away(mut s, player) }
+    }
+    let packet = java.wire.server.ShowDialog { dialog: .Inline(page.nbt(p.title, p.items, session)) }
+    let bytes = std.bytes.Bytes.new()
+    packet.put(mut bytes)
+    let hash = std.hash.Xxh64.new(0)
+    hash.update(bytes)
+    let now = hash.finish()
+    if last != .Some(now) { send(mut s, player, packet) }
+    let epoch = if s.entities.get_view(player) is .Some(e) { e.epoch } else { 0 }
+    w.open.insert(player, Open { name: p.name.clone(), place: .Dialog { session, page: now, epoch }, presses: p.presses.clone(), field: .None, lease: .None })
+}
+
+/// Closes the player's own inventory, of which the server isn't told, and gives back what they held or were crafting with.
+priv fn put_away(mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    send(mut s, player, java.wire.server.ContainerClose { container: 0 })
+    for index in [bloodyhell.CURSOR, bloodyhell.CRAFTING, bloodyhell.CRAFTING + 1, bloodyhell.CRAFTING + 2, bloodyhell.CRAFTING + 3] {
+        let x = s.stack_at(player, .Own(index)).clone()
+        if x.is_empty() { continue }
+        let kept = s.give(.Player(player), x, x.count.to_u32())
+        s.set_slot(player, index, x.counted(x.count - kept.to_u8()))
+    }
 }
 
 /// The window a player has open, unless something else took its place.
 priv fn Windows.find(w: Windows, s: bloodyhell.Server, player: bloodyhell.EntityId) -> Option<Open> {
     let o = w.open.get_cloned(player)?
-    if s.players.get_view(player) is .Some(p) && p.open == .Some(o.inventory) { .Some(o) } else { .None }
+    let p = s.players.get_view(player)?
+    let open = match o.place {
+        .Inventory(id) => p.open == .Some(id),
+        .Dialog { epoch, .. } => p.open.is_none() && p.form.is_none() && !p.suspended && s.entities.get_view(player) is .Some(e) && e.epoch == epoch && !e.life.dead,
+    }
+    if open { .Some(o) } else { .None }
 }
 
 /// Whether this window is open: `g.windows.is_showing<ui.Shop>(s, player)`.
@@ -98,8 +165,13 @@ pub fn Windows.is_showing<V: View>(w: Windows, s: bloodyhell.Server, player: blo
 
 /// Closes the window a player has open. The game isn't told.
 pub fn Windows.close(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId) {
+    let shown = w.find(s, player).is_some()
     let .Some(o) = w.open.remove(player) else { return }
-    s.remove_inventory(o.inventory)
+    match o.place {
+        .Inventory(id) => s.remove_inventory(id),
+        // It closes any screen, and so must not close what took the dialog's place.
+        .Dialog { .. } => if shown { send(mut s, player, java.wire.server.ContainerClose { container: 0 }) },
+    }
     if o.lease is .Some(l) { l.give_back(mut s, player) }
 }
 
@@ -126,10 +198,16 @@ pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyh
             let .Some(o) = w.find(s, player) else { return .Other }
             // Keys that drop or swap items also come from players who haven't seen the window yet.
             if !(click is .Left { .. } || click is .Right { .. } || click is .Shift { .. }) { return .Quiet }
-            let .Some(p) = o.presses.get_view(at) else { return .Quiet }
-            if p.action != "window:close" { return heard(player, A.read(o.name, p.action, p.at, ""), .Some(click.clone())) }
-            w.close(mut s, player)
-            heard(player, A.read(o.name, "window:closed", 0, ""), .None)
+            w.press(mut s, player, o, at, click)
+        }
+        // From `tap`.
+        .Message { player, channel, data } if channel == DIALOG => {
+            w.tidy(mut s, player)
+            let (.Some(o), .Some((session, cell))) = (w.find(s, player), read_answer(data)) else { return .Quiet }
+            if !(o.place is .Dialog { session: own, .. } && own == session) { return .Quiet }
+            if cell is .Some(i) { return w.press(mut s, player, o, .Window(i), .Left { at: .Window(i) }) }
+            // Only Esc closes the screen by itself, and a page that was on its way would open it again, so it is closed too.
+            w.left(mut s, player, o)
         }
         .Input { player, input, .. } => {
             w.tidy(mut s, player)
@@ -143,9 +221,8 @@ pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyh
         }
         .Close { player, inventory } => {
             let .Some(o) = w.open.get_cloned(player) else { return .Other }
-            if o.inventory != inventory { return .Other }
-            w.close(mut s, player)
-            heard(player, A.read(o.name, "window:closed", 0, ""), .None)
+            if !(o.place is .Inventory(id) && id == inventory) { return .Other }
+            w.left(mut s, player, o)
         }
         .Tick => {
             for id in w.open.keys() { w.tidy(mut s, id) }
@@ -162,6 +239,18 @@ pub fn Windows.hear<A: Act>(mut w: Windows, mut s: bloodyhell.Server, e: bloodyh
         }
         _ => .Other,
     }
+}
+
+priv fn Windows.press<A: Act>(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, o: Open, at: bloodyhell.Slot, click: bloodyhell.Click) -> Heard<A> {
+    let .Some(p) = o.presses.get_view(at) else { return .Quiet }
+    if p.action == "window:close" { return w.left(mut s, player, o) }
+    heard(player, A.read(o.name, p.action, p.at, ""), .Some(click.clone()))
+}
+
+/// The player closed it.
+priv fn Windows.left<A: Act>(mut w: Windows, mut s: bloodyhell.Server, player: bloodyhell.EntityId, o: Open) -> Heard<A> {
+    w.close(mut s, player)
+    heard(player, A.read(o.name, "window:closed", 0, ""), .None)
 }
 
 priv fn heard<A>(player: bloodyhell.EntityId, move act: Option<A>, move click: Option<bloodyhell.Click>) -> Heard<A> {

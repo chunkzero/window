@@ -10,10 +10,13 @@ struct Press { action: str, at: u32 }
 @derive(Eq)
 struct Field { slot: u32, action: str, text: str, model: str }
 
+/// What a window is drawn in.
+enum Screen { Inventory(mc.Menu), Dialog(Page) }
+
 /// A drawn window.
 pub struct Painted {
     name: str
-    kind: mc.Menu
+    screen: Screen
     title: mc.Text
     /// What lies in slots. An empty stack hides what the player has there.
     items: Map<bloodyhell.Slot, bloodyhell.Stack>
@@ -48,21 +51,34 @@ pub struct Draw<P> {
     strip: Strip
     hover: HoverLine = HoverLine {}
     painted: Painted
+    in_footer: bool = false
 }
 
 /// The look of art and spacers.
 fn ink(font: str, color: u32) -> Look { Look { font: font.clone(), color } }
 
 /// `size` is that of the window's texture, and `origin` where its title starts.
-pub fn Draw.new<P: Pack>(move pack: P, name: str, kind: mc.Menu, size: (i32, i32), origin: i32) -> Draw<P> {
+pub fn Draw.new<P: Pack>(move pack: P, name: str, kind: mc.Menu, size: (i32, i32), origin: i32) -> Draw<P> { Draw.on(pack, name, .Inventory(kind), size, origin) }
+
+fn Draw.on<P: Pack>(move pack: P, name: str, move screen: Screen, size: (i32, i32), origin: i32) -> Draw<P> {
     let base = ink(pack.font(), 0xffffff)
-    let painted = Painted { name: name.clone(), kind, title: mc.Text {}, items: Map.new(), presses: Map.new(), field: .None }
+    let painted = Painted { name: name.clone(), screen, title: mc.Text {}, items: Map.new(), presses: Map.new(), field: .None }
     Draw { pack, origin, middle: (size.0 / 2, size.1 / 2), strip: Strip { base }, painted }
 }
 
-pub fn Draw.done<P>(move d: Draw<P>) -> Painted {
-    let title = d.strip.text()
-    Painted { title, ..d.painted }
+pub fn Draw.done<P: Pack>(move d: Draw<P>) -> Painted {
+    let p = d.painted
+    let text = d.strip.text()
+    if !d.in_footer { p.title = text.clone() }
+    if p.screen is .Dialog(page) {
+        let page = page.clone()
+        if d.in_footer { page.footer = text }
+        page.fill(d.pack, p.items)
+        // A line break would move all that follows.
+        for part in mut p.title.extra { part.text = part.text.replace("\n", " ") }
+        p.screen = .Dialog(page)
+    }
+    p
 }
 
 /// Art that leaves the cursor where it was.
