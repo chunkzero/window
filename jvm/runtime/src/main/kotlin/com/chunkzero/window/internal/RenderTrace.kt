@@ -22,7 +22,11 @@ internal fun RenderedSegment.sourced(source: String?): RenderedSegment =
 internal data class ComposedRender(
     val component: Component,
     val layers: List<RenderLayerTrace>,
-)
+) {
+    /** This title, traced with the layers of [footer], if any, after its own. */
+    fun tracedWith(footer: ComposedRender?): ComposedRender =
+        if (footer == null) this else copy(layers = layers + footer.layers)
+}
 
 /**
  * Trace for a net-zero text slot [placed] with its first line styled as [styled], with the cursor at [cursor] before

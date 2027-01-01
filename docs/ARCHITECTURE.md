@@ -66,6 +66,14 @@ Opening a container the server refuses to show (cancelled or redirected) throws 
 `WindowHost.open` with nothing registered (a redirect has already replaced the current container, which reported
 `onClose`), and the failed `WindowView.open()` still consumes the view.
 
+`WindowHost.openDialog` opens a window laid out in a `<Dialog>`, under the same contract. Its cells are the container
+slots of the returned `OpenDialog<I>`, so item ownership and click routing are those of an inventory window. A dialog is
+one page that the client replaces as a whole: the runtime gives the host a title, a footer, and a stack per cell, and
+`DialogLayout.compose` turns them into the texts of the page's two bodies. The Minestom host sends the page at the end
+of each tick in which it changed. Each click carries a random number naming the session, so clicks of other sessions do
+nothing. Escape and the footer both run the page's exit action, which the server cannot tell apart; it always answers
+with a close, which also takes away a page that crossed with Escape.
+
 Hosts hold no runtime state. `MinestomHost(player)` is a cheap wrapper that compares equal for the same player.
 
 `window-host-testkit` holds the shared behaviour tests. Implement `HostFixture<I>` for a fresh player on a headless

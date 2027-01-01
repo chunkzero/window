@@ -14,8 +14,8 @@ internal class DynamicSlots(
     private val slots: Map<String, SlotEntry>,
     /** Captures state reads per slot; `null` for surfaces that render without reactivity. */
     private val reactivity: Reactivity?,
-    private val renderSlot: (semanticId: String, slot: SlotEntry, content: Component) -> RenderedSegment?,
-    private val emptySlot: (semanticId: String, slot: SlotEntry) -> RenderedSegment,
+    private val renderSlot: (name: String, semanticId: String, slot: SlotEntry, content: Component) -> RenderedSegment?,
+    private val emptySlot: (name: String, semanticId: String, slot: SlotEntry) -> RenderedSegment,
 ) {
     /** Slots without a static `text` label. */
     val names: Set<String> = slots.filterValues { it.text == null }.keys
@@ -66,7 +66,7 @@ internal class DynamicSlots(
     /** Renders static label [name]; `null` for a dynamic slot or a label that draws nothing. */
     fun label(name: String): RenderedSegment? {
         val slot = slots.getValue(name)
-        return slot.text?.let { renderSlot(semanticId(name), slot, Component.text(it)) }
+        return slot.text?.let { renderSlot(name, semanticId(name), slot, Component.text(it)) }
     }
 
     /** The slots, static labels included, that take their color from [tint]. */
@@ -88,6 +88,6 @@ internal class DynamicSlots(
     ): RenderedSegment {
         val slot = slots.getValue(name)
         val id = semanticId(name)
-        return renderSlot(id, slot, content) ?: emptySlot(id, slot)
+        return renderSlot(name, id, slot, content) ?: emptySlot(name, id, slot)
     }
 }

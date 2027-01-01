@@ -29,8 +29,8 @@ internal class HudLayers(
             ownerName,
             entry.slots,
             reactivity,
-            { id, slot, content -> composer.renderSlot(id, slot, content, tints.value(slot.tint)) },
-        ) { id, slot ->
+            { _, id, slot, content -> composer.renderSlot(id, slot, content, tints.value(slot.tint)) },
+        ) { _, id, slot ->
             emptySegment(
                 id,
                 RenderLayerKind.HUD_TEXT,
