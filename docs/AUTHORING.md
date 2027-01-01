@@ -1700,3 +1700,14 @@ New since `0.1.0-alpha.1`:
 - [Dialogs](#dialogs), and [generated Blood](BLOOD.md) for bloodyhell servers.
 
 A custom `WindowHost` now also implements `openDialog`.
+
+New since `0.1.0-alpha.2`:
+
+- Regenerate packs and bindings together, since definitions and generated code from alpha.2 no longer load.
+- A dialog's `<Header>` draws its [title](#dialogs).
+- [Live tooltips](#live-tooltips) are set by the server. `tooltipFont` sets the font of fixed ones, and the tooltip box
+  drawn over a hover now has the pack's own look.
+- [Links](#links) open a web page from a region or button of a dialog.
+
+A custom `WindowHost` now also takes a `header` in `openDialog` and implements `changeTooltip`, and its `OpenDialog`
+implements `setHeader` and `setLinks`.
