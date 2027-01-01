@@ -1608,3 +1608,14 @@ Also new since `0.1.0-alpha.0`:
 
 A `WindowHost` written for an earlier nightly now also provides the player's `locale`, and calls its container
 listener's `onSettingsChange` when the player changes their language.
+
+New since `0.1.0-alpha.1`:
+
+- `<Window>` is now `<Inventory>`, and `WindowProps` is `InventoryProps`, in both `plugin:window/ui` and
+  `plugin:window/theme/industrial`. Industrial's `inventory={false}` is `playerInventory={false}`.
+- The hosts are for Minecraft 26.4.1. Set `pack.format` to 104 and rebuild; a pack with core shaders that also serves
+  26.2 clients needs a second build.
+- The Multistom host and `kotlin.target: "multistom"` are gone. Move to upstream Minestom and `"minestom"`.
+- [Dialogs](#dialogs), and [generated Blood](BLOOD.md) for bloodyhell servers.
+
+A custom `WindowHost` now also implements `openDialog`.
