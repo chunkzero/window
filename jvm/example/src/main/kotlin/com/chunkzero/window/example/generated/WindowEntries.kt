@@ -1524,6 +1524,9 @@ internal object WindowEntries {
                         ),
                     ),
                     source = "region `region~5`",
+                    hover = HoverEntry(
+                        text = "\uF43D\uDB80\uDC05\uDB80\uDC07\uDB80\uDC0A",
+                    ),
                 ),
                 "sealed~4" to RegionEntry(
                     x = 287,

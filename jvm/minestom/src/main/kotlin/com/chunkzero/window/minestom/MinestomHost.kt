@@ -3,6 +3,7 @@ package com.chunkzero.window.minestom
 import com.chunkzero.window.host.ContainerKind
 import com.chunkzero.window.host.ContainerListener
 import com.chunkzero.window.host.DialogLayout
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.OpenContainer
 import com.chunkzero.window.host.OpenDialog
 import com.chunkzero.window.host.WindowHost
@@ -10,6 +11,7 @@ import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.minestom.internal.MinestomContainer
 import com.chunkzero.window.minestom.internal.MinestomDialog
 import com.chunkzero.window.minestom.internal.itemStack
+import com.chunkzero.window.minestom.internal.withTooltip
 import net.kyori.adventure.text.Component
 import net.minestom.server.entity.Player
 import net.minestom.server.item.ItemStack
@@ -41,6 +43,11 @@ public class MinestomHost(
     ): OpenDialog<ItemStack> = MinestomDialog.open(player, layout, title, footer, listener)
 
     override fun item(item: WindowItem): ItemStack = itemStack(item)
+
+    override fun changeTooltip(
+        item: ItemStack,
+        change: (ItemTooltip) -> ItemTooltip,
+    ): ItemStack = item.withTooltip(change)
 
     override fun scheduleNextTick(task: Runnable) {
         player.scheduler().scheduleNextTick(task)

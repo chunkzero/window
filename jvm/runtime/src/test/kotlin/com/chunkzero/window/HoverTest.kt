@@ -1,5 +1,6 @@
 package com.chunkzero.window
 
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.internal.HoverFonts
 import com.chunkzero.window.internal.HoverLine
@@ -7,10 +8,15 @@ import com.chunkzero.window.internal.hasStaticTitle
 import com.chunkzero.window.manifest.Align
 import com.chunkzero.window.manifest.ArtEntry
 import com.chunkzero.window.manifest.BarEntry
+import com.chunkzero.window.manifest.DialogBodyEntry
+import com.chunkzero.window.manifest.DialogCellEntry
+import com.chunkzero.window.manifest.DialogEntry
 import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.HoverEntry
+import com.chunkzero.window.manifest.ItemEntry
 import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
+import com.chunkzero.window.manifest.SurfaceEntry
 import com.chunkzero.window.manifest.SwitchCaseEntry
 import com.chunkzero.window.manifest.SwitchEntry
 import com.chunkzero.window.manifest.TooltipEntry
@@ -199,6 +205,53 @@ private fun show(
 }
 
 private fun mini(text: String): Component = MiniMessage.miniMessage().deserialize(text)
+
+/** As [manifest], with an item in slot 1 on region "buy", either in a dialog or in a container. */
+private fun withItem(dialog: Boolean): WindowManifest {
+    val manifest = manifest(layers = listOf(LayerEntry(LayerKind.SLOT, "stock"), LayerEntry(LayerKind.SWITCH, "owned")))
+    val window = manifest.windows.getValue("w")
+    val cell = DialogCellEntry(0, 0, 18, 18, "", "x", above = false)
+    val entry = DialogEntry(DialogBodyEntry(400, ""), DialogBodyEntry(390, ""), cells = listOf(cell, cell))
+    val buy = window.regions.getValue("buy")
+    val slots = listOf(TestManifests.containerSlot(0), TestManifests.containerSlot(1))
+    return manifest.copy(
+        windows =
+            mapOf(
+                "w" to
+                    window.copy(
+                        surface =
+                            if (dialog) {
+                                SurfaceEntry("dialog", "dialog", listOf(388, 170), listOf(-1, 4), entry)
+                            } else {
+                                window.surface
+                            },
+                        regions = mapOf("buy" to buy.copy(slots = slots, fillSlots = slots.take(1))),
+                        items = mapOf("gem" to ItemEntry(slots.drop(1))),
+                    ),
+            ),
+    )
+}
+
+private class GemView(
+    host: FakeHost,
+    dialog: Boolean = true,
+    gem: ItemTooltip? = GEM,
+) : TestView(withItem(dialog), host) {
+    var gem by state(gem)
+    var stock by state("a")
+
+    override fun WindowScope<Any>.bind() {
+        slot("stock") { Component.text(stock) }
+        switch("owned") { "no" }
+        item("gem") { gem }
+    }
+}
+
+private val GEM = ItemTooltip(Tooltip(Component.text("Gem"), listOf(Component.text("Shines"))), null, hasMore = false)
+
+private fun FakeHost.gem() = container.items[SlotRef(SlotArea.CONTAINER, 1)] as ItemTooltip?
+
+private fun ItemTooltip.lines(): List<Line> = text!!.let { listOf(it.title) + it.lines }.map(::Line)
 
 class HoverTest :
     StringSpec({
@@ -398,6 +451,72 @@ class HoverTest :
                 .single()
                 .text
                 .joinToString("") { it.char } shouldBe "many"
+        }
+
+        "an item on a dialog's region shows the region's hover before its own tooltip" {
+            val host = FakeHost()
+            val view = GemView(host)
+            view.open()
+
+            val (title, lore) = host.gem()!!.lines()
+            title.art.map { (glyph) -> glyph } shouldContainExactly listOf(FRAME)
+            title.text.map { it.char } shouldContainExactly listOf("a")
+            title.plain shouldContainExactly listOf(0 to "Gem")
+            lore.plain shouldContainExactly listOf(0 to "Shines")
+            listOf(title.box, lore.box).distinct() shouldContainExactly listOf(-4 to 36)
+
+            view.stock = "b"
+            host.scheduler.runAll()
+            host
+                .gem()!!
+                .lines()
+                .first()
+                .text
+                .map { it.char } shouldContainExactly listOf("b")
+
+            view.gem = null
+            host.scheduler.runAll()
+            view.stock = "a"
+            host.scheduler.runAll()
+            host.gem() shouldBe null
+        }
+
+        "an item whose whole tooltip the server cannot know gets no copy of its box" {
+            val styled = Key.key("test", "style")
+            val translated = Tooltip(Component.translatable("item.minecraft.paper"))
+            for (gem in listOf(GEM.copy(hasMore = true), GEM.copy(style = styled), GEM.copy(text = translated))) {
+                val host = FakeHost()
+                GemView(host, gem = gem).open()
+
+                val shown = host.gem()!!
+                shown.style shouldBe gem.style
+                val hover =
+                    Line(
+                        shown.text!!
+                            .title
+                            .children()
+                            .first(),
+                    )
+                hover.box shouldBe null
+                hover.text.size shouldBe 1
+            }
+        }
+
+        "an item without a tooltip on a dialog's region shows only the hover" {
+            val host = FakeHost()
+            GemView(host, gem = GEM.copy(text = null)).open()
+
+            host.gem()!!.style!!.asString() shouldBe "window:hover"
+            val line = host.gem()!!.lines().single()
+            line.art.size shouldBe 1
+            line.box shouldBe null
+        }
+
+        "an item on a container's region keeps its tooltip" {
+            val host = FakeHost()
+            GemView(host, dialog = false).open()
+
+            host.gem() shouldBe GEM
         }
 
         "hovers in a switch case leave the title static" {

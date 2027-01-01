@@ -485,8 +485,8 @@ const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
   texture serves hovers of several colors. The color is baked into the pack at build time; a `tint(...)` handle is a
   type error and a build error. The white outline takes no tint; tint art instead.
 - The hover is drawn with the region's hitbox item, so a region with a hover and no tooltip still fills its slots; its
-  tooltip box is hidden. Slots where an `<Items>` or `<Collection>` shows a stack show that stack's tooltip and no
-  hover.
+  tooltip box is hidden. In an inventory window, slots where an `<Items>` or `<Collection>` shows a stack show that
+  stack's tooltip and no hover.
 - An outline or hover art is at most 256 px wide and 254 px tall, and starts within 2048 px of the GUI's center; a
   region outside those limits fails the build until its art is resized or its `hover` is `false`.
 - The outline's color and thickness are fixed; use art for anything else. A [preview](#previews) draws hovers with
@@ -780,6 +780,10 @@ differs:
   stack's `item_model`, which is its item's id unless the server sets another. A stack with any other model leaves its
   cell empty, and the runtime warns once. Definitions come from the pack or from [`clientAssets`](#plugin-options). A
   `<Repeater item>` takes `models` too.
+- **Hover of items**: an item on a region with a [hover](#hover) shows that hover too, with the item's own tooltip. The
+  tooltip is drawn over the hover when it is only a name and lore that the server can measure; the hover shows through
+  any other, such as one with enchantments, attributes, or an untranslated name. An item without a custom name is called
+  what its type is, so name potions, written books, and player heads yourself.
 - **Look of items**: counts are drawn, except in rows 0 to 16. There is no enchantment glint or durability bar, and what
   a model reads from its stack, such as dye, potion colors, or armor trims, shows its default. Player heads work, but
   all heads on a page show the skin of the first.

@@ -2,6 +2,7 @@ package com.chunkzero.window.internal
 
 import com.chunkzero.window.Tooltip
 import com.chunkzero.window.WindowDefinition
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
@@ -63,6 +64,12 @@ internal class WindowHovers(
         model: Key,
         tooltip: Tooltip?,
     ): WindowItem.Hitbox = definition.hovers.hitbox(name, model, tooltip, locale(), bindings, texts::get)
+
+    /** The [tooltip] of an item that lies on region [name], with the region's hover as it is now. */
+    fun itemTooltip(
+        name: String,
+        tooltip: ItemTooltip,
+    ): ItemTooltip = definition.hovers.itemTooltip(name, tooltip, locale(), bindings, texts::get)
 
     private fun keys(layer: LayerEntry): List<RenderKey> =
         when (layer.kind) {

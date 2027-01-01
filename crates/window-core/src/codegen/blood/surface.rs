@@ -276,6 +276,13 @@ impl<'a> Painter<'a> {
             for layer in &hover.layers {
                 self.layer(layer, scene, true)?;
             }
+            if scene.window.is_some_and(|(window, _)| window.surface.dialog.is_some()) {
+                let filled = region.filled_slots();
+                let items: Vec<_> = region.slots.iter().filter(|slot| !filled.contains(slot)).copied().collect();
+                if !items.is_empty() {
+                    self.call(home.clone(), format!("d.hovered_items({})", slots(&items)));
+                }
+            }
             self.call(home.clone(), format!("d.hovered_hitbox({filled}{looks})"));
         } else if hitbox.is_some() {
             self.call(home.clone(), format!("d.hitbox({filled}{looks})"));

@@ -106,24 +106,45 @@ pub fn Draw.hovered_hitbox<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot], to
     if !d.is_free(slots) { return }
     h.move_to(0, d.pack.hover_box())
     let model = if model.is_empty() { d.pack.hitbox() } else { model.clone() }
-    let n = tooltip.len()
-    if n == 0 { return d.item(slots, tooltip_item(model, [upright(plainly(h.runs), 0xffffff)], d.pack.hover_style())) }
-    let widest = 0i32
+    if tooltip.is_empty() { return d.item(slots, tooltip_item(model, [upright(plainly(h.runs), 0xffffff)], d.pack.hover_style())) }
+    let lines = h.before(d.pack, tooltip, true)
+    d.item(slots, tooltip_item(model, [upright(lines[i], if i == 0 { 0xffffff } else { 0xaaaaaa }) for i in 0..lines.len()], ""))
+}
+
+/// Shows the hover also while the player points at what lies in these slots, before the name of each stack.
+pub fn Draw.hovered_items<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot]) {
+    let h = HoverLine { runs: d.hover.runs.clone(), cursor: d.hover.cursor }
+    h.move_to(0, d.pack.hover_box())
+    for at in slots {
+        let .Some(stack) = d.painted.items.get_cloned(at) else { continue }
+        if stack.is_empty() { continue }
+        let tooltip = name_and_lore(stack)
+        let lines: Vec<mc.Text> = if tooltip.is_empty() { [upright(plainly(h.runs), 0xffffff)] } else { h.before(d.pack, tooltip, !shows_more(stack) && !tooltip.any { t => !is_known(t) }) }
+        d.painted.items.insert(at, retold(stack, lines, if tooltip.is_empty() { d.pack.hover_style() } else { "" }))
+    }
+}
+
+/// The lines of a tooltip after the hover. With `boxed` they have a copy of its box, which takes knowing all of them.
+priv fn HoverLine.before<P: Pack>(h: HoverLine, pack: P, tooltip: Vec<mc.Text>, boxed: bool) -> Vec<mc.Text> {
+    let (n, widest): (u64, i32) = (tooltip.len(), 0)
     for t in tooltip {
         let runs: Vec<Run> = []
         flatten(t, ink("minecraft:default", 0xffffff), mut runs)
-        let m = measure_runs(d.pack, runs, ink("minecraft:default", 0xffffff))
+        let m = measure_runs(pack, runs, ink("minecraft:default", 0xffffff))
         widest = std.num.max(widest, m.width(0, m.chars.len()).advance)
     }
     let lines: Vec<mc.Text> = []
     for i in 0..n {
         let lead = HoverLine {}
         if i == 0 { lead.runs = h.runs.clone() }
-        lead.box_line(d.pack, i, n, widest)
-        lines.push(upright(mc.Text { extra: [plainly(lead.runs), tooltip[i].clone()] }, if i == 0 { 0xffffff } else { 0xaaaaaa }))
+        if boxed { lead.box_line(pack, i, n, widest) }
+        lines.push(mc.Text { extra: [upright(plainly(lead.runs), 0xffffff), tooltip[i].clone()] })
     }
-    d.item(slots, tooltip_item(model, lines, ""))
+    lines
 }
+
+/// Whether the client draws just what the text says.
+priv fn is_known(t: mc.Text) -> bool { is_literal(t) && !t.extra.any { x => !is_known(x) } }
 
 priv fn plainly(runs: Vec<Run>) -> mc.Text { mc.Text { extra: [plain(r, Look { font: "", color: 0, shadow: 1 }) for r in runs] } }
 

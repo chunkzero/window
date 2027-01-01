@@ -115,3 +115,81 @@ priv fn inner(s: bloodyhell.Stack) -> mc.Nbt {
 }
 
 priv fn any_of(blocks: Vec<mc.Block>) -> mc.Nbt { .Compound([("blocks", .List([named(b.name()) for b in blocks]))]) }
+
+/// What the tooltip of a stack starts with. Nothing if it has none.
+fn name_and_lore(s: bloodyhell.Stack) -> Vec<mc.Text> {
+    let .Some(.Compound(_)) = tooltip_nbt(s) else { return [] }
+    let x = s.more()
+    let all: Vec<mc.Text> = [x.name.clone() ?? mc.Text { italic: .Some(false), extra: [item_name(s.item, x)] }]
+    for l in x.lore { all.push(l.clone()) }
+    all
+}
+
+/// Clients name blocks and items apart.
+priv fn item_name(item: mc.Item, x: bloodyhell.Extra) -> mc.Text {
+    for raw in x.java {
+        let r = std.bytes.Reader.new(raw)
+        if java.wire.Component.get(mut r) is .Some(.ItemName(n)) { return n.clone() }
+    }
+    let (name, kind) = (item.name(), "item")
+    if item.block() is .Some(b) && b.name() == name && name != "wheat" && name != "nether_wart" && name != "resin_clump" { kind = "block" }
+    mc.Text { translate: "$kind.minecraft.$name" }
+}
+
+/// Whether clients show more than the name and lore, or in another box than vanilla's.
+fn shows_more(s: bloodyhell.Stack) -> bool {
+    let .Some(.Compound(all)) = tooltip_nbt(s) else { return false }
+    let quiet: Vec<str> = ["minecraft:custom_name", "minecraft:lore", "minecraft:item_name", "minecraft:rarity", "minecraft:tooltip_display"]
+    for c in all {
+        if c.0.starts_with("!") { quiet.push(c.0[1..].clone()) }
+        if c.0 == "minecraft:tooltip_display" && c.1.get_view("hidden_components") is .Some(.List(names)) {
+            for n in names { if n is .Str(name) { quiet.push(name.clone()) } }
+        }
+    }
+    if all.any({ c => !c.0.starts_with("!") && !quiet.contains(c.0) }) { return true }
+    own_line(s.item) is .Some(c) && !quiet.contains("minecraft:${c.name()}")
+}
+
+const ARMED: [str; 10] = ["swords", "axes", "pickaxes", "shovels", "hoes", "spears", "head_armor", "chest_armor", "leg_armor", "foot_armor"]
+
+/// What clients tell of an item by itself.
+priv fn own_line(item: mc.Item) -> Option<mc.Component> {
+    let name = item.name()
+    if name.starts_with("music_disc_") { return .Some(mc.component.JUKEBOX_PLAYABLE) }
+    if name.ends_with("potion") || name == "tipped_arrow" { return .Some(mc.component.POTION_CONTENTS) }
+    if name.ends_with("bundle") { return .Some(mc.component.BUNDLE_CONTENTS) }
+    if name.ends_with("_armor") || name == "mace" || name == "trident" || ARMED.any({ tag => item.is(tag) }) { return .Some(mc.component.ATTRIBUTE_MODIFIERS) }
+    match name {
+        "goat_horn" => .Some(mc.component.INSTRUMENT),
+        "ominous_bottle" => .Some(mc.component.OMINOUS_BOTTLE_AMPLIFIER),
+        "firework_rocket" => .Some(mc.component.FIREWORKS),
+        _ => .None,
+    }
+}
+
+/// The components that `tooltip_nbt` and items by themselves add lines with.
+const LINES: [mc.Component; 20] = [
+    mc.component.UNBREAKABLE, mc.component.ENCHANTMENTS, mc.component.STORED_ENCHANTMENTS, mc.component.ATTRIBUTE_MODIFIERS,
+    mc.component.DYED_COLOR, mc.component.POTION_CONTENTS, mc.component.FIREWORKS, mc.component.FIREWORK_EXPLOSION, mc.component.TRIM,
+    mc.component.BANNER_PATTERNS, mc.component.WRITTEN_BOOK_CONTENT, mc.component.BUNDLE_CONTENTS, mc.component.CONTAINER,
+    mc.component.CHARGED_PROJECTILES, mc.component.INSTRUMENT, mc.component.JUKEBOX_PLAYABLE, mc.component.CAN_BREAK,
+    mc.component.CAN_PLACE_ON, mc.component.OMINOUS_BOTTLE_AMPLIFIER, mc.component.POT_DECORATIONS,
+]
+
+/// The stack with other lines for its name and lore. With a `style` it shows nothing else.
+fn retold(s: bloodyhell.Stack, lines: Vec<mc.Text>, style: str) -> bloodyhell.Stack {
+    s.clone().with { x =>
+        x.name = .Some(lines[0].clone())
+        x.lore = lines.slice(1, lines.len())
+        if !style.is_empty() {
+            x.java = [raw.clone() for raw in x.java if !is_display(raw)]
+            x.java.push(own(.TooltipDisplay { split_lines: false, hide_tooltip: false, hidden_components: [c.id.to_i32() for c in LINES] }))
+            x.java.push(own(.TooltipStyle(style.clone())))
+        }
+    }
+}
+
+priv fn is_display(raw: Vec<u8>) -> bool {
+    let r = std.bytes.Reader.new(raw)
+    java.wire.Component.get(mut r) is .Some(.TooltipDisplay { .. })
+}

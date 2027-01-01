@@ -141,7 +141,10 @@ function Crate() {
         <Panel width={110}>
             <Row gap={4} height={40}>
                 <Center width={40} height={40}>
-                    <Hotspot tooltip={{ title: "Your crate", lines: ["Seal it to send it with the next train"] }} />
+                    <Hotspot
+                        tooltip={{ title: "Your crate", lines: ["Seal it to send it with the next train"] }}
+                        hover={hovers.ring}
+                    />
                     <Items bind={crate} size={40} models={["foundry:crate"]} />
                 </Center>
                 <Column grow={1} gap={4}>
