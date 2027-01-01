@@ -23,19 +23,19 @@ flexbox and slot grids:
 
 ```tsx
 // src/window/confirm.tsx
-import { Section, Text, Window } from "plugin:window/ui";
+import { Inventory, Section, Text } from "plugin:window/ui";
 import { action, text } from "plugin:window/bind";
 import { Button } from "plugin:window/theme/industrial";
 
 export default (
-  <Window name="confirm" container="generic_9x3">
+  <Inventory name="confirm" container="generic_9x3">
     <Section of="container">
       <Text bind={text("question")} span={9} />
       <Button onClick={action("accept")} at={[3, 1]} tooltip="Confirm">
         <Text bold>YES</Text>
       </Button>
     </Section>
-  </Window>
+  </Inventory>
 );
 ```
 

@@ -17,21 +17,21 @@ import {
 import type { Indexed, TextHandle } from "../src/bind/index.ts";
 import * as raw from "../src/raw/index.ts";
 import { Button, Prompt } from "../src/theme/industrial/index.ts";
-import { Bar, Box, Case, Hud, Image, Items, Region, Section, Switch, Text, Window } from "../src/ui/components.ts";
+import { Bar, Box, Case, Hud, Image, Inventory, Items, Region, Section, Switch, Text } from "../src/ui/components.ts";
 
 const recess = shape({ kind: "slot", fill: "#102040" });
 const price = text("price");
 
 export default (
     <>
-        <Window name="test" container="generic_9x1">
+        <Inventory name="test" container="generic_9x1">
             <Section of="container">
                 <>
                     <Text>All</Text>
                     {false && <Text>Hidden</Text>}
                 </>
             </Section>
-        </Window>
+        </Inventory>
         <Hud name="status">
             <Text bind={text("value")} width={40} />
             <Switch bind={value("mode", ["buy", "sell"])} grow>
@@ -67,12 +67,12 @@ const category = selection("category", ["all", "gear", "magic"], { initial: "gea
 const mode = value("mode", ["buy", "sell"]);
 const lamp = flag("lamp", { shape: [2, 3] });
 const handles = (
-    <Window name="handles" container="generic_9x1">
+    <Inventory name="handles" container="generic_9x1">
         <Switch on={mode}>{{ buy: <Text>Buy</Text>, sell: null }}</Switch>
         <Switch on={category}>{{ all: null, gear: <Text>Gear</Text>, magic: null }}</Switch>
         <Switch on={lamp.at(1, 2)}>{{ true: null, false: null }}</Switch>
         <Region onClick={category.set("magic")} />
-    </Window>
+    </Inventory>
 );
 // @ts-expect-error `is` takes one of the selection's values.
 const isTypo = category.is("gera");
@@ -92,12 +92,12 @@ const favorites = toggle("favorites");
 const labels = text("label", { shape: [3] });
 const label: Indexed<TextHandle, [number]> = labels;
 const booleanSwitches = (
-    <Window name="booleans" container="generic_9x1">
+    <Inventory name="booleans" container="generic_9x1">
         <Switch on={favorites}>{{ true: <Text>On</Text>, false: null }}</Switch>
         <Switch on={lamp.at(0, 0)}>{{ true: null, false: <Text>Off</Text> }}</Switch>
         <Text bind={label.at(2)} />
         <Region onClick={builtin("window:close")} />
-    </Window>
+    </Inventory>
 );
 const statusHuds = [<Hud name="a" />, <Hud name="b" />];
 const definition = defineWindows({ windows: [handles, booleanSwitches], huds: [statusHuds, <Hud name="c" />] });
@@ -208,7 +208,7 @@ const coin = texture("window/coin.png");
 const bevel = shape({ kind: "button", fill: "#3a3a3a" }, { name: "industrial/button" });
 const icon = sprite("icon", { only: ["lamp_on", "lamp_off"] });
 const primitives = (
-    <Window name="primitives" container="generic_9x3" frame={bevel}>
+    <Inventory name="primitives" container="generic_9x3" frame={bevel}>
         <Section of="container">
             <Box span={3} frame={bevel} debugName="tab-all">
                 <Switch bind={category.is("all")}>
@@ -229,7 +229,7 @@ const primitives = (
             </Switch>
         </Section>
         <Image bind={icon} size={8} x={4} y={4} />
-    </Window>
+    </Inventory>
 );
 const catalog = defineWindows({ sprites: { lamp_on: coin, lamp_off: bevel }, windows: [primitives] });
 // @ts-expect-error An image draws art or a sprite handle, not both.

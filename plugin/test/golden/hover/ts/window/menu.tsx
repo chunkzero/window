@@ -1,4 +1,4 @@
-import { Bar, Box, Case, Hud, Region, Section, Switch, Text, Window, shape } from "plugin:window/ui";
+import { Bar, Box, Case, Hud, Inventory, Region, Section, Switch, Text, shape } from "plugin:window/ui";
 import { action, flag, fraction, text, tint } from "plugin:window/bind";
 import { Button } from "plugin:window/theme/industrial";
 
@@ -7,7 +7,7 @@ const tone = tint("tone", { ok: "#3ddc84", low: "#ff5555" });
 // Outlined, art-hovered, live-hovered and plain regions beside a shader-placed HUD, so both core shader features share the text shaders.
 export default (
     <>
-        <Window name="menu" container="generic_9x3">
+        <Inventory name="menu" container="generic_9x3">
             <Section of="container">
                 <Button onClick={action("buy")} span={3} tooltip="Buy">
                     Buy
@@ -62,7 +62,7 @@ export default (
                     )}
                 />
             </Section>
-        </Window>
+        </Inventory>
 
         <Hud name="wave" anchor="bottom" offset={[0, -60]}>
             <Text bind={text("time")} width={50} align="center" />

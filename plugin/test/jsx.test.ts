@@ -5,7 +5,19 @@ import { Fragment, createElement, jsx } from "../.rpp/sdk/jsx.ts";
 import { shape, texture } from "../src/ui/index.ts";
 import { builtin, collection, fraction, selection, sprite, text, tint, toggle, value } from "../src/bind/index.ts";
 import * as raw from "../src/raw/index.ts";
-import { Bar, Box, Case, Collection, Hud, Image, Region, Section, Switch, Text, Window } from "../src/ui/components.ts";
+import {
+    Bar,
+    Box,
+    Case,
+    Collection,
+    Hud,
+    Image,
+    Inventory,
+    Region,
+    Section,
+    Switch,
+    Text,
+} from "../src/ui/components.ts";
 
 test("JSX text defaults do not mutate reusable children", () => {
     const child = Box({ children: Text({ children: "Hello" }) });
@@ -239,8 +251,8 @@ test("an image binds a sprite handle as a sized runtime slot", () => {
     });
 });
 
-test("Window and Hud carry debugName to the compiler", () => {
-    assert.equal(Window({ name: "w", container: "generic_9x3", debugName: "shop" }).windows[0]?.debug_name, "shop");
+test("Inventory and Hud carry debugName to the compiler", () => {
+    assert.equal(Inventory({ name: "w", container: "generic_9x3", debugName: "shop" }).windows[0]?.debug_name, "shop");
     assert.equal(Hud({ name: "h", debugName: "bar" }).huds[0]?.debug_name, "bar");
     assert.equal(raw.ui({ name: "w", container: "generic_9x3", debug_name: "shop" }).windows[0]?.debug_name, "shop");
 });

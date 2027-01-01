@@ -5,7 +5,7 @@ import { test } from "node:test";
 import * as industrial from "../src/theme/industrial/index.ts";
 import { containerLayout, createTheme, shape } from "../src/ui/index.ts";
 import { action, collection, flag, input, items, selection, toggle } from "../src/bind/index.ts";
-import { Image, Window } from "../src/ui/components.ts";
+import { Image, Inventory } from "../src/ui/components.ts";
 import { resolveTokens } from "../src/ui/tokens.ts";
 import type { Element } from "../src/ui/document.ts";
 
@@ -38,7 +38,7 @@ test("industrial art reproduces the recorded industrial theme", () => {
 });
 
 test("a theme over industrial colors recolors its art", () => {
-    const doc = Window({
+    const doc = Inventory({
         name: "themed",
         container: "generic_9x3",
         theme: createTheme(industrial.colors, { button: "#808080" }),
@@ -124,7 +124,7 @@ test("a repeater leaves its section area to size it unless fixed", () => {
 test("a theme over the rivet colors recolors the rivet", () => {
     const rivet = (overrides: object) =>
         JSON.stringify(
-            Window({
+            Inventory({
                 name: "rivets",
                 container: "generic_9x3",
                 theme: createTheme(industrial.colors, overrides),
@@ -192,7 +192,8 @@ test("container layouts match the compiler's screen metrics", () => {
 });
 
 test("an industrial window without its inventory claims it and ends below the container", () => {
-    const shell = (inventory: boolean) => industrial.Window({ name: "w", container: "anvil", inventory }).windows[0]!;
+    const shell = (playerInventory: boolean) =>
+        industrial.Inventory({ name: "w", container: "anvil", playerInventory }).windows[0]!;
     const open = shell(true);
     assert.deepEqual(open.bleed, { top: 1, right: 4, bottom: 8, left: 4 });
     assert.equal(ofType(open.children, "section").length, 0);
@@ -205,10 +206,10 @@ test("an industrial window without its inventory claims it and ends below the co
             ["hotbar", "all"],
         ],
     );
-    const generic = (inventory: boolean) =>
-        industrial.Window({ name: "w", container: "generic_9x3", inventory }).windows[0]!;
+    const generic = (playerInventory: boolean) =>
+        industrial.Inventory({ name: "w", container: "generic_9x3", playerInventory }).windows[0]!;
     assert.deepEqual(generic(false).bleed, generic(true).bleed);
-    const custom = industrial.Window({ name: "w", container: "anvil", text: { font: "custom" }, title: "T" })
+    const custom = industrial.Inventory({ name: "w", container: "anvil", text: { font: "custom" }, title: "T" })
         .windows[0]!;
     const [label] = ofType(custom.children, "label");
     assert.equal(label?.["font"], "custom");

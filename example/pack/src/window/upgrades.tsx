@@ -21,10 +21,10 @@ import {
     Grid,
     Hotbar,
     Hotspot,
+    Inventory,
     Player,
     Row,
     Spacer,
-    Window,
     art,
     colors,
 } from "plugin:window/theme/industrial";
@@ -163,7 +163,7 @@ const amounts = {
 };
 
 export default (
-    <Window name="upgrades" container="generic_9x3" title="Foundry Workshop" theme={forge}>
+    <Inventory name="upgrades" container="generic_9x3" title="Foundry Workshop" theme={forge}>
         <Container>
             {Array.from({ length: UPGRADES }, (_, i) => (
                 <Card index={i} />
@@ -201,5 +201,5 @@ export default (
                 Exit
             </Button>
         </Hotbar>
-    </Window>
+    </Inventory>
 );

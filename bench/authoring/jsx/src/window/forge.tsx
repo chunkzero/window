@@ -1,4 +1,4 @@
-import { Box, Case, Hud, Image, Switch, Text, Window } from "plugin:window/ui";
+import { Box, Case, Hud, Image, Inventory, Switch, Text } from "plugin:window/ui";
 import { action, flag, items, sprite, text, toggle, value } from "plugin:window/bind";
 import type { TextHandle } from "plugin:window/bind";
 import {
@@ -47,7 +47,7 @@ function Meter(props: { label: string; bind: TextHandle; color: string }) {
 
 export default (
     <>
-        <Window
+        <Inventory
             name="forge"
             container="generic_9x4"
             frame={art.shell}
@@ -113,7 +113,7 @@ export default (
                     Leave
                 </Button>
             </Hotbar>
-        </Window>
+        </Inventory>
 
         <Hud
             name="forge_progress"

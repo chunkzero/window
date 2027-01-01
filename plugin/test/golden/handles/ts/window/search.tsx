@@ -1,4 +1,4 @@
-import { Box, Image, Input, Text, Window } from "plugin:window/ui";
+import { Box, Image, Input, Inventory, Text } from "plugin:window/ui";
 import { Button, Container, Hotbar, Player, art } from "plugin:window/theme/industrial";
 
 import { icons } from "./art.ts";
@@ -16,7 +16,7 @@ const rivets: [number, number][] = [
  * and the player's inventory slots are claimed so the screen ends at the hazard bar.
  */
 export default (
-    <Window
+    <Inventory
         name="catalog_search"
         container="anvil"
         bleed={{ top: 1, right: 4, bottom: 0, left: 4 }}
@@ -46,5 +46,5 @@ export default (
         </Container>
         <Player claim="all" />
         <Hotbar claim="all" />
-    </Window>
+    </Inventory>
 );

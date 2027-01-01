@@ -4,11 +4,11 @@ import {
     Collection,
     Container,
     Hotbar,
+    Inventory,
     Player,
     Row,
     Tabs,
     Toggle,
-    Window,
     art,
 } from "plugin:window/theme/industrial";
 
@@ -31,7 +31,7 @@ import {
 const names = { all: "All", tools: "Tools", food: "Food" };
 
 export default (
-    <Window name="market" container="generic_9x5" title="Market">
+    <Inventory name="market" container="generic_9x5" title="Market">
         <Container frame={art.panel} outset={{ top: 2, right: 3, bottom: 3, left: 3 }}>
             <Tabs bind={category} span={3} tooltip={(value) => names[value]}>
                 {(value) => <Text>{names[value]}</Text>}
@@ -77,5 +77,5 @@ export default (
                 Leave
             </Button>
         </Hotbar>
-    </Window>
+    </Inventory>
 );

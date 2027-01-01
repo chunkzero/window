@@ -88,12 +88,12 @@ export {
     Hud,
     Image,
     Input,
+    Inventory,
     Items,
     Region,
     Section,
     Switch,
     Text,
-    Window,
 } from "./components.ts";
 export type {
     BarProps,
@@ -109,6 +109,7 @@ export type {
     ImageBindProps,
     ImageProps,
     InputProps,
+    InventoryProps,
     ItemProps,
     ItemsProps,
     RegionProps,
@@ -119,5 +120,4 @@ export type {
     SwitchProps,
     TextElementProps,
     TextProps,
-    WindowProps,
 } from "./components.ts";

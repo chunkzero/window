@@ -1,10 +1,10 @@
 import {
     Box,
     Image,
+    Inventory,
     Region,
     Section,
     Text,
-    Window,
     create,
     createTheme,
     defineVars,
@@ -55,7 +55,7 @@ const lamp = shape({
 export default defineWindows({
     sprites: { lamp },
     windows: [
-        <Window name="styled" container="generic_9x1" frame={raised(colors.face)}>
+        <Inventory name="styled" container="generic_9x1" frame={raised(colors.face)}>
             <Section of="container">
                 <Box style={s.tab.base}>
                     <Text style={s.label}>Base</Text>
@@ -70,6 +70,6 @@ export default defineWindows({
                     <Text style={s.label}>Moss</Text>
                 </Box>
             </Section>
-        </Window>,
+        </Inventory>,
     ],
 });

@@ -6,7 +6,7 @@ import type { Color, Var } from "../src/ui/index.ts";
 import { value } from "../src/bind/index.ts";
 import * as raw from "../src/raw/index.ts";
 import { collectInputs } from "../src/project.ts";
-import { Box, Case, Hud, Image, Switch, Text, Window } from "../src/ui/components.ts";
+import { Box, Case, Hud, Image, Inventory, Switch, Text } from "../src/ui/components.ts";
 import type { Element } from "../src/ui/document.ts";
 
 const colors = defineVars({ face: "#0994c6", text: "#ffffff" });
@@ -27,7 +27,7 @@ function children(el: { children?: Element[] | undefined }): Element[] {
 
 test("two themes in one window resolve the same art differently", () => {
     const art = shape({ kind: "panel", fill: colors.face });
-    const doc = Window({
+    const doc = Inventory({
         name: "pair",
         container: "generic_9x3",
         frame: art,
@@ -42,7 +42,7 @@ test("two themes in one window resolve the same art differently", () => {
 });
 
 test("the nearest theme wins, and vars resolve where they are used", () => {
-    const doc = Window({
+    const doc = Inventory({
         name: "nested",
         container: "generic_9x3",
         theme: ember,
@@ -73,7 +73,7 @@ test("the nearest theme wins, and vars resolve where they are used", () => {
 
 test("a recipe derives different art under each theme", () => {
     const art = raised(colors.face);
-    const window = Window({
+    const window = Inventory({
         name: "recipes",
         container: "generic_9x1",
         children: [Image({ art }), Box({ theme: ember, children: Image({ art }) })],
@@ -112,7 +112,7 @@ test("styles merge in order, skip falsy entries, and lose to explicit props", ()
         children: [],
         layout: { grow: 1 },
     });
-    const label = Window({
+    const label = Inventory({
         name: "w",
         container: "generic_9x1",
         children: Text({ style: s.label, shadow: false, children: "Hi" }),
