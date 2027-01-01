@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use crate::ir::{Align, CLOSE_ACTION, HandleKind, HandleRole, Layer};
 use crate::manifest::{
-    ArtEntry, HudEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteSlotEntry, SwitchEntry,
-    WindowEntry,
+    ArtEntry, DialogEntry, HudEntry, Manifest, RegionEntry, SlotAreaEntry, SlotEntry, SlotRefEntry, SpriteSlotEntry,
+    SwitchEntry, WindowEntry,
 };
 use crate::{Error, Result};
 
@@ -19,9 +19,6 @@ pub(super) fn generate_window(
     namespace: &str,
     taken: &mut Taken,
 ) -> Result<String> {
-    if window.surface.dialog.is_some() {
-        return Err(Error::Validation(format!("window `{name}` is a dialog, which Blood code does not support yet")));
-    }
     let ty = pascal(name);
     taken.claim(&ty, format!("window `{name}`"))?;
     taken.claim(&format!("{ty}Act"), format!("what players do in window `{name}`"))?;
@@ -39,20 +36,55 @@ pub(super) fn generate_window(
     let v = if painter.reads() { "v" } else { "_v" };
     w.open(format_args!("fn paint({v}: {ty}) -> window.Painted {{"));
     let surface = &window.surface;
-    w.line(format_args!(
-        "let d = window.Draw.new(Pack {{}}, {}, mc.menu.{}, ({}, {}), {})",
-        string(name),
-        surface.container.to_uppercase(),
-        surface.size[0],
-        surface.size[1],
-        surface.title_origin[0]
-    ));
+    let (name, [width, height], origin) = (string(name), surface.size, surface.title_origin[0]);
+    match &surface.dialog {
+        Some(page) => {
+            w.open(format_args!(
+                "let d = window.Draw.dialog(Pack {{}}, {name}, ({width}, {height}), {origin}, window.Dialog {{"
+            ));
+            dialog(&mut w, page);
+            w.close("})");
+        }
+        None => w.line(format_args!(
+            "let d = window.Draw.new(Pack {{}}, {name}, mc.menu.{}, ({width}, {height}), {origin})",
+            surface.container.to_uppercase(),
+        )),
+    }
     painter.write(&mut w);
     w.line("d.done()");
     w.close("}");
     w.close("}");
     declare_fits(&mut w, &handles, &window.slots);
     Ok(w.finish())
+}
+
+/// The fields of the runtime's `window.Dialog`.
+fn dialog(w: &mut BloodWriter, page: &DialogEntry) {
+    for (name, body) in [("top", &page.top), ("main", &page.main)] {
+        w.line(format_args!("{name}: window.DialogBody {{ width: {}, end: {} }},", body.width, string(&body.end)));
+    }
+    if let Some(scene) = &page.scene {
+        w.line(format_args!("scene: {},", string(scene)));
+    }
+    if let Some(footer) = &page.footer {
+        w.line(format_args!("button: {},", footer.width));
+    }
+    w.open("cells: [");
+    for cell in &page.cells {
+        let mut fields = format!("lead: {}, hit: {}", string(&cell.lead), string(&cell.hit));
+        if cell.above {
+            fields.push_str(", above: true");
+        }
+        if !cell.models.is_empty() {
+            fields.push_str(&format!(", models: {}", strings(&cell.models)));
+        }
+        if let Some(count) = &cell.count {
+            let font = string(&count.font);
+            fields.push_str(&format!(", count: .Some(window.DialogCount {{ right: {}, font: {font} }})", count.right));
+        }
+        w.line(format_args!("window.DialogCell {{ {fields} }},"));
+    }
+    w.close("],");
 }
 
 pub(super) fn generate_hud(name: &str, hud: &HudEntry, namespace: &str, taken: &mut Taken) -> Result<String> {
@@ -210,6 +242,12 @@ impl<'a> Painter<'a> {
             let (id, ..) = self.handles.find(HandleRole::Input, name)?;
             let model = input.item_model.as_ref().map_or(String::new(), |model| format!(", {}", string(model)));
             self.call(None, format!("d.field({}, {}, v.{id}{model})", input.slot.index, string(id)));
+        }
+        if let Some(footer) = window.surface.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()) {
+            self.call(None, format!("d.footer({}, {})", footer.origin[0], string(&footer.static_text)));
+            for layer in &footer.layers {
+                self.layer(layer, &scene, false)?;
+            }
         }
         Ok(())
     }

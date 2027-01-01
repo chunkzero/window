@@ -1,0 +1,117 @@
+/// Stacks as the client reads them inside of text. Only what shows while pointing at them is written.
+namespace window
+
+/// Text as a compound in which every list holds compounds: clients refuse one that also holds strings.
+fn text_nbt(t: mc.Text) -> mc.Nbt { compound(t.to_nbt()) }
+
+priv fn compound(n: mc.Nbt) -> mc.Nbt {
+    let .Compound(es) = n else { return .Compound([("text", n.clone())]) }
+    // `mc.Text` wraps every part once more.
+    if es.len() == 2 && es[0].0 == "text" && es[0].1 == .Str("") && es[1].0 == "extra" && es[1].1 is .List(xs) && xs.len() == 1 { return compound(xs[0]) }
+    let out: Vec<(str, mc.Nbt)> = []
+    for i in 0..es.len() {
+        let (key, value) = (es[i].0.clone(), es[i].1.clone())
+        if (key == "extra" || key == "with") && value is .List(xs) { out.push((key, .List([compound(x) for x in xs]))) } else { out.push((key, value)) }
+    }
+    .Compound(out)
+}
+
+priv fn named(name: str) -> mc.Nbt { .Str("minecraft:$name") }
+
+priv fn whether(on: bool) -> mc.Nbt { .Byte(if on { 1 } else { 0 }) }
+
+priv fn ints(all: Vec<u32>) -> mc.Nbt { .Ints([n.to_i32() for n in all]) }
+
+/// The components of a stack that its tooltip shows. None if it has no tooltip.
+fn tooltip_nbt(s: bloodyhell.Stack) -> Option<mc.Nbt> {
+    if s.extra.is_none() { return .Some(.Compound([])) }
+    let (x, out): (bloodyhell.Extra, Vec<(str, mc.Nbt)>) = (s.more(), [])
+    let (split, hidden) = (true, [h.id.to_i32() for h in x.hide])
+    for raw in x.java {
+        let r = std.bytes.Reader.new(raw)
+        let .Some(c) = java.wire.Component.get(mut r) else { continue }
+        match c {
+            .TooltipDisplay { split_lines, hide_tooltip, hidden_components } => {
+                if hide_tooltip { return .None }
+                split = split_lines
+                hidden = hidden_components.clone()
+            }
+            .TooltipStyle(style) => out.push(("minecraft:tooltip_style", .Str(style.clone()))),
+            .Rarity(r) => out.push(("minecraft:rarity", .Str(match r { .Common => "common", .Uncommon => "uncommon", .Rare => "rare", .Epic => "epic" }))),
+            .ItemName(n) => out.push(("minecraft:item_name", text_nbt(n))),
+            _ => (),
+        }
+    }
+    if !split || !hidden.is_empty() {
+        let names: Vec<mc.Nbt> = []
+        for id in hidden { if mc.Component.from_id(id.to_i64()) is .Some(c) { names.push(named(c.name())) } }
+        out.push(("minecraft:tooltip_display", .Compound([("split_lines", whether(split)), ("hidden_components", .List(names))])))
+    }
+    if x.name is .Some(n) { out.push(("minecraft:custom_name", text_nbt(n))) }
+    if !x.lore.is_empty() { out.push(("minecraft:lore", .List([text_nbt(l) for l in x.lore]))) }
+    if x.unbreakable { out.push(("minecraft:unbreakable", .Compound([]))) }
+    if !x.enchantments.is_empty() {
+        let all: Vec<(str, mc.Nbt)> = [("minecraft:${e.kind.name()}", .Int(e.level.to_i32())) for e in x.enchantments]
+        out.push((if s.item == mc.item.ENCHANTED_BOOK { "minecraft:stored_enchantments" } else { "minecraft:enchantments" }, .Compound(all)))
+    }
+    if !x.modifiers.is_empty() {
+        out.push(("minecraft:attribute_modifiers", .List([.Compound([
+            ("type", named(m.attribute.name())), ("id", .Str(m.id.clone())), ("amount", .Double(m.amount)),
+            ("operation", .Str(match m.how { .Add => "add_value", .MultiplyBase => "add_multiplied_base", .MultiplyTotal => "add_multiplied_total" })),
+            ("slot", .Str(match m.worn { .Anywhere => "any", .MainHand => "mainhand", .OffHand => "offhand", .Feet => "feet", .Legs => "legs", .Chest => "chest", .Head => "head" })),
+        ]) for m in x.modifiers])))
+    }
+    if x.color is .Some(rgb) { out.push(("minecraft:dyed_color", .Int(rgb.to_i32()))) }
+    if x.potion is .Some(p) {
+        let own: Vec<(str, mc.Nbt)> = [("custom_effects", .List([.Compound([
+            ("id", named(e.effect.name())), ("amplifier", .Byte((std.num.max(e.level, 1) - 1).to_i8())), ("duration", .Int(e.ticks)), ("show_particles", whether(e.particles)),
+        ]) for e in p.effects]))]
+        if p.kind is .Some(kind) { own.push(("potion", named(kind.name()))) }
+        out.push(("minecraft:potion_contents", .Compound(own)))
+    }
+    if x.firework is .Some(f) {
+        let bursts: Vec<mc.Nbt> = [.Compound([
+            ("shape", .Str(match b.shape { .Small => "small_ball", .Large => "large_ball", .Star => "star", .Creeper => "creeper", .Spray => "burst" })),
+            ("colors", ints(b.colors)), ("fade_colors", ints(b.fade)), ("has_trail", whether(b.trail)), ("has_twinkle", whether(b.twinkle)),
+        ]) for b in f.bursts]
+        if s.item != mc.item.FIREWORK_STAR {
+            out.push(("minecraft:fireworks", .Compound([("flight_duration", .Byte(f.flight.to_i8())), ("explosions", .List(bursts))])))
+        } else if !bursts.is_empty() { out.push(("minecraft:firework_explosion", bursts[0].clone())) }
+    }
+    if x.trim is .Some(t) { out.push(("minecraft:trim", .Compound([("material", named(t.material.name())), ("pattern", named(t.pattern.name()))]))) }
+    if !x.patterns.is_empty() {
+        out.push(("minecraft:banner_patterns", .List([.Compound([("pattern", named(l.pattern.name())), ("color", .Str(l.color.name()))]) for l in x.patterns])))
+    }
+    if x.book is .Some(b) && s.item == mc.item.WRITTEN_BOOK {
+        out.push(("minecraft:written_book_content", .Compound([("title", .Compound([("raw", .Str(b.title.clone()))])), ("author", .Str(b.author.clone()))])))
+    }
+    if !x.contents.is_empty() {
+        let slots: Vec<mc.Nbt> = []
+        for i in 0..x.contents.len() {
+            if x.contents[i].is_empty() { continue }
+            let item = inner(x.contents[i])
+            slots.push(if s.is_bundle() { item } else { .Compound([("slot", .Int(i.to_i32())), ("item", item)]) })
+        }
+        out.push((if s.is_bundle() { "minecraft:bundle_contents" } else { "minecraft:container" }, .List(slots)))
+    }
+    if !x.loaded.is_empty() { out.push(("minecraft:charged_projectiles", .List([inner(i) for i in x.loaded if !i.is_empty()]))) }
+    if x.instrument is .Some(i) { out.push(("minecraft:instrument", named(i.name()))) }
+    if x.song is .Some(i) { out.push(("minecraft:jukebox_playable", named(i.name()))) }
+    if !x.breaks.is_empty() { out.push(("minecraft:can_break", any_of(x.breaks))) }
+    if !x.places_on.is_empty() { out.push(("minecraft:can_place_on", any_of(x.places_on))) }
+    for c in x.without { out.push(("!minecraft:${c.name()}", .Compound([]))) }
+    .Some(.Compound(out))
+}
+
+/// A stack inside of another. A bundle's are drawn, so they need their model.
+priv fn inner(s: bloodyhell.Stack) -> mc.Nbt {
+    let components = (tooltip_nbt(s) ?? .Compound([]))
+    if components is .Compound(es) && s.more().model is .Some(model) {
+        let all = es.clone()
+        all.push(("minecraft:item_model", .Str(model.clone())))
+        components = .Compound(all)
+    }
+    .Compound([("id", named(s.item.name())), ("count", .Int(s.count.to_i32())), ("components", components)])
+}
+
+priv fn any_of(blocks: Vec<mc.Block>) -> mc.Nbt { .Compound([("blocks", .List([named(b.name()) for b in blocks]))]) }

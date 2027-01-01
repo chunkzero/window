@@ -1,4 +1,4 @@
-import { action, collection, flag, fraction, input, selection, text, toggle } from "plugin:window/bind";
+import { action, collection, flag, fraction, input, items, selection, text, toggle } from "plugin:window/bind";
 
 export const category = selection("category", ["all", "tools", "food"]);
 export const affordable = toggle("affordable");
@@ -23,3 +23,18 @@ export const confirm = action("confirm");
 
 // The purse HUD
 export const goal = fraction("goal");
+
+// The workshop
+export const kind = selection("kind", ["all", "parts", "machines"]);
+export const shelf = collection("shelf", { selectable: true });
+export const ready = toggle("ready");
+export const tally = text("tally");
+export const thing = items("thing");
+export const thingName = text("thing_name");
+export const about = text("about");
+export const needs = collection("needs");
+export const make = action("make");
+export const makeLabel = text("make_label");
+export const canMake = flag("can_make");
+export const progress = fraction("progress");
+export const leave = text("leave");

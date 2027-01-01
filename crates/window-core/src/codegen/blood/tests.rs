@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 
-use crate::codegen::tests::{file_contents, handle, manifest, shop_window, status_hud, window};
-use crate::ir::{HandleKind, HandleRole};
-use crate::manifest::{Manifest, SwitchCaseEntry, SwitchEntry, WindowEntry};
+use crate::codegen::tests::{file_contents, handle, manifest, shop_window, slot, status_hud, window};
+use crate::ir::{Align, HandleKind, HandleRole, Layer};
+use crate::manifest::{
+    DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry, Manifest, SwitchCaseEntry,
+    SwitchEntry, WindowEntry,
+};
 
 use super::{generate_blood, markup};
 
@@ -49,6 +52,54 @@ fn windows_become_a_struct_and_an_enum() {
     assert!(!shop.contains("label_0"), "{shop}");
     let hud = file_contents(&files, "status_hud.blood");
     assert!(hud.contains("pub struct StatusHud {\n    pub coins: mc.Text\n}"), "{hud}");
+}
+
+#[test]
+fn dialogs_draw_their_footer_last_and_from_its_own_origin() {
+    let body = |width| DialogBodyEntry { width, end: "\n".into() };
+    let cell = |hit: &str, models: &[&str]| DialogCellEntry {
+        x: 0,
+        y: 0,
+        width: 16,
+        height: 16,
+        lead: " ".into(),
+        hit: hit.into(),
+        above: models.is_empty(),
+        models: models.iter().map(|model| model.to_string()).collect(),
+        count: (!models.is_empty()).then(|| DialogCountEntry { right: 17, font: "window:y9".into() }),
+    };
+    let mut window = shop_window();
+    window.surface.size = [388, 170];
+    window.surface.title_origin = [-1, 4];
+    window.slots.insert("leave".into(), slot(140, 182, 100, Align::Center, "window:y0", "#ffffff", Some("Leave")));
+    window.surface.dialog = Some(DialogEntry {
+        top: body(398),
+        main: body(395),
+        scene: Some("window:dialog/shop".into()),
+        cells: vec![cell("a", &[]), cell("b", &["minecraft:egg", "shop:coin"])],
+        footer: Some(DialogFooterEntry {
+            width: 150,
+            origin: [194, 182],
+            static_text: "f".into(),
+            layers: vec![Layer::Slot("leave".into())],
+        }),
+    });
+    let files = generate_blood(&shop(window), "ui").unwrap();
+    let shop = file_contents(&files, "shop.blood");
+    for line in [
+        r#"        let d = window.Draw.dialog(Pack {}, "shop", (388, 170), -1, window.Dialog {"#,
+        r#"            top: window.DialogBody { width: 398, end: "\u{a}" },"#,
+        r#"            scene: "window:dialog/shop","#,
+        r#"            button: 150,"#,
+        r#"                window.DialogCell { lead: " ", hit: "a", above: true },"#,
+        r#"                window.DialogCell { lead: " ", hit: "b", models: ["minecraft:egg", "shop:coin"], count: .Some(window.DialogCount { right: 17, font: "window:y9" }) },"#,
+    ] {
+        assert!(shop.lines().any(|it| it == line), "`{line}` is missing from {shop}");
+    }
+    let (_, footer) = shop.split_once("        d.footer(194, \"f\")\n").unwrap();
+    let mut rest = footer.lines();
+    assert!(rest.next().unwrap().contains("text: \"Leave\""), "{footer}");
+    assert_eq!(rest.next().unwrap(), "        d.done()", "{footer}");
 }
 
 #[test]

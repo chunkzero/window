@@ -46,7 +46,7 @@ test "a player pages, filters and buys" {
 }
 
 /// How many of an item a player has in their slots.
-priv fn count(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, item: mc.Item) -> u32 { k.server.count(.Player(id), bloodyhell.Stack.of(item)) }
+priv fn count<G>(k: bloodyhell.kit.Kit<G>, id: bloodyhell.EntityId, item: mc.Item) -> u32 { k.server.count(.Player(id), bloodyhell.Stack.of(item)) }
 
 test "buttons lie in a player's own slots until they leave" {
     let k = begin()
@@ -225,4 +225,194 @@ test "Bedrock players get words" {
     assert k.got(b).any { u => u is .Say { text } && text.to_plain() == "Bread: 3" } && title(k, b) == ""
     k.turn(20)
     assert k.got(a).any { u => u is .ActionBar { .. } } && !k.got(b).any { u => u is .ActionBar { .. } }
+}
+
+/// What was sent to show a dialog since the last call, and how often its screen was closed.
+priv fn pages(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> (Vec<mc.Nbt>, u32) {
+    let (out, closed): (Vec<mc.Nbt>, u32) = ([], 0)
+    for u in k.got(id) {
+        let .Raw { bytes, .. } = u else { continue }
+        let r = std.bytes.Reader.new(bytes)
+        match java.wire.server.Any.get(mut r) {
+            .Some(.ShowDialog(d)) => if d.dialog is .Inline(n) { out.push(n.clone()) },
+            .Some(.ContainerClose(c)) => if c.container == 0 { closed += 1 },
+            _ => (),
+        }
+    }
+    (out, closed)
+}
+
+/// The client sends this back for a click, or to leave, with the session and the cell.
+priv fn answer(mut k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId, payload: mc.Nbt, to: str = "window:dialog") -> bloodyhell.Reply {
+    let .Some(from) = java.player(k.server, id) else { return .Allow }
+    let p: java.wire.client.Any = .CustomClickAction(java.wire.client.CustomClickAction { id: to.clone(), payload: payload.clone() })
+    java.Tap.incoming(mut k.game.game, mut k.server, from, mut p)
+}
+
+priv fn session(page: mc.Nbt) -> i32 {
+    if page.get_view("action") is .Some(e) && e.get_view("action") is .Some(a) && a.get_view("payload") is .Some(.Ints(all)) { all[0] } else { -1 }
+}
+
+priv fn bench(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> Bench { if k.game.game.shoppers.get_cloned(id) is .Some(x) { x.bench } else { Bench {} } }
+
+priv fn in_workshop(k: bloodyhell.kit.Kit<Game>, id: bloodyhell.EntityId) -> bool { k.game.game.windows.is_showing<ui.Workshop>(k.server, id) }
+
+test "a workshop in a dialog takes clicks and shows what comes of them" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let _ = pages(mut k, a)
+    say(mut k, a, "workshop")
+    let (shown, _) = pages(mut k, a)
+    assert shown.len() == 1 && in_workshop(k, a)
+    let id = session(shown[0])
+    // The first thing on the shelf is copper.
+    let (shelf, make): (i32, i32) = (14, 10)
+    assert answer(mut k, a, .Ints([id, shelf])) is .Deny
+    assert bench(k, a).picked == "copper"
+    let _ = answer(mut k, a, .Ints([id, make]))
+    let _ = answer(mut k, a, .Ints([id, make]))
+    assert bench(k, a).has("copper") == 2
+    let (after, closed) = pages(mut k, a)
+    assert after.len() == 3 && closed == 0 && !after.any { p => session(p) != id }
+    // The same page again isn't sent.
+    say(mut k, a, "workshop")
+    assert pages(mut k, a).0.is_empty() && in_workshop(k, a)
+    let _ = answer(mut k, a, .Ints([id, 8]))
+    assert bench(k, a).list.page(10) == 2
+    let _ = answer(mut k, a, .Ints([id, 13]))
+    assert bench(k, a).ready && bench(k, a).list.page(10) == 1
+}
+
+test "a dialog gives back what was on the cursor" {
+    let k = begin()
+    let a = k.join("Alice")?
+    let logs = bloodyhell.Stack { item: mc.item.OAK_LOG, count: 2 }
+    k.server.set_slot(a, bloodyhell.CURSOR, logs)
+    say(mut k, a, "workshop")
+    let slots = k.server.players.get(a)?.slots.clone()
+    assert pages(mut k, a).1 == 1 && slots[bloodyhell.CURSOR].is_empty() && slots.contains(logs)
+}
+
+test "what a client makes up does nothing in a dialog" {
+    let k = begin()
+    let (a, b) = (k.join("Alice")?, k.join("Bob")?)
+    say(mut k, a, "workshop")
+    let id = session(pages(mut k, a).0[0])
+    let make = 14i32
+    for wrong in [
+        mc.Nbt.Ints([id + 1, make]), .Ints([id - 1, make]), .Ints([id, -1]), .Ints([id, 9999]), .Ints([id, make, 1]), .Ints([]), .Ints([id + 1]), .Str("x"), .Compound([("cell", .Int(make))]),
+    ] { let _ = answer(mut k, a, wrong) }
+    // Bob has no dialog open, whatever he says.
+    let _ = answer(mut k, b, .Ints([id, make]))
+    let _ = answer(mut k, b, .Ints([id]))
+    assert bench(k, a).picked == "gear" && bench(k, b).picked == "gear" && in_workshop(k, a)
+    let (more, closed) = pages(mut k, a)
+    assert more.is_empty() && closed == 0
+    assert answer(mut k, a, .Ints([id]), "other:dialog") is .Allow
+    assert in_workshop(k, a)
+}
+
+/// Notes how often windows were closed.
+struct Counter { windows: window.Windows = window.Windows {}, closed: Vec<str> = [] }
+
+impl bloodyhell.Game for Counter {
+    fn on(mut g: Counter, mut s: bloodyhell.Server, e: bloodyhell.Event) -> bloodyhell.Reply {
+        match g.windows.hear<ui.Act>(mut s, e) {
+            .Act { act, .. } => match act {
+                .Workshop(.Closed) => g.closed.push("workshop"),
+                .Market(.Closed) => g.closed.push("market"),
+                _ => (),
+            },
+            _ => (),
+        }
+        if e is .Join { player } { s.spawn(player, s.add_world(bloodyhell.World {}), mc.Pos.new(0.0, 0.0, 0.0)) }
+        .Allow
+    }
+}
+
+priv fn leave(mut k: bloodyhell.kit.Kit<Counter>, player: bloodyhell.EntityId, session: i32) {
+    let _ = window.tap(mut k.game.game, mut k.server, player, .CustomClickAction(java.wire.client.CustomClickAction { id: "window:dialog", payload: .Ints([session]) }))
+}
+
+/// How often the client was told to show a dialog and to close its screen.
+priv fn told(mut k: bloodyhell.kit.Kit<Counter>, id: bloodyhell.EntityId) -> (u32, u32) {
+    let (shown, closed) = (0u32, 0u32)
+    for u in k.got(id) { if u is .Raw { bytes, .. } {
+        let r = std.bytes.Reader.new(bytes)
+        match java.wire.server.Any.get(mut r) {
+            .Some(.ShowDialog(_)) => shown += 1,
+            .Some(.ContainerClose(_)) => closed += 1,
+            _ => (),
+        }
+    } }
+    (shown, closed)
+}
+
+test "leaving a dialog is heard once, and leaves it closed" {
+    let k = bloodyhell.kit.start(bloodyhell.Server.new(), Counter {})
+    let a = k.join("Alice")?
+    let _ = told(mut k, a)
+    assert k.game.game.windows.show(mut k.server, a, Bench {}.view())
+    // The player leaves before an update gets there, which would open it again.
+    k.game.game.windows.show(mut k.server, a, Bench { picked: "lamp" }.view())
+    leave(mut k, a, 1)
+    leave(mut k, a, 1)
+    assert k.game.game.closed == ["workshop"] && !k.game.game.windows.is_showing<ui.Workshop>(k.server, a)
+    assert told(mut k, a) == (2, 2)
+    // Opened again, what was said about the last one is stale.
+    k.game.game.windows.show(mut k.server, a, Bench {}.view())
+    leave(mut k, a, 1)
+    assert k.game.game.windows.is_showing<ui.Workshop>(k.server, a)
+    k.game.game.windows.close(mut k.server, a)
+    leave(mut k, a, 2)
+    assert k.game.game.closed.len() == 1 && told(mut k, a) == (1, 2)
+}
+
+priv fn open(k: bloodyhell.kit.Kit<Counter>, id: bloodyhell.EntityId) -> Option<bloodyhell.InventoryId> { k.server.players.get_view(id)?.open }
+
+test "dialogs and windows take each other's place" {
+    let k = bloodyhell.kit.start(bloodyhell.Server.new(), Counter {})
+    let a = k.join("Alice")?
+    let emeralds = bloodyhell.Stack.of(mc.item.EMERALD, 8)
+    k.server.set_slot(a, 0, emeralds)
+    k.game.game.windows.show(mut k.server, a, Shopper {}.market())
+    assert count(k, a, mc.item.EMERALD) == 0
+    k.game.game.windows.show(mut k.server, a, Bench {}.view())
+    assert count(k, a, mc.item.EMERALD) == 8 && open(k, a).is_none() && k.server.inventories.len() == 0
+    let _ = told(mut k, a)
+    k.game.game.windows.show(mut k.server, a, Shopper {}.market())
+    assert !k.game.game.windows.is_showing<ui.Workshop>(k.server, a) && count(k, a, mc.item.EMERALD) == 0
+    // The client has the market open by now, which must stay.
+    leave(mut k, a, 1)
+    k.turn()
+    assert k.game.game.windows.is_showing<ui.Market>(k.server, a) && told(mut k, a) == (0, 0) && k.game.game.closed.is_empty()
+    k.game.game.windows.show(mut k.server, a, Bench {}.view())
+    // Something of the game's own.
+    let chest = k.server.add_inventory(mc.menu.GENERIC_9X3, mc.Text.of("Chest"))
+    k.server.open(a, chest)
+    k.turn()
+    assert !k.game.game.windows.is_showing<ui.Workshop>(k.server, a) && open(k, a) == .Some(chest) && told(mut k, a) == (1, 1)
+    leave(mut k, a, 2)
+    assert k.game.game.closed.is_empty() && open(k, a) == .Some(chest)
+}
+
+test "a dialog warns once of a model that it can't show" {
+    let k = bloodyhell.kit.start(bloodyhell.Server.new(), Counter {})
+    let a = k.join("Alice")?
+    let view = Bench {}.view()
+    view.thing = bloodyhell.Stack.of(mc.item.STONE)
+    for page in 0..3u32 {
+        view.page = mc.Text.of("$page")
+        k.game.game.windows.show(mut k.server, a, view.clone())
+    }
+    assert k.game.game.windows.warnings.len() == 1 && k.game.game.windows.warnings[0].contains("minecraft:stone")
+}
+
+test "Bedrock players get words instead of a dialog" {
+    let k = begin()
+    let b = k.join("Bob", .Bedrock)?
+    let _ = k.got(b)
+    say(mut k, b, "workshop")
+    let got = k.got(b)
+    assert got.any { u => u is .Say { text } && text.to_plain().contains("Gear") } && !got.any { u => u is .Raw { .. } } && !in_workshop(k, b)
 }

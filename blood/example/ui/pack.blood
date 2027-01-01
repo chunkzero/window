@@ -1397,8 +1397,8 @@ impl window.Pack for Pack {
     fn hitbox(_p: Pack) -> str { "window:gui/hitbox" }
     fn table(_p: Pack, font: str) -> u32 {
         match font {
-            "window:small_caps/y119" | "window:small_caps/y16" | "window:small_caps/y177" | "window:small_caps/y18" | "window:small_caps/y45" | "window:small_caps/y70" | "window:small_caps/y88" | "window:small_caps/ym1" => 1,
-            "window:y4" => 2,
+            "window:small_caps/y0" | "window:small_caps/y119" | "window:small_caps/y124" | "window:small_caps/y135" | "window:small_caps/y146" | "window:small_caps/y16" | "window:small_caps/y177" | "window:small_caps/y18" | "window:small_caps/y45" | "window:small_caps/y59" | "window:small_caps/y70" | "window:small_caps/y88" | "window:small_caps/ym1" => 1,
+            "window:y36" | "window:y64" | "window:y70" | "window:y80" => 2,
             "window:hover/box" => 3,
             _ => 0,
         }
@@ -1423,6 +1423,7 @@ impl window.Pack for Pack {
 pub enum Act {
     Market(MarketAct)
     Search(SearchAct)
+    Workshop(WorkshopAct)
 }
 
 impl window.Act for Act {
@@ -1430,6 +1431,7 @@ impl window.Act for Act {
         match window {
             "market" => .Some(.Market(MarketAct.read(action, at, text)?)),
             "search" => .Some(.Search(SearchAct.read(action, at, text)?)),
+            "workshop" => .Some(.Workshop(WorkshopAct.read(action, at, text)?)),
             _ => .None,
         }
     }

@@ -164,6 +164,28 @@ player typed, unless `query` is neither that nor what it was before. To be able 
 date with the act. As in the other targets, the title only changes with
 [`experimental.anvilUpdates`](AUTHORING.md#native-anvil-search).
 
+### Dialogs
+
+A `<Dialog>` generates the same struct and acts as a window, and `show`, `hear`, `is_showing` and `close` work the same.
+It opens in place of a window and the other way round. Clicks in it reach the server in a packet of their own, which the
+game passes on with one line:
+
+```rust
+impl java.Tap for Game {
+    fn incoming(mut g: Game, mut s: bloodyhell.Server, from: java.Player, mut p: java.wire.client.Any) -> bloodyhell.Reply { window.tap(mut g, mut s, from.id(), p) }
+}
+```
+
+`tap` hands what it finds to the game's own `on` as a `.Message`, from which `hear` makes the act.
+
+- Minecraft doesn't say how a player clicked in a dialog, so `click` is always `.Left`.
+- Both Esc and the footer leave the dialog, and `Closed` comes once.
+- The pack draws the items, and only those with a model from the element's `models`: a stack's `model`, or else its
+  item. Any other leaves its cell empty. `Windows.warnings` notes each such model once, and builds other than for
+  release print it too.
+- A player's own slots aren't in a dialog, so it leaves them alone.
+- The whole page is sent again when something in it changed. Large pages that change often cost traffic.
+
 ## HUDs
 
 A HUD named `purse` generates `ui.PurseHud` with a `text()`. Send it to where it was made for. For the action bar:
@@ -189,8 +211,8 @@ if !g.windows.show(mut s, player, g.market()) { g.show_form(mut s, player) }
 
 ## The example
 
-[`blood/example`](../blood/example/example.blood) is a market with tabs, pages, a toggle, an anvil search, and a HUD. It
-needs Blood 0.0.25, Java, and a build of the plugin:
+[`blood/example`](../blood/example/example.blood) is a market with tabs, pages, a toggle, an anvil search, and a HUD,
+and a workshop in a dialog. It needs Blood 0.0.25, Java, and a build of the plugin:
 
 ```bash
 just blood-setup     # check out bloodyhell in blood/bloodyhell and generate its code
@@ -199,7 +221,7 @@ just blood-example   # Java on 127.0.0.1:25610, Bedrock on 25611, the pack on 25
 just test-blood      # lint and test the packages
 ```
 
-Say `/market` in the game. CI runs `just test-blood` too.
+Say `/market` or `/workshop` in the game. CI runs `just test-blood` too.
 
 ## What is missing
 

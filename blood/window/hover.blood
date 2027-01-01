@@ -54,9 +54,14 @@ priv fn Draw.hover_columns<P: Pack>(mut d: Draw<P>, art: str, color: u32, column
     d.hover.push(art, d.pack.font(), columns << 24 | color)
 }
 
+/// Where the letters in the middle of a window are along the line.
+const IN_INVENTORY: i32 = 1536
+const IN_DIALOG: i32 = 3584
+
 priv struct HoverChar { c: u32, font: str, span: Span, color: u32, shadow: bool, x: i32 }
 
 pub fn Draw.hover_text<P: Pack>(mut d: Draw<P>, slot: TextSlot, color: u32, text: mc.Text, fonts: [str] = []) {
+    let base = if d.painted.screen is .Dialog(_) { IN_DIALOG } else { IN_INVENTORY }
     for line in slot.lay_out(d.pack, slot.look(color), fonts, text) {
         let (chars, x): (Vec<HoverChar>, i32) = ([], line.x - d.middle.0)
         for r in line.runs {
@@ -75,19 +80,20 @@ pub fn Draw.hover_text<P: Pack>(mut d: Draw<P>, slot: TextSlot, color: u32, text
         }
         let y = slot.y + line.below - d.middle.1
         // Vanilla's shadow is a quarter as bright as its text.
-        for c in chars { if c.shadow { d.hover.letter(c, c.color >> 2 & 0x3f3f3f, c.x + 1, y + 1) } }
-        for c in chars { d.hover.letter(c, c.color, c.x, y) }
+        for c in chars { if c.shadow { d.hover.letter(c, c.color >> 2 & 0x3f3f3f, c.x + 1, y + 1, base) } }
+        for c in chars { d.hover.letter(c, c.color, c.x, y, base) }
     }
 }
 
-/// `x` and `y` count from the middle of the window. The shader reads `x` from how far along the letter is.
-priv fn HoverLine.letter(mut h: HoverLine, c: HoverChar, color: u32, x: i32, y: i32) {
+/// `x` and `y` count from the middle of the window. The shader reads `x` from how far along the letter is, and from
+/// `base` what the middle is of.
+priv fn HoverLine.letter(mut h: HoverLine, c: HoverChar, color: u32, x: i32, y: i32, base: i32) {
     // Accented letters have a taller cell.
     let top = (if c.span.cell == 1 { y - 3 } else { y }) + 256
     if x < -512 || x >= 512 || top < 0 || top >= 512 { return }
     let (top, red, green, blue) = (top.to_u32(), color >> 18 & 63, color >> 10 & 63, color >> 2 & 63)
     let shadow = (128 | c.span.cell << 3 | top >> 6) << 24 | ((top & 63) << 2 | red >> 4) << 16 | ((red & 15) << 4 | green >> 2) << 8 | (green & 3) << 6 | blue
-    let at = 4096 * (1024 + 512 + x)
+    let at = 4096 * (base + x)
     let text = hover_space(at - h.cursor)
     text.push_scalar(c.c)
     h.push(text, c.font, shadow)
