@@ -34,7 +34,8 @@ pub(super) fn generate_window(
 ) -> Result<OutputFile> {
     let class_name = naming::class_name(name);
     let cells = |id: &str| cell_count(id, window);
-    let handles = HandleMember::all(&class_name, &[], ClickKind::Window, &window.handles, cells)?;
+    let click = if window.surface.dialog.is_some() { ClickKind::Dialog } else { ClickKind::Window };
+    let handles = HandleMember::all(&class_name, &[], click, &window.handles, cells)?;
     Ok(OutputFile::text(
         format!("{class_name}.kt"),
         class::render(package_name, &WINDOW, target, name, &class_name, &handles),
