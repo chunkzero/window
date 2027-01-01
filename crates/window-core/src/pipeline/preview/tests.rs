@@ -790,6 +790,13 @@ fn a_dialog_draws_its_items_in_their_cells_with_counts_and_its_button_below() {
     let blue = columns(&gem, BLUE).expect("the footer is drawn");
     assert!(blue.0 >= 144 && blue.1 < 244, "{blue:?}");
 
+    let mut headed = project.clone();
+    headed["windows"][0]["header"] = json!([image("blue.png")]);
+    let request = json!({ "name": "shot", "target": { "kind": "window", "name": "market" } });
+    let headed = render_with(headed, request, Vec::new(), client.clone()).unwrap();
+    assert_eq!((headed.width, headed.height), (388, 236), "the strip of the title is above the canvas");
+    assert_eq!((headed.get(0, 0), headed.get(387, 26)), (BLUE, BUTTON_OUTLINE));
+
     let large = shot(json!({ "item": "large" })).unwrap();
     assert_eq!(columns(&large, RED), Some((84, 147)), "nothing cuts an item off at its cell");
 

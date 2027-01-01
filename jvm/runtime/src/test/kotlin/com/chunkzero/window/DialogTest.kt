@@ -12,6 +12,7 @@ import com.chunkzero.window.manifest.DialogCellEntry
 import com.chunkzero.window.manifest.DialogCountEntry
 import com.chunkzero.window.manifest.DialogEntry
 import com.chunkzero.window.manifest.DialogFooterEntry
+import com.chunkzero.window.manifest.DialogHeaderEntry
 import com.chunkzero.window.manifest.HitboxEntry
 import com.chunkzero.window.manifest.LayerEntry
 import com.chunkzero.window.manifest.LayerKind
@@ -51,6 +52,29 @@ class DialogTest :
 
             plainContent(host.container.footers.last()) shouldContain "Go"
             host.container.footers.size shouldBe 2
+            host.container.titles.size shouldBe 1
+        }
+
+        "the header is the dialog's title, which changes apart from the rest and ends with its width" {
+            val host = FakeHost()
+            val view =
+                object : MarketView(host) {
+                    var heading by state("Market")
+
+                    override fun heading() = heading
+                }
+            view.open()
+
+            // 35px of text centered in the 20px at x 144 start at x 137, and advance by 36.
+            plainContent(host.container.headers.single()) shouldBe "HEAD${spacers(137)}Market${spacers(-173)}END"
+            plainContent(host.container.titles.single()) shouldNotContain "Market"
+
+            view.heading = "Shop"
+            host.scheduler.runAll()
+
+            plainContent(host.container.headers.last()) shouldContain "Shop"
+            host.container.headers.size shouldBe 2
+            host.container.footers.size shouldBe 1
             host.container.titles.size shouldBe 1
         }
 
@@ -122,9 +146,12 @@ private open class MarketView(
 
     open fun leave(): String = "Leave"
 
+    open fun heading(): String = "Market"
+
     override fun WindowScope<Any>.bind() {
         slot("note") { Component.text("Note") }
         slot("leave") { Component.text(leave()) }
+        slot("heading") { Component.text(heading()) }
         button("buy") { events += "buy" }
         collection("stock", { "item $it" }) { events += "stock ${it.index}" }
     }
@@ -173,6 +200,13 @@ private val DIALOG: WindowManifest =
                         stock,
                         stock.copy(x = 50, hit = "[2]", count = DialogCountEntry(right = 100, font = "window:y0")),
                     ),
+                header =
+                    DialogHeaderEntry(
+                        origin = listOf(0, -20),
+                        end = "END",
+                        static = "HEAD",
+                        layers = listOf(LayerEntry(LayerKind.SLOT, "heading")),
+                    ),
                 footer =
                     DialogFooterEntry(
                         width = 100,
@@ -183,7 +217,7 @@ private val DIALOG: WindowManifest =
             )
         val manifest =
             TestManifests.manifest(
-                slots = mapOf("note" to slot(0), "leave" to slot(184)),
+                slots = mapOf("note" to slot(0), "leave" to slot(184), "heading" to slot(144)),
                 regions =
                     mapOf("buy" to TestManifests.region(listOf(0), action = "buy", hitbox = HitboxEntry())),
                 collections = mapOf("stock" to CollectionEntry(listOf(containerSlot(1), containerSlot(2)))),

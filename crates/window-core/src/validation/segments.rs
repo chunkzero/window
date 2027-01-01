@@ -16,6 +16,7 @@ pub(super) fn validate_static_segments(manifest: &Manifest, metrics: &FontAdvanc
                 let text = format!("{}{}", cell.lead, cell.hit);
                 validate_segment(&text, 0, metrics, report, format!("{location}.cells.{index}.hit"));
             }
+            validate_segment(&dialog.header.static_text, 0, metrics, report, format!("{location}.header.static"));
             if let Some(footer) = &dialog.footer {
                 validate_segment(&footer.static_text, 0, metrics, report, format!("{location}.footer.static"));
             }

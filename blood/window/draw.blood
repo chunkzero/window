@@ -51,8 +51,14 @@ pub struct Draw<P> {
     strip: Strip
     hover: HoverLine = HoverLine {}
     painted: Painted
-    in_footer: bool = false
+    part: Part = .Body
+    header: mc.Text = mc.Text {}
+    footer: mc.Text = mc.Text {}
 }
+
+/// Where a dialog is drawn: each is a text of its own.
+@derive(Copy)
+enum Part { Body, Header, Footer }
 
 /// The look of art and spacers.
 fn ink(font: str, color: u32) -> Look { Look { font: font.clone(), color } }
@@ -67,12 +73,12 @@ fn Draw.on<P: Pack>(move pack: P, name: str, move screen: Screen, size: (i32, i3
 }
 
 pub fn Draw.done<P: Pack>(move d: Draw<P>) -> Painted {
+    d.end_part()
     let p = d.painted
-    let text = d.strip.text()
-    if !d.in_footer { p.title = text.clone() }
     if p.screen is .Dialog(page) {
         let page = page.clone()
-        if d.in_footer { page.footer = text }
+        page.header = d.header
+        page.footer = d.footer
         page.fill(d.pack, p.items)
         // A line break would move all that follows.
         for part in mut p.title.extra { part.text = part.text.replace("\n", " ") }

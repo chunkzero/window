@@ -747,6 +747,9 @@ width of a chest. Its children lay out as a column in a root box that fills the 
 
 ```tsx
 <Dialog name="market" text={{ color: "#ffffff", shadow: true }}>
+  <Header>
+    <Image art={sign} />
+  </Header>
   <Row height={17}>
     <Tabs bind={category} width={58} height={17}>
       {(value) => labels[value]}
@@ -795,10 +798,17 @@ differs:
   break the page.
 - **No text input**: open an `<Inventory container="anvil">` for that.
 
+`<Header>` draws the dialog's title: a strip of 388x33 pixels over the canvas, which the client keeps at the top of the
+screen. Its children are centered on the page by default; they may be text, art, and live values, but nothing to click.
+Text cannot start in its first 12 rows, and the client's own button to leave, a warning sign, always covers the 20
+pixels at its right edge.
+
 `<Footer width>` draws the button under the canvas, which the client keeps at the bottom of the screen. It is 20 pixels
 high and up to 388 wide, and its children are centered by default; they may be text, art, and live values, but nothing
-to click. Clicking it closes the dialog, as Escape does. Without a `<Footer>` there is a button one pixel wide that
-draws nothing.
+to click. Clicking it closes the dialog, as Escape does.
+
+The client tells the server of Escape only through an exit button, so a dialog without a `<Footer>` has one too, a pixel
+wide. It shows as a thin dark line in the middle under the canvas. Give a dialog a `<Footer>` to style it instead.
 
 With `coreShaders.hover`, the pack also hides the white frame that the client draws around the part of a dialog clicked
 last. Without it, that frame is visible.

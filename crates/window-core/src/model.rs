@@ -93,7 +93,9 @@ pub struct Window {
     pub frame: Option<String>,
     /// The root elements, laid out in the GUI rect.
     pub children: Vec<Element>,
-    /// What a dialog's exit button draws; `None` leaves it all but invisible.
+    /// What a dialog's title draws: elements laid out in the strip above the canvas.
+    pub header: Vec<Element>,
+    /// What a dialog's exit button draws; `None` leaves it a pixel wide.
     pub footer: Option<Footer>,
     /// Typed handles by id; their elements carry the entry names of their uses.
     pub handles: BTreeMap<String, Handle>,

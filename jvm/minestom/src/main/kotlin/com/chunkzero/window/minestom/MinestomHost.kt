@@ -38,9 +38,10 @@ public class MinestomHost(
     override fun openDialog(
         layout: DialogLayout,
         title: Component,
+        header: Component,
         footer: Component?,
         listener: ContainerListener,
-    ): OpenDialog<ItemStack> = MinestomDialog.open(player, layout, title, footer, listener)
+    ): OpenDialog<ItemStack> = MinestomDialog.open(player, layout, title, header, footer, listener)
 
     override fun item(item: WindowItem): ItemStack = itemStack(item)
 

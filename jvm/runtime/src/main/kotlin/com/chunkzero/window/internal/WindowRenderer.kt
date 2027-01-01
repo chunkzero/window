@@ -13,9 +13,10 @@ internal class SlotWrites<I : Any>(
     val staged: Map<Int, I?>,
 )
 
-/** A composed window title, and footer if it has one, with the items rendered alongside them. */
+/** A composed window title, and a dialog's header and footer if it has one, with the items rendered alongside them. */
 internal class WindowFrame<I : Any>(
     val title: ComposedRender,
+    val header: ComposedRender?,
     val footer: ComposedRender?,
     val writes: SlotWrites<I>,
 )
@@ -115,6 +116,9 @@ internal class WindowRenderer<I : Any>(
     /** Composes the current title. */
     fun title(): ComposedRender = title.compose()
 
+    /** Composes the current header of a dialog; `null` for a container. */
+    fun header(): ComposedRender? = title.composeHeader()
+
     /** Composes the current footer of a dialog; `null` without one. */
     fun footer(): ComposedRender? = title.composeFooter()
 
@@ -152,5 +156,5 @@ internal class WindowRenderer<I : Any>(
         inventory.claimCases()
     }
 
-    private fun frame(): WindowFrame<I> = WindowFrame(title(), footer(), inventory.drain())
+    private fun frame(): WindowFrame<I> = WindowFrame(title(), header(), footer(), inventory.drain())
 }

@@ -30,7 +30,7 @@ pub(super) fn compile_hud(
     let file_base = format!("hud_{}", h.name);
     let prefix = hud_key_prefix(&h.name);
     let surface =
-        Surface { pane: pane(h), key_prefix: &prefix, file_base: &file_base, origin, footer: &[], hovers: None };
+        Surface { pane: pane(h), key_prefix: &prefix, file_base: &file_base, origin_of: &|_| origin, hovers: None };
     let switches = ctx.switch_entries(&surface, &h.switches, &layers.cases)?;
     let mut art = ctx.art_entries(&surface, &h.art, &layers.art)?;
 

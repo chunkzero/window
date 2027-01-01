@@ -363,6 +363,12 @@ export type Element = (
     | SwitchElement
 ) & { layout?: ItemLayout };
 
+/** What the title of a dialog draws. */
+export interface HeaderElement {
+    type: "header";
+    children: Element[];
+}
+
 /** What the exit button of a dialog draws. */
 export interface FooterElement {
     type: "footer";
@@ -382,7 +388,9 @@ export interface Window {
     /** Overrides vars for the whole window. */
     theme?: VarTheme;
     children?: Element[];
-    /** What the exit button of a dialog draws; without it the button is all but invisible. */
+    /** What the title of a dialog draws. */
+    header?: Element[];
+    /** What the exit button of a dialog draws; without it the button is one pixel wide. */
     footer?: Omit<FooterElement, "type">;
     debug_name?: string;
 }

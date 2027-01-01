@@ -16,7 +16,9 @@ mod dialog;
 mod fullscreen;
 mod hud;
 
-pub use dialog::{DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry};
+pub use dialog::{
+    DialogBodyEntry, DialogCellEntry, DialogCountEntry, DialogEntry, DialogFooterEntry, DialogHeaderEntry,
+};
 pub use fullscreen::{
     ControlEntry, ControlTooltipEntry, CursorEntry, FullscreenCanvasEntry, FullscreenEntry, FullscreenSurfaceEntry,
     HorseEntry,
@@ -284,8 +286,12 @@ pub struct SurfaceEntry {
 impl SurfaceEntry {
     /// Where the text drawing `layer` starts.
     pub fn origin_of(&self, layer: &Layer) -> [i32; 2] {
-        let footer = self.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref());
-        footer.filter(|footer| footer.layers.contains(layer)).map_or(self.title_origin, |footer| footer.origin)
+        let Some(dialog) = &self.dialog else { return self.title_origin };
+        if dialog.header.layers.contains(layer) {
+            return dialog.header.origin;
+        }
+        let footer = dialog.footer.as_ref().filter(|footer| footer.layers.contains(layer));
+        footer.map_or(self.title_origin, |footer| footer.origin)
     }
 }
 

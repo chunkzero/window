@@ -23,6 +23,7 @@ import type {
     CaseElement,
     Element,
     FooterElement,
+    HeaderElement,
     Fullscreen as FullscreenDef,
     Hud as HudDef,
     Window as WindowDef,
@@ -288,12 +289,16 @@ export interface DialogProps extends Omit<
     name: string;
 }
 
-/** The exit button of a `<Dialog>`, 20 pixels high. */
-export interface FooterProps extends Omit<
+/** The title of a `<Dialog>`, a strip of 388x33 pixels at the top of the screen. */
+export interface HeaderProps extends Omit<
     BoxProps,
     keyof ItemProps | "x" | "y" | "width" | "height" | "style" | "theme"
 > {
     style?: StyleValue<HudStyle>;
+}
+
+/** The exit button of a `<Dialog>`, 20 pixels high. */
+export interface FooterProps extends HeaderProps {
     /** The button's width in pixels, up to 388. */
     width: number;
 }
@@ -345,6 +350,7 @@ type RenderNode =
     | { windows: WindowDef[] }
     | { huds: HudDef[] }
     | { fullscreens: FullscreenDef[] }
+    | HeaderElement
     | FooterElement
     | CaseElement;
 
@@ -388,8 +394,8 @@ function childNode(node: RenderNode): Element {
     if (!("type" in node) || node.type === "case") {
         throw new Error("Inventory/Dialog/Hud/Fullscreen roots belong in fragments, and <Case> inside <Switch>");
     }
-    if (node.type === "footer") {
-        throw new Error("<Footer> belongs directly inside <Dialog>");
+    if (node.type === "header" || node.type === "footer") {
+        throw new Error(`<${node.type === "header" ? "Header" : "Footer"}> belongs directly inside <Dialog>`);
     }
     return node;
 }
@@ -715,7 +721,7 @@ export function Inventory(input: InventoryProps): { windows: WindowDef[] } {
  * A dialog, drawn in Minecraft's own dialog screen: a 388x170 canvas whose children lay out as a column by default, in a
  * root box filling it. It takes the elements of an inventory window except slots: `<Region>` takes clicks wherever it
  * lies, and `<Items>` and `<Collection>` list the item `models` they can show. Nothing can be clicked in rows 17 to 26.
- * A `<Footer>` among its children draws the exit button. Default-export it from a `.tsx` file under `window/`.
+ * Among its children, a `<Header>` draws the title and a `<Footer>` the exit button. Default-export it from a `.tsx` file under `window/`.
  */
 export function Dialog(input: DialogProps): { windows: WindowDef[] } {
     const props = withStyle(input, STYLE_KEYS.hud!, "Dialog");
@@ -723,16 +729,41 @@ export function Dialog(input: DialogProps): { windows: WindowDef[] } {
     const { name, theme, debugName, children, ...box } = props;
     const named = debugName === undefined ? {} : { debugName };
     const rendered = renderNodes(children);
-    const footers = rendered.filter((node): node is FooterElement => "type" in node && node.type === "footer");
+    const headers = rendered.filter((node) => "type" in node && node.type === "header") as HeaderElement[];
+    const footers = rendered.filter((node) => "type" in node && node.type === "footer") as FooterElement[];
+    if (headers.length > 1) {
+        throw new Error(`<Dialog> \`${name}\` has ${headers.length} <Header> elements; a dialog has one title`);
+    }
     if (footers.length > 1) {
         throw new Error(`<Dialog> \`${name}\` has ${footers.length} <Footer> elements; a dialog has one exit button`);
     }
-    const content = rendered.filter((node) => !footers.includes(node as FooterElement)).map(childNode);
+    const strips: RenderNode[] = [...headers, ...footers];
+    const content = rendered.filter((node) => !strips.includes(node)).map(childNode);
     const root = Box({ ...named, ...box, direction: box.direction ?? "column", children: content as Child });
+    const header = headers[0] && cascade(headers[0].children, box.text);
     const footer = footers[0] && { width: footers[0].width, children: cascade(footers[0].children, box.text) };
     return ui(
-        clean({ name, container: "dialog", theme, children: [root], footer, ...debug(named) }) as unknown as WindowDef,
+        clean({
+            name,
+            container: "dialog",
+            theme,
+            children: [root],
+            header,
+            footer,
+            ...debug(named),
+        }) as unknown as WindowDef,
     );
+}
+
+/**
+ * The title of a `<Dialog>`, at the top of the screen above the canvas and as wide as it. Its children are centered by
+ * default, and may hold text, art, and live values, but nothing to click. Minecraft's own button to leave covers the 20
+ * pixels at its right edge.
+ */
+export function Header(input: HeaderProps): HeaderElement {
+    const box = withStyle(input, STYLE_KEYS.hud!, "Header");
+    const root = Box({ ...box, align: box.align ?? "center", justify: box.justify ?? "center" });
+    return { type: "header", children: [root] };
 }
 
 /**

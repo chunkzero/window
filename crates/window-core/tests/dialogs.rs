@@ -1,4 +1,4 @@
-//! Dialogs end to end: cells, the glyphs taking their clicks, the footer, and what a dialog cannot hold.
+//! Dialogs end to end: cells, the glyphs taking their clicks, the header and the footer, and what a dialog cannot hold.
 
 use std::collections::BTreeMap;
 
@@ -202,6 +202,41 @@ fn a_footer_draws_from_its_own_origin() {
 }
 
 #[test]
+fn a_header_draws_above_the_canvas_and_the_title_always_spans_it() {
+    let end = |dialog: &DialogEntry, output: &CompileOutput| {
+        walk(&output.manifest, &dialog.header.end, 0, &BTreeMap::new()).1
+    };
+    let output = compile(dialog(json!([]))).unwrap();
+    let (_, plain) = market(&output);
+    assert_eq!((plain.header.static_text.as_str(), plain.header.layers.len()), ("", 0));
+    assert_eq!(end(plain, &output), 358, "30 px are left for the client's gap and button");
+
+    let mut window = dialog(json!([{ "type": "label", "text": "Market", "x": 8, "y": 8 }]));
+    window["header"] = json!([{
+        "type": "flex",
+        "style": { "align": "center", "justify": "center" },
+        "children": [{
+            "type": "flex",
+            "frame": { "art": "shape", "kind": "panel", "fill": "#202020" },
+            "style": { "width": 100, "height": 21, "align": "center", "justify": "center" },
+            "children": [{ "type": "slot", "handle": { "kind": "text", "id": "title" }, "width": 80 }],
+        }],
+    }]);
+    let output = compile(window).unwrap();
+    let (window, dialog) = market(&output);
+    let header = &dialog.header;
+    assert_eq!((header.origin, end(dialog, &output)), ([0, -20], 358));
+    let bitmaps = bitmaps(&output);
+    let advances = bitmaps.iter().map(|(glyph, (_, width, _))| (*glyph, *width as i32 + 1)).collect();
+    let (glyphs, cursor) = walk(&output.manifest, &header.static_text, 0, &advances);
+    assert_eq!((glyphs[0].1, cursor), (144, 0), "the art is centered on the canvas and advances by nothing");
+    assert_eq!(header.layers.len(), 1, "the header's text is its own");
+    assert_eq!(window.layers.len(), 1, "the first body does not draw it");
+    let title = window.slots.values().find(|slot| slot.text.is_none()).unwrap();
+    assert!(title.y >= -21 && title.y < 0, "{}", title.y);
+}
+
+#[test]
 fn text_never_runs_past_its_slot() {
     let slot = json!({ "type": "slot", "handle": { "kind": "text", "id": "note" }, "x": 300, "y": 30, "width": 88 });
     let output = compile(dialog(json!([slot]))).unwrap();
@@ -257,6 +292,12 @@ fn mistakes_say_what_to_do_instead() {
     let mut window = dialog(json!([]));
     window["footer"] = json!({ "width": 150, "children": [region("back", 0, 0, 20, 20)] });
     assert!(error(window).contains("the footer is one button"));
+    let mut window = dialog(json!([]));
+    window["header"] = json!([region("logo", 0, 0, 20, 20)]);
+    let message = error(window);
+    assert!(message.contains("in the header of dialog `market`: the client takes no clicks there"), "{message}");
+    let window = json!({ "name": "chest", "container": "generic_9x1", "header": [{ "type": "label", "text": "A" }] });
+    assert!(error(window).contains("only dialogs have one"));
 
     let window = json!({ "name": "chest", "container": "generic_9x1", "children": [item("prize", 16)] });
     assert!(error(window).contains("`prize` sets `models`"));

@@ -19,9 +19,9 @@ use crate::dialog;
 use crate::geometry::{Point, Rect, Size};
 use crate::inventory::InventorySlotRef;
 use crate::ir::{
-    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, Draw, FooterIr, Handle, HandleKind, HandleRole, HandleUse,
-    HoverIr, ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr, SpriteSlotIr,
-    SwitchIr, bar_columns,
+    Align, AnvilInputIr, ArtIr, Backdrop, CollectionIr, DialogIr, Draw, FooterIr, Handle, HandleKind, HandleRole,
+    HandleUse, HeaderIr, HoverIr, ItemIr, LaidOutFullscreen, LaidOutHud, LaidOutWindow, Layer, RegionIr, Rgb, SlotIr,
+    SpriteSlotIr, SwitchIr, bar_columns,
 };
 use crate::model::{GeneratedStyle, SpriteDef};
 use crate::surface::ContainerKind;
@@ -50,7 +50,7 @@ use text::{Shadow, TextPainter};
 const MAX_SCALE: u32 = 16;
 /// The most pixels a finished preview image may hold, the area of 4096 x 4096.
 const MAX_PIXELS: u64 = 4096 * 4096;
-/// Minecraft's button under the art of a dialog's footer, without its bevel.
+/// Minecraft's buttons in the header and under the art of the footer of a dialog, without their bevel.
 const BUTTON_FILL: [u8; 4] = [0x6f, 0x6f, 0x6f, 0xff];
 const BUTTON_OUTLINE: [u8; 4] = [0, 0, 0, 0xff];
 const ITEM_OUTLINE: [u8; 4] = [0xff, 0x40, 0xff, 0xc0];
@@ -359,8 +359,8 @@ struct Pane<'a> {
     shadow: Shadow,
     /// The window drawn, if it is one.
     window: Option<&'a LaidOutWindow>,
-    /// The exit button of a dialog, if it draws something.
-    footer: Option<&'a FooterIr>,
+    /// The header and footer of a dialog.
+    dialog: Option<&'a DialogIr>,
     slots: &'a [SlotIr],
     sprite_slots: &'a [SpriteSlotIr],
     switches: &'a [SwitchIr],
@@ -384,7 +384,7 @@ impl<'a> Pane<'a> {
             backdrop: None,
             shadow: Shadow::Slot,
             window: Some(w),
-            footer: w.dialog.as_ref().and_then(|dialog| dialog.footer.as_ref()),
+            dialog: w.dialog.as_ref(),
             slots: &w.slots,
             sprite_slots: &w.sprite_slots,
             switches: &w.switches,
@@ -407,7 +407,7 @@ impl<'a> Pane<'a> {
             backdrop: None,
             shadow: if h.shader.is_some() { Shadow::ShaderHud } else { Shadow::Slot },
             window: None,
-            footer: None,
+            dialog: None,
             slots: &h.slots,
             sprite_slots: &[],
             switches: &h.switches,
@@ -430,7 +430,7 @@ impl<'a> Pane<'a> {
             backdrop: f.backdrop,
             shadow: Shadow::None,
             window: None,
-            footer: None,
+            dialog: None,
             slots: &f.slots,
             sprite_slots: &[],
             switches: &f.switches,
@@ -445,20 +445,32 @@ impl<'a> Pane<'a> {
         }
     }
 
-    /// The runtime layers of the surface and of the exit button.
+    fn header(&self) -> Option<&'a HeaderIr> {
+        let header = self.dialog.map(|dialog| &dialog.header);
+        header.filter(|header| !header.draws.is_empty() || !header.layers.is_empty())
+    }
+
+    fn footer(&self) -> Option<&'a FooterIr> {
+        self.dialog.and_then(|dialog| dialog.footer.as_ref())
+    }
+
+    /// The runtime layers of the surface and of a dialog's header and footer.
     fn layers(&self) -> impl Iterator<Item = &'a Layer> + use<'a> {
-        self.layers.iter().chain(self.footer.map_or(&[][..], |footer| &footer.layers))
+        let header = self.header().map_or(&[][..], |header| &header.layers);
+        let footer = self.footer().map_or(&[][..], |footer| &footer.layers);
+        self.layers.iter().chain(header).chain(footer)
     }
 
     fn container(&self) -> Option<ContainerKind> {
         self.window.and_then(|window| window.surface.container())
     }
 
-    /// The surface, and the strip with the exit button.
+    /// The surface, and the strips above and below it that draw something.
     fn surface_bounds(&self) -> Bounds {
         let mut bounds = Bounds::new(&self.rect);
-        if self.footer.is_some() {
-            bounds.include(0, i64::from(dialog::FOOTER.y), dialog::FOOTER.width, dialog::FOOTER.height);
+        let header = self.header().map(|_| dialog::HEADER);
+        for strip in header.into_iter().chain(self.footer().map(|_| dialog::FOOTER)) {
+            bounds.include(0, i64::from(strip.y), strip.width, strip.height);
         }
         bounds
     }
@@ -467,9 +479,10 @@ impl<'a> Pane<'a> {
     fn bounds(&self) -> Bounds {
         let cases = self.switches.iter().flat_map(|switch| &switch.cases).flat_map(|case| &case.draws);
         let art = self.art.iter().flat_map(|art| &art.draws);
-        let footer = self.footer.iter().flat_map(|footer| &footer.draws);
+        let header = self.header().into_iter().flat_map(|header| &header.draws);
+        let strips = header.chain(self.footer().into_iter().flat_map(|footer| &footer.draws));
         let mut bounds = self.surface_bounds();
-        for rect in self.draws.iter().chain(footer).chain(cases).chain(art).map(Draw::dest) {
+        for rect in self.draws.iter().chain(strips).chain(cases).chain(art).map(Draw::dest) {
             bounds.include(i64::from(rect.x), i64::from(rect.y), rect.width, rect.height);
         }
         bounds
@@ -864,8 +877,8 @@ impl Scene<'_> {
         });
         let art = pane.art.iter().zip(&layers.art);
         let art = art.filter(|(art, _)| drawn.contains(&&Layer::Art(art.name.clone()))).map(|(_, comp)| comp);
-        for comp in
-            std::iter::once(&layers.base).chain(&layers.footer).chain(cases).chain(art).filter(|comp| comp.has_content)
+        let strips = layers.header.iter().chain(&layers.footer);
+        for comp in std::iter::once(&layers.base).chain(strips).chain(cases).chain(art).filter(|comp| comp.has_content)
         {
             let b = &comp.bounds;
             bounds.include(i64::from(b.x), i64::from(b.y), b.width, b.height);
@@ -895,13 +908,13 @@ impl Scene<'_> {
             canvas.blit(self.sprite(&rasters, sprite)?.0, field.origin());
         }
         canvas.blit_composite(&layers.base, None);
-        if let Some(footer) = pane.footer {
-            let button = dialog::button(footer.width);
+        let leave = pane.header().map(|_| dialog::LEAVE_BUTTON);
+        for button in leave.into_iter().chain(pane.footer().map(|footer| dialog::button(footer.width))) {
             canvas.fill(&button, BUTTON_FILL);
             canvas.outline(&button, BUTTON_OUTLINE);
         }
-        if let Some(footer) = &layers.footer {
-            canvas.blit_composite(footer, None);
+        for strip in layers.header.iter().chain(&layers.footer) {
+            canvas.blit_composite(strip, None);
         }
 
         let scope = Scope { pane, layers, state: &state, hidden: &hidden, active: &active };

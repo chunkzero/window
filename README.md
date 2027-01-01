@@ -221,9 +221,9 @@ Market(player).open()
 
 - Opening a dialog replaces the player's open window, and the other way round.
 - A change to what it draws replaces the page at the end of the tick, without moving the cursor.
-- Escape and the footer both close it, and `onClose` runs once. An update sent before the server learned of it can show
-  the page again for a moment; the server then closes it. That close also takes away a screen the player opened within
-  the same round trip, such as chat.
+- Escape, the footer, and a `window:close` region all close it, and `onClose` runs once. An update sent before the
+  server learned of it can show the page again for a moment; the server then closes it. That close also takes away a
+  screen the player opened within the same round trip, such as chat.
 - Clicks that are not from the open dialog are ignored.
 - It needs the pack, like every window. A player without it sees boxes in place of the page.
 

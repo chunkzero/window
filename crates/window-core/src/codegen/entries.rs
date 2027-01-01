@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use crate::ir::{FullscreenMode, Hitbox, Layer, Tooltip};
 use crate::manifest::{
     AnvilInputEntry, ArtEntry, BarEntry, CollectionEntry, ControlEntry, ControlTooltipEntry, DialogBodyEntry,
-    DialogCellEntry, DialogEntry, DialogFooterEntry, FontMetricsEntry, FullscreenCanvasEntry, FullscreenSurfaceEntry,
-    HoverEntry, HoverFontsEntry, HoverGlyphsEntry, HudShaderEntry, HudSurfaceEntry, ItemEntry, RegionEntry,
-    SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry,
+    DialogCellEntry, DialogEntry, DialogFooterEntry, DialogHeaderEntry, FontMetricsEntry, FullscreenCanvasEntry,
+    FullscreenSurfaceEntry, HoverEntry, HoverFontsEntry, HoverGlyphsEntry, HudShaderEntry, HudSurfaceEntry, ItemEntry,
+    RegionEntry, SlotAreaEntry, SlotEntry, SlotLinesEntry, SlotRefEntry, SpriteEntry, SpriteSlotEntry, SurfaceEntry,
     SwitchCaseEntry, SwitchEntry, TextOverflow,
 };
 
@@ -35,7 +35,8 @@ fn dialog_entry_expr(dialog: &DialogEntry, level: usize) -> String {
         .arg("top", dialog_body_expr(&dialog.top, inner))
         .arg("main", dialog_body_expr(&dialog.main, inner))
         .arg("scene", optional_string_expr(dialog.scene.as_ref()))
-        .arg("cells", list_of(dialog.cells.iter().map(|cell| dialog_cell_expr(cell, inner + 1)), inner));
+        .arg("cells", list_of(dialog.cells.iter().map(|cell| dialog_cell_expr(cell, inner + 1)), inner))
+        .arg("header", dialog_header_expr(&dialog.header, inner));
     match &dialog.footer {
         Some(footer) => call.arg("footer", dialog_footer_expr(footer, inner)),
         None => call,
@@ -68,6 +69,14 @@ fn dialog_cell_expr(cell: &DialogCellEntry, level: usize) -> String {
         None => call,
     }
     .finish()
+}
+
+fn dialog_header_expr(header: &DialogHeaderEntry, level: usize) -> String {
+    let call = Call::new("DialogHeaderEntry", level)
+        .arg("origin", format!("listOf({}, {})", header.origin[0], header.origin[1]))
+        .arg("end", kt_string(&header.end));
+    let call = if header.static_text.is_empty() { call } else { call.arg("static", kt_string(&header.static_text)) };
+    if header.layers.is_empty() { call } else { call.arg("layers", layers_expr(&header.layers, level + 1)) }.finish()
 }
 
 fn dialog_footer_expr(footer: &DialogFooterEntry, level: usize) -> String {

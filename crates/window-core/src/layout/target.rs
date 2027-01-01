@@ -267,11 +267,22 @@ impl LayoutTarget for FullscreenTarget<'_> {
     }
 }
 
-/// A dialog: a fixed canvas whose items and regions are cells placed anywhere on it, or the strip its exit button is in.
+/// What of a dialog is laid out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DialogPart {
+    /// The fixed canvas, whose items and regions are cells placed anywhere on it.
+    Canvas,
+    /// The strip of the title.
+    Header,
+    /// The strip of the exit button.
+    Footer,
+}
+
+/// A dialog, of which one part after the other is laid out.
 #[derive(Clone, Copy)]
 pub(super) struct DialogTarget<'a> {
     pub(super) name: &'a str,
-    pub(super) footer: bool,
+    pub(super) part: DialogPart,
 }
 
 impl DialogTarget<'_> {
@@ -290,7 +301,11 @@ impl LayoutTarget for DialogTarget<'_> {
     }
 
     fn bounds(&self) -> Rect {
-        if self.footer { dialog::FOOTER } else { Rect::from_parts(Point::new(0, 0), dialog::CANVAS) }
+        match self.part {
+            DialogPart::Canvas => Rect::from_parts(Point::new(0, 0), dialog::CANVAS),
+            DialogPart::Header => dialog::HEADER,
+            DialogPart::Footer => dialog::FOOTER,
+        }
     }
 
     fn visual_bounds(&self) -> Rect {
@@ -298,11 +313,16 @@ impl LayoutTarget for DialogTarget<'_> {
     }
 
     fn min_text_y(&self) -> i32 {
-        if self.footer { dialog::FOOTER_ORIGIN.y - 1 } else { dialog::TOP.origin.y - 1 }
+        let origin = match self.part {
+            DialogPart::Canvas => dialog::TOP.origin,
+            DialogPart::Header => dialog::HEADER_ORIGIN,
+            DialogPart::Footer => dialog::FOOTER_ORIGIN,
+        };
+        origin.y - 1
     }
 
     fn allows_interaction(&self) -> bool {
-        !self.footer
+        self.part == DialogPart::Canvas
     }
 
     fn allows_sprite_slots(&self) -> bool {
@@ -318,7 +338,7 @@ impl LayoutTarget for DialogTarget<'_> {
     }
 
     fn has_cells(&self) -> bool {
-        !self.footer
+        self.part == DialogPart::Canvas
     }
 
     fn clips(&self) -> bool {
@@ -326,9 +346,12 @@ impl LayoutTarget for DialogTarget<'_> {
     }
 
     fn interaction_err(&self, name: &str) -> Error {
+        let (part, why) = match self.part {
+            DialogPart::Header => ("header", "the client takes no clicks there"),
+            _ => ("footer", "the footer is one button, and any click on it closes the dialog"),
+        };
         self.layout_err(format!(
-            "`{name}` in the footer of dialog `{}`: the footer is one button, and any click on it closes the dialog. Put \
-             it in the dialog instead",
+            "`{name}` in the {part} of dialog `{}`: {why}. Put it in the dialog instead",
             self.name
         ))
     }

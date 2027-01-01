@@ -41,6 +41,9 @@ public interface OpenContainer<I : Any> {
 
 /** A dialog a [WindowHost] opened for its player. Its changes reach the client together at the end of the tick. */
 public interface OpenDialog<I : Any> : OpenContainer<I> {
+    /** Changes the dialog's title, which draws its header. */
+    public fun setHeader(header: Component)
+
     /** Changes what the exit button draws. */
     public fun setFooter(footer: Component)
 }

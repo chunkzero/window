@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * The screen of a dialog, which is a `minecraft:notice`: two bodies of text, of which the second describes the item
- * drawing the page's items, and the exit button. Every text here starts where its body's line starts.
+ * drawing the page's items, the title above them, and the exit button. Every text here starts where its body's line
+ * starts.
  *
  * The button's action also runs on Esc. Its `after_action` is `none`, so the host has to close the screen when it
  * receives the action.
@@ -25,7 +26,9 @@ public data class DialogEntry(
      * last one under the mouse. A cell's index is its container slot.
      */
     val cells: List<DialogCellEntry> = emptyList(),
-    /** What the exit button draws; null for a button that is all but invisible. */
+    /** The dialog's title. */
+    val header: DialogHeaderEntry,
+    /** What the exit button draws; null for a button one pixel wide. */
     val footer: DialogFooterEntry? = null,
 )
 
@@ -66,6 +69,19 @@ public data class DialogCountEntry(
     val right: Int,
     /** The font placing it. */
     val font: String,
+)
+
+/** What the title of a dialog draws. */
+@Serializable
+public data class DialogHeaderEntry(
+    /** Where the title starts drawing `[x, y]`. Its slots and art are placed from here. */
+    val origin: List<Int>,
+    /** The text that ends it, after any number of net-zero texts. Its width decides where the client puts the title. */
+    val end: String,
+    /** The net-zero text of its static art. */
+    val static: String = "",
+    /** Its runtime layers in authored tree order. They are not among [WindowEntry.layers]. */
+    val layers: List<LayerEntry> = emptyList(),
 )
 
 /** What the exit button of a dialog draws. */
