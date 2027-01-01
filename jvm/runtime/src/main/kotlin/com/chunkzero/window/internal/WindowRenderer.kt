@@ -2,6 +2,7 @@ package com.chunkzero.window.internal
 
 import com.chunkzero.window.SlotRef
 import com.chunkzero.window.WindowDefinition
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.manifest.AnvilInputEntry
 import java.util.Locale
@@ -30,13 +31,14 @@ internal class WindowRenderer<I : Any>(
     /** The player's language. */
     locale: () -> Locale,
     buildItem: (WindowItem) -> I,
+    changeTooltip: (I, (ItemTooltip) -> ItemTooltip) -> I,
 ) {
     private val switches = bindings.switches
     private val tints = bindings.tints
     private val bars = bindings.bars
     private val title = WindowTitle(definition, bindings, reactivity)
     private val hovers = WindowHovers(definition, bindings, locale)
-    private val inventory = WindowInventory(definition, bindings, reactivity, hovers, buildItem)
+    private val inventory = WindowInventory(definition, bindings, reactivity, hovers, buildItem, changeTooltip)
 
     /** Selects every switch's case, picks every tint's palette entry, fills every bar, and renders the initial title. */
     fun seedTitle(): ComposedRender {

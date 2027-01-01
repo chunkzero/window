@@ -6,6 +6,7 @@ import com.chunkzero.window.SlotRef
 import com.chunkzero.window.Tooltip
 import com.chunkzero.window.host.ContainerKind
 import com.chunkzero.window.host.ContainerListener
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -13,11 +14,16 @@ import io.kotest.matchers.shouldNotBe
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.nbt.CompoundBinaryTag
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
 import net.minestom.server.component.DataComponents
 import net.minestom.server.event.EventDispatcher
 import net.minestom.server.event.inventory.InventoryPreClickEvent
+import net.minestom.server.item.ItemStack
+import net.minestom.server.item.Material
 import net.minestom.server.item.component.CustomData
+import net.minestom.server.item.component.EnchantmentList
 import net.minestom.server.item.component.TooltipDisplay
+import net.minestom.server.item.enchant.Enchantment
 import net.minestom.server.inventory.click.Click as MinestomClick
 
 class MinestomHostTest :
@@ -80,6 +86,58 @@ class MinestomHostTest :
             styled.get(DataComponents.TOOLTIP_STYLE) shouldBe "window:hover"
             hidden.get(DataComponents.TOOLTIP_DISPLAY) shouldBe TooltipDisplay(true, emptySet())
             hidden.get(DataComponents.MAX_STACK_SIZE) shouldBe 1
+        }
+
+        "an item's tooltip is its name and lore, and tells whether the client adds to them" {
+            val host = MinestomFixture().host
+
+            fun tooltip(item: ItemStack): ItemTooltip {
+                lateinit var seen: ItemTooltip
+                host.changeTooltip(item) { it.also { seen = it } }
+                return seen
+            }
+            val lore = listOf(Component.text("Shines"))
+            val named = ItemStack.of(Material.PAPER).withCustomName(Component.text("Gem")).withLore(lore)
+            tooltip(named) shouldBe ItemTooltip(Tooltip(Component.text("Gem"), lore), null, hasMore = false)
+            val stone = tooltip(ItemStack.of(Material.STONE)).text!!.title
+            stone.decoration(TextDecoration.ITALIC) shouldBe TextDecoration.State.FALSE
+            stone.children() shouldBe listOf(Component.translatable("block.minecraft.stone"))
+
+            for (material in listOf(Material.PLAYER_HEAD, Material.OAK_SIGN, Material.OAK_SHELF)) {
+                tooltip(ItemStack.of(material)).hasMore shouldBe false
+            }
+            val sword = ItemStack.of(Material.DIAMOND_SWORD)
+            tooltip(sword).hasMore shouldBe true
+            tooltip(sword.withoutExtraTooltip()).hasMore shouldBe false
+            tooltip(ItemStack.of(Material.POTION)).hasMore shouldBe true
+            val enchanted = named.with(DataComponents.ENCHANTMENTS, EnchantmentList(Enchantment.SHARPNESS, 1))
+            tooltip(enchanted).hasMore shouldBe true
+        }
+
+        "a changed tooltip replaces the name and lore, and all of a hidden one" {
+            val host = MinestomFixture().host
+            val changed = Tooltip(Component.text("New"), listOf(Component.text("line")))
+            val style = Key.key("window", "hover")
+            val sword = ItemStack.of(Material.DIAMOND_SWORD, 1)
+
+            val shown = host.changeTooltip(sword) { it.copy(text = changed) }
+            shown.get(DataComponents.CUSTOM_NAME) shouldBe changed.title
+            shown.get(DataComponents.LORE) shouldBe changed.lines
+            shown.without(DataComponents.CUSTOM_NAME).without(DataComponents.LORE) shouldBe
+                sword.without(DataComponents.CUSTOM_NAME).without(DataComponents.LORE)
+
+            val hiding = sword.with(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay(true, emptySet()))
+            val revealed =
+                host.changeTooltip(hiding) {
+                    it.text shouldBe null
+                    it.copy(text = changed, style = style)
+                }
+            val display = revealed.get(DataComponents.TOOLTIP_DISPLAY)!!
+            display.hideTooltip() shouldBe false
+            (DataComponents.ATTRIBUTE_MODIFIERS in display.hiddenComponents()) shouldBe true
+            revealed.get(DataComponents.TOOLTIP_STYLE) shouldBe "window:hover"
+
+            host.changeTooltip(ItemStack.AIR) { error("an empty item has no tooltip") } shouldBe ItemStack.AIR
         }
     })
 

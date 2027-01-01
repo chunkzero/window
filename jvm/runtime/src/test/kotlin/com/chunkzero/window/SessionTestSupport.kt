@@ -3,6 +3,7 @@ package com.chunkzero.window
 import com.chunkzero.window.host.ContainerKind
 import com.chunkzero.window.host.ContainerListener
 import com.chunkzero.window.host.DialogLayout
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.OpenContainer
 import com.chunkzero.window.host.OpenDialog
 import com.chunkzero.window.host.WindowHost
@@ -77,6 +78,11 @@ internal class FakeHost : WindowHost<Any> {
     }
 
     override fun item(item: WindowItem): Any = item
+
+    override fun changeTooltip(
+        item: Any,
+        change: (ItemTooltip) -> ItemTooltip,
+    ): Any = if (item is ItemTooltip) change(item) else item
 
     override fun scheduleNextTick(task: Runnable) = scheduler.schedule(task)
 }

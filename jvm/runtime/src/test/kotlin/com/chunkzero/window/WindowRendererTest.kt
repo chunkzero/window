@@ -53,7 +53,7 @@ private class RendererFixture(
             tints,
             definition.titleBars(reactivity),
         )
-    val renderer = WindowRenderer(definition, bindings, reactivity, { Locale.US }) { it }
+    val renderer = WindowRenderer(definition, bindings, reactivity, { Locale.US }, { it }, { item, _ -> item })
 
     fun open(bind: WindowScope<Any>.() -> Unit): ComposedRender {
         bindings.bind()

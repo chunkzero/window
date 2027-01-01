@@ -2,6 +2,7 @@ package com.chunkzero.window.internal
 
 import com.chunkzero.window.Tooltip
 import com.chunkzero.window.WindowDefinition
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.internal.HoverFonts.Companion.space
 import com.chunkzero.window.manifest.LayerKind
@@ -19,7 +20,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Builds the hitbox items of a window's regions that draw something while hovered.
+ * Builds the tooltips of a window's regions that draw something while hovered, and of the items on them in a dialog.
  *
  * The hover leads the title of the item's tooltip, so the client draws it exactly while the item is hovered, and the
  * pack's core text shader moves it over the window. It is drawn above the tooltip's box, so a copy of the box follows it
@@ -54,17 +55,49 @@ internal class HoverRenderer(
         state: WindowBindings<*>,
         text: (slot: String) -> Component?,
     ): WindowItem.Hitbox {
-        val lines = tooltip?.let { listOf(it.title) + it.lines }.orEmpty().map { GlobalTranslator.render(it, locale) }
+        val lines = tooltip?.lines(locale).orEmpty()
         val width = width(lines)
         if (width == null) warnOnce("region '$name'", "its tooltip")
+        val lead = lead(name, locale, state, if (width == null) { _ -> null } else text)
+        if (tooltip == null) return WindowItem.Hitbox(model, Tooltip(lead), hiddenStyle)
+        return WindowItem.Hitbox(model, tooltip(lead, lines, width))
+    }
 
+    /**
+     * The [tooltip] of an item on region [name], with the region's hover. The box is only copied when the server knows
+     * all of the tooltip, and otherwise the hover shows through it.
+     */
+    fun itemTooltip(
+        name: String,
+        tooltip: ItemTooltip,
+        locale: Locale,
+        state: WindowBindings<*>,
+        text: (slot: String) -> Component?,
+    ): ItemTooltip {
+        val lead = lead(name, locale, state, text)
+        val own = tooltip.text ?: return tooltip.copy(text = Tooltip(lead), style = hiddenStyle)
+        val lines = own.lines(locale)
+        val width = if (tooltip.hasMore || tooltip.style != null) null else width(lines)
+        return tooltip.copy(text = tooltip(lead, lines, width))
+    }
+
+    private fun Tooltip.lines(locale: Locale): List<Component> =
+        (listOf(title) + lines).map { GlobalTranslator.render(it, locale) }
+
+    /** What region [name] draws while hovered. */
+    private fun lead(
+        name: String,
+        locale: Locale,
+        state: WindowBindings<*>,
+        text: (slot: String) -> Component?,
+    ): Component {
         val hover = entry.regions.getValue(name).hover!!
         val line = HoverLine(fonts, artFont, dialog = entry.surface.kind == "dialog")
         line.art(hover.text, NamedTextColor.WHITE)
         for (layer in hover.layers) {
             when (layer.kind) {
                 LayerKind.SLOT -> {
-                    if (width == null || !state.switches.slotActive(layer.name)) continue
+                    if (!state.switches.slotActive(layer.name)) continue
                     val content = text(layer.name) ?: continue
                     slot(line, layer.name, GlobalTranslator.render(content, locale), state.tints)
                 }
@@ -86,14 +119,21 @@ internal class HoverRenderer(
                 }
             }
         }
-        val lead = line.build()
-        if (tooltip == null) return WindowItem.Hitbox(model, Tooltip(lead), hiddenStyle)
+        return line.build()
+    }
+
+    /** A tooltip of [lines] after [lead], with a copy of its box when its [width] is known. */
+    private fun tooltip(
+        lead: Component,
+        lines: List<Component>,
+        width: Int?,
+    ): Tooltip {
         val drawn =
             lines.mapIndexed { index, text ->
                 val before = listOfNotNull(lead.takeIf { index == 0 }, width?.let { box(index, lines.size, it) })
                 if (before.isEmpty()) text else Component.text().append(before + text).build()
             }
-        return WindowItem.Hitbox(model, Tooltip(drawn.first(), drawn.drop(1)))
+        return Tooltip(drawn.first(), drawn.drop(1))
     }
 
     /** The width of the widest of [lines], or `null` when one has text of unknown width. */

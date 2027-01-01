@@ -48,6 +48,15 @@ public interface WindowHost<I : Any> {
     /** Builds an item Window renders itself. */
     public fun item(item: WindowItem): I
 
+    /**
+     * [item] with what [change] makes of its tooltip, and otherwise the same. Where the item hid its tooltip, the
+     * client shows nothing but the text [change] returns. An empty item stays as it is.
+     */
+    public fun changeTooltip(
+        item: I,
+        change: (ItemTooltip) -> ItemTooltip,
+    ): I
+
     /** Runs [task] once on the next tick that serves this host's player. */
     public fun scheduleNextTick(task: Runnable)
 }

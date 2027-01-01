@@ -3,6 +3,7 @@ package com.chunkzero.window.internal
 import com.chunkzero.window.SlotRef
 import com.chunkzero.window.Tooltip
 import com.chunkzero.window.WindowDefinition
+import com.chunkzero.window.host.ItemTooltip
 import com.chunkzero.window.host.WindowItem
 import com.chunkzero.window.manifest.AnvilInputEntry
 import com.chunkzero.window.manifest.HitboxEntry
@@ -25,6 +26,7 @@ internal class WindowInventory<I : Any>(
     private val reactivity: Reactivity,
     private val hovers: WindowHovers,
     private val buildItem: (WindowItem) -> I,
+    private val changeTooltip: (I, (ItemTooltip) -> ItemTooltip) -> I,
 ) {
     private val entry = definition.entry
     private val switches = bindings.switches
@@ -39,6 +41,23 @@ internal class WindowInventory<I : Any>(
 
     /** The hitboxes of regions with a hover, as last built. */
     private val hoverItems = HashMap<String, HoverItem<I>>()
+
+    /** The regions with a hover that each slot of an item lies on in a dialog, where the item shows their hover too. */
+    private val regionsUnder: Map<SlotRefEntry, List<String>> =
+        if (entry.surface.kind != "dialog") {
+            emptyMap()
+        } else {
+            hovers.regions
+                .flatMap { name ->
+                    entry.regions
+                        .getValue(name)
+                        .run { slots - filledSlots.toSet() }
+                        .map { it to name }
+                }.groupBy({ it.first }, { it.second })
+        }
+
+    /** The stacks last rendered into the slots of [regionsUnder], without a hover. */
+    private val stacksOnRegions = HashMap<SlotRefEntry, I>()
 
     /** Parsed manifest tooltips; components are immutable, so they are shared across renders. */
     private val tooltips = HashMap<TooltipEntry, Tooltip>()
@@ -71,9 +90,8 @@ internal class WindowInventory<I : Any>(
         val activeItems = entry.items.keys.filterTo(LinkedHashSet(), switches::itemActive)
         val activeCollections = entry.collections.keys.filterTo(LinkedHashSet(), switches::collectionActive)
         val touched = LinkedHashSet<SlotRefEntry>()
-        for (name in claimed union active) {
-            if ((name in claimed) != (name in active)) touched += entry.regions.getValue(name).filledSlots
-        }
+        val changedRegions = (claimed union active).filter { (it in claimed) != (it in active) }
+        for (name in changedRegions) touched += entry.regions.getValue(name).filledSlots
         for (name in claimedItems union activeItems) {
             if ((name in claimedItems) != (name in activeItems)) touched += entry.items.getValue(name).slots
         }
@@ -90,6 +108,7 @@ internal class WindowInventory<I : Any>(
             items[slot.toApi()] =
                 active.firstOrNull { slot in entry.regions.getValue(it).filledSlots }?.let(::regionItem)
         }
+        stacksOnRegions.keys -= touched
         val newItems = activeItems - claimedItems
         val newCollections = activeCollections - claimedCollections
         claimed.clear()
@@ -98,6 +117,7 @@ internal class WindowInventory<I : Any>(
         claimedItems.addAll(activeItems)
         claimedCollections.clear()
         claimedCollections.addAll(activeCollections)
+        for (name in changedRegions) writeStacksOn(name)
         for (name in newItems) writeItem(name)
         for (name in newCollections) {
             for (index in entry.collections
@@ -112,11 +132,37 @@ internal class WindowInventory<I : Any>(
     fun updateHover(name: String) {
         val previous = hoverItems.remove(name)
         if (name !in claimed) return
+        writeStacksOn(name)
         val next = hoverItem(name)
         if (next === previous || next.source == previous?.source) return
         for (slot in entry.regions.getValue(name).filledSlots) {
             if (slot !in owned && claimant(slot) == name) items[slot.toApi()] = next.item
         }
+    }
+
+    /** Renders the stacks on region [name] again, whose hover changed. */
+    private fun writeStacksOn(name: String) {
+        for ((slot, regions) in regionsUnder) {
+            if (name in regions) stacksOnRegions[slot]?.let { writeStack(slot, it) }
+        }
+    }
+
+    /** Shows [stack] in [slot], with the hover of the active region it lies on. */
+    private fun writeStack(
+        slot: SlotRefEntry,
+        stack: I?,
+    ) {
+        val regions = regionsUnder[slot]
+        if (regions != null) {
+            if (stack == null) stacksOnRegions -= slot else stacksOnRegions[slot] = stack
+        }
+        val region = regions?.firstOrNull { it in claimed }
+        items[slot.toApi()] =
+            if (stack == null || region == null) {
+                stack
+            } else {
+                changeTooltip(stack) { hovers.itemTooltip(region, it) }
+            }
     }
 
     /** The active region whose hitbox fills [slot]. */
@@ -136,7 +182,7 @@ internal class WindowInventory<I : Any>(
         stack: I?,
     ) {
         val item = definition.requireEntry(entry.items, name, "item", known = "items")
-        if (switches.itemActive(name)) writeSlots(item.slots, stack)
+        if (switches.itemActive(name)) item.slots.forEach { writeStack(it, stack) }
     }
 
     fun writeCollectionCell(
@@ -150,7 +196,7 @@ internal class WindowInventory<I : Any>(
                 .slots
                 .getOrNull(index) ?: return
         val render = bindings.collectionItems.getValue(name)
-        items[slot.toApi()] = reactivity.withRendering(RenderKey.CollectionCell(name, index)) { render(index) }
+        writeStack(slot, reactivity.withRendering(RenderKey.CollectionCell(name, index)) { render(index) })
     }
 
     /**
@@ -195,13 +241,6 @@ internal class WindowInventory<I : Any>(
         }
 
     private fun model(hitbox: HitboxEntry?): Key = hitbox?.itemModel?.let(Key::key) ?: definition.hitboxModel
-
-    private fun writeSlots(
-        slots: List<SlotRefEntry>,
-        item: I?,
-    ) {
-        for (slot in slots) items[slot.toApi()] = item
-    }
 
     private fun tooltip(source: TooltipEntry): Tooltip =
         tooltips.getOrPut(source) {

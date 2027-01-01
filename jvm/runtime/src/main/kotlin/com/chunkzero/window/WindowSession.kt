@@ -78,7 +78,8 @@ internal open class ContainerWindowSession<I : Any>(
             definition.titleBars(reactivity),
         )
     private var locale = host.locale
-    protected val renderer = WindowRenderer(definition, bindings, reactivity, { locale }, host::item)
+    protected val renderer =
+        WindowRenderer(definition, bindings, reactivity, { locale }, host::item, host::changeTooltip)
 
     /** The open container; set when the window opens. */
     protected lateinit var container: OpenContainer<I>

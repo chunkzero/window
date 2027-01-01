@@ -175,7 +175,7 @@ fn upright(t: mc.Text, color: u32) -> mc.Text {
     mc.Text { color: .Some(color), bold: .Some(false), italic: .Some(false), underlined: .Some(false), strikethrough: .Some(false), obfuscated: .Some(false), extra: [t.clone()] }
 }
 
-priv fn own(c: java.wire.Component) -> Vec<u8> {
+fn own(c: java.wire.Component) -> Vec<u8> {
     let o = std.bytes.Bytes.new()
     c.put(mut o)
     o.into_vec()

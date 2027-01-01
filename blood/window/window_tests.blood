@@ -217,6 +217,50 @@ test "the shader can tell a dialog's letters from an inventory's" {
     assert d.hover.cursor == 4096 * 3584 + 6
 }
 
+/// The stack of a cell on a region with a hover.
+priv fn hovered(stack: bloodyhell.Stack) -> bloodyhell.Stack {
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, cells: [] })
+    d.item([.Window(1)], stack)
+    d.hover("\u{e000}")
+    d.hovered_items([.Window(1), .Window(2)])
+    d.hovered_hitbox([.Window(0)], [mc.Text.of("Tip")])
+    let p = d.done()
+    assert p.items.get_cloned(.Window(0)) is .Some(x) && x.more().name is .Some(name) && name.to_plain().contains("\u{e000}") && !p.items.contains(.Window(2))
+    p.items.get_cloned(.Window(1)) ?? bloodyhell.Stack {}
+}
+
+test "an item on a region of a dialog brings the region's hover" {
+    let gem = bloodyhell.Stack.of(mc.item.PAPER, 12).with { x =>
+        x.name = .Some(mc.Text.of("Gem"))
+        x.lore = [mc.Text.of("Shines")]
+    }
+    let x = hovered(gem).more()
+    let .Some(name) = x.name else { return assert false }
+    // The hover isn't slanted as the name is, and every line has a part of the box.
+    assert name.extra[0].to_plain().contains("\u{e000}") && name.extra[0].italic == .Some(false) && name.italic is .None && name.extra[1] == mc.Text.of("Gem")
+    assert name.extra[0].extra[0].extra.len() > 1 && x.lore.len() == 1 && x.lore[0].extra[1] == mc.Text.of("Shines")
+    assert hovered(gem).count == 12 && hovered(bloodyhell.Stack {}).is_empty()
+
+    let plain = hovered(bloodyhell.Stack.of(mc.item.STONE)).more().name ?? mc.Text {}
+    assert plain.extra[1].extra[0].translate == "block.minecraft.stone" && plain.extra[1].italic == .Some(false)
+    assert (hovered(bloodyhell.Stack.of(mc.item.WHEAT)).more().name ?? mc.Text {}).extra[1].extra[0].translate == "item.minecraft.wheat"
+}
+
+priv fn called(i: mc.Item) -> bloodyhell.Stack { bloodyhell.Stack.of(i).with { x => x.name = .Some(mc.Text.of("A")) } }
+
+test "a tooltip's box is only known when the name and lore are all of it" {
+    assert !shows_more(called(mc.item.STONE)) && !shows_more(called(mc.item.PLAYER_HEAD)) && shows_more(called(mc.item.DIAMOND_SWORD)) && shows_more(called(mc.item.POTION))
+    assert !shows_more(called(mc.item.DIAMOND_SWORD).with { x => x.hide = [mc.component.ATTRIBUTE_MODIFIERS] })
+    assert shows_more(called(mc.item.STONE).with { x => x.enchantments = [bloodyhell.Enchanted { kind: mc.enchantment.SHARPNESS }] })
+}
+
+test "an item without a tooltip shows just the hover" {
+    let hidden = bloodyhell.Stack.of(mc.item.DIAMOND_SWORD).with { x => x.java = [own(.TooltipDisplay { split_lines: true, hide_tooltip: true, hidden_components: [] })] }
+    let .Some(n) = tooltip_nbt(hovered(hidden)) else { return assert false }
+    assert dig(n, ["minecraft:tooltip_style"]) == .Str("s:hover") && n.get_view("minecraft:lore").is_none()
+    assert dig(n, ["minecraft:tooltip_display", "hidden_components"]) is .List(names) && names.contains(.Str("minecraft:attribute_modifiers"))
+}
+
 test "a dialog doesn't show models that it wasn't built with" {
     let g = page(dialog([bloodyhell.Stack.of(mc.item.STONE), bloodyhell.Stack.of(mc.item.DIAMOND)], ""))
     assert g.models == ["", "minecraft:stone", ""] && g.missing == ["minecraft:diamond"]
