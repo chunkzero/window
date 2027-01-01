@@ -5,6 +5,7 @@ use serde::Deserialize;
 use super::ElementDto;
 use crate::authoring::art::HoverDto;
 use crate::authoring::parse::{sprite_key, validate_name};
+use crate::authoring::tooltip::TooltipDto;
 use crate::ir::{CLOSE_ACTION, Handle, HandleKind, HandleRole, HandleUse, Rgb, indexed_entry};
 use crate::{Error, Result};
 
@@ -37,6 +38,11 @@ pub(in crate::authoring) struct HandleRefDto {
 impl HandleRefDto {
     pub(super) fn id(&self) -> &str {
         &self.id
+    }
+
+    /// The entry its uses share, for a handle whose use has no name of its own.
+    pub(super) fn shared_entry(&self) -> String {
+        indexed_entry(&self.id, &self.at)
     }
 
     /// The first color of a tint's palette.
@@ -93,6 +99,9 @@ impl Collector<'_> {
         }
         if let Some(click) = dto.on_click.clone() {
             self.click(dto, &click)?;
+        }
+        if let Some(TooltipDto::Live(tooltip)) = &dto.tooltip {
+            self.tooltip(tooltip)?;
         }
         for color in [&dto.color, &dto.tint] {
             if let Some(ColorDto::Tint(tint)) = color {
@@ -163,6 +172,16 @@ impl Collector<'_> {
         Ok(())
     }
 
+    /// Records the surface's use of a tooltip at one index, which every region showing it shares.
+    fn tooltip(&mut self, tooltip: &HandleRefDto) -> Result<()> {
+        self.declare(tooltip, HandleRole::Tooltip)?;
+        let uses = &self.handles[&tooltip.id].uses;
+        if uses.iter().all(|use_| use_.at != tooltip.at) {
+            self.record(tooltip, HandleRole::Tooltip, tooltip.shared_entry(), None);
+        }
+        Ok(())
+    }
+
     /// Validates `handle` for `role` and merges its declaration into this surface's handles.
     fn declare(&mut self, handle: &HandleRefDto, role: HandleRole) -> Result<HandleKind> {
         let id = &handle.id;
@@ -224,11 +243,12 @@ impl Collector<'_> {
                 | HandleKind::Items
                 | HandleKind::Action
                 | HandleKind::Fraction
+                | HandleKind::Tooltip
         );
         if !handle.shape.is_empty() && (!indexable || handle.shape.len() > 2 || handle.shape.contains(&0)) {
             return Err(self.err(format!(
-                "{} `{id}` has an invalid shape; flags, values, text, sprites, items, actions, and fractions take \
-                 `[n]` or `[rows, columns]` of positive sizes",
+                "{} `{id}` has an invalid shape; flags, values, text, sprites, items, actions, fractions, and \
+                 tooltips take `[n]` or `[rows, columns]` of positive sizes",
                 kind.id()
             )));
         }
@@ -366,6 +386,7 @@ fn parse_kind(kind: &str) -> Option<HandleKind> {
         "builtin" => HandleKind::Builtin,
         "tint" => HandleKind::Tint,
         "fraction" => HandleKind::Fraction,
+        "tooltip" => HandleKind::Tooltip,
         _ => return None,
     })
 }
@@ -382,6 +403,7 @@ fn role_accepts(role: HandleRole, kind: HandleKind) -> bool {
         HandleRole::Click => matches!(kind, K::Action | K::Builtin | K::Selection | K::Toggle),
         HandleRole::Tint => kind == K::Tint,
         HandleRole::Bar => kind == K::Fraction,
+        HandleRole::Tooltip => kind == K::Tooltip,
     }
 }
 
@@ -396,5 +418,6 @@ fn role_noun(role: HandleRole) -> &'static str {
         HandleRole::Click => "a click",
         HandleRole::Tint => "a tint",
         HandleRole::Bar => "a bar's fill",
+        HandleRole::Tooltip => "a tooltip",
     }
 }

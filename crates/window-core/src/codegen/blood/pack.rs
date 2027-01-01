@@ -58,6 +58,9 @@ pub(super) fn generate(manifest: &Manifest, namespace: &str) -> String {
         None => w.line("fn hover_font(_p: Pack, font: str) -> str { font.clone() }"),
     }
     string_fn(&mut w, "hover_box", hover.map_or("", |hover| &hover.box_font));
+    let [left, right] = hover.map_or([0, 0], |hover| hover.box_edges);
+    w.line(format_args!("fn hover_edges(_p: Pack) -> (i32, i32) {{ ({left}, {right}) }}"));
+    w.line(format_args!("fn hover_tinted(_p: Pack) -> bool {{ {} }}", hover.is_some_and(|hover| hover.box_tinted)));
     w.close("}");
 
     let sprites: Vec<_> = manifest.sprites.iter().filter(|(name, _)| !is_inline(name)).collect();

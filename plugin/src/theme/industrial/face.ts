@@ -1,8 +1,8 @@
 /** The faces industrial controls draw: their layered styles, label text, and placement props. */
 import type { Child, DebugProps } from "../../ui/components.ts";
 import { assign } from "../../ui/styles.ts";
-import type { ContainerStyle, ItemStyle, StyleFor, StyleValue, TextProps, Variants } from "../../ui/styles.ts";
-import type { ArtRef, FixedLength, Hover, Tooltip } from "../../ui/types.ts";
+import type { ContainerStyle, ItemStyle, StyleFor, StyleValue, InheritedText, Variants } from "../../ui/styles.ts";
+import type { ArtRef, FixedLength, Hover, TooltipValue } from "../../ui/types.ts";
 
 export type Layer = StyleValue<ContainerStyle>;
 
@@ -11,7 +11,7 @@ export type VariantStyle<K extends string> = Partial<Variants<K, ContainerStyle>
 
 /** What one state of a control shows and does. */
 export interface StateProps {
-    tooltip?: string | Tooltip;
+    tooltip?: TooltipValue;
     /** Item model of the hitbox item filling the control's slots in this state. */
     itemModel?: string;
     /** Frame drawn at the control's size in this state. */
@@ -22,7 +22,7 @@ export interface StateProps {
 export interface FaceProps {
     /** Frame of the face; a state's `frame` replaces it. */
     frame?: ArtRef;
-    tooltip?: string | Tooltip;
+    tooltip?: TooltipValue;
     /** What hovering draws over the control where it takes clicks; see `<Region hover>`. */
     hover?: Hover;
     itemModel?: string;
@@ -31,7 +31,7 @@ export interface FaceProps {
     /** Space between content children; defaults to 2. */
     gap?: FixedLength;
     /** Text style of the labels inside; labels are centered by default. */
-    text?: TextProps;
+    text?: InheritedText;
     children?: Child;
 }
 
@@ -72,7 +72,7 @@ export function face(
     state: readonly Layer[],
     props: FaceProps,
     current: StateProps = {},
-): { style: Layer[]; text: TextProps } {
+): { style: Layer[]; text: InheritedText } {
     const explicit = { frame: props.frame, padding: props.padding, gap: props.gap };
     const style: Layer[] = [FACE, ...base, explicit, ...state, { frame: current.frame }];
     const text: Record<string, unknown> = { align: "center" };
@@ -81,7 +81,7 @@ export function face(
             assign(text, fields as Record<string, unknown>);
         }
     }
-    return { style, text: text as TextProps };
+    return { style, text: text as InheritedText };
 }
 
 /** The defined props of `props` that place the control rather than draw it. */

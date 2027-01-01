@@ -346,6 +346,8 @@ pub(super) fn hover_fonts_expr(fonts: &HoverFontsEntry, level: usize) -> String 
     Call::new("HoverFontsEntry", level)
         .arg("boxFont", kt_string(&fonts.box_font))
         .arg("boxAdvances", char_map(&fonts.box_advances, level + 1))
+        .arg("boxEdges", format!("listOf({}, {})", fonts.box_edges[0], fonts.box_edges[1]))
+        .arg("boxTinted", fonts.box_tinted)
         .arg("fonts", string_map(&fonts.fonts, level + 1, font))
         .finish()
 }
@@ -354,10 +356,18 @@ fn optional_hitbox_expr(hitbox: Option<&Hitbox>, level: usize) -> String {
     let Some(hitbox) = hitbox else {
         return "null".into();
     };
-    Call::new("HitboxEntry", level)
+    let call = Call::new("HitboxEntry", level)
         .arg("itemModel", optional_string_expr(hitbox.item_model.as_ref()))
-        .arg("tooltip", optional_tooltip_expr(hitbox.tooltip.as_ref(), level + 1))
-        .finish()
+        .arg("tooltip", optional_tooltip_expr(hitbox.tooltip.as_ref(), level + 1));
+    let call = match &hitbox.live_tooltip {
+        Some(entry) => call.arg("liveTooltip", kt_string(entry)),
+        None => call,
+    };
+    match &hitbox.tooltip_font {
+        Some(font) => call.arg("tooltipFont", kt_string(font)),
+        None => call,
+    }
+    .finish()
 }
 
 fn optional_tooltip_expr(tooltip: Option<&Tooltip>, level: usize) -> String {

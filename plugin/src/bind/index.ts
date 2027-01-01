@@ -12,6 +12,7 @@ export {
     text,
     tint,
     toggle,
+    tooltip,
     value,
 } from "./handles.ts";
 export type {
@@ -28,6 +29,7 @@ export type {
     Input as InputHandle,
     Is,
     Items as ItemsHandle,
+    LiveTooltip,
     Ref,
     Selection as SelectionHandle,
     Set as SetAction,

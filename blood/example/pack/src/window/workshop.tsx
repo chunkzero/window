@@ -16,6 +16,7 @@ import {
     previous,
     progress,
     ready,
+    recipe,
     shelf,
     tally,
     thing,
@@ -100,7 +101,7 @@ export default (
                         />
                     </Column>
                 </Row>
-                <Button onClick={make} enabled={canMake} height={38} hover frame={art.buttonAccent}>
+                <Button onClick={make} enabled={canMake} height={38} hover frame={art.buttonAccent} tooltip={recipe}>
                     <Text bind={makeLabel} width={180} align="center" />
                 </Button>
             </Column>

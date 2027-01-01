@@ -5,6 +5,7 @@ use crate::Result;
 use crate::geometry::{Point, Rect, Size};
 use crate::ir::{Align, RegionIr, Rgb, SlotIr, Tooltip, TooltipIr};
 use crate::model::TextFit;
+use crate::text_font::TextFonts;
 use crate::vanilla;
 
 /// The title's color, as in a container tooltip.
@@ -26,6 +27,8 @@ pub(super) fn tooltip(
     index: usize,
     region: &RegionIr,
     tooltip: &Tooltip,
+    font: Option<&str>,
+    fonts: &TextFonts,
 ) -> Result<TooltipIr> {
     let authored = std::iter::once(tooltip.title.as_str()).chain(tooltip.lines.iter().map(String::as_str));
     if authored.clone().any(|text| text.contains('<')) {
@@ -42,7 +45,17 @@ pub(super) fn tooltip(
     }
     // An embedded newline starts another tooltip line, as in vanilla; the display itself never sees one.
     let texts: Vec<&str> = authored.flat_map(|text| text.split('\n')).collect();
-    let measure = |text: &str| vanilla::visible_width(text, false, vanilla::advance, vanilla::glyph_width);
+    let glyphs = font
+        .map(|name| {
+            fonts
+                .get(name)
+                .ok_or_else(|| target.layout_err(format!("{} uses unknown tooltip font `{name}`", region.source)))
+        })
+        .transpose()?;
+    let measure = |text: &str| match glyphs {
+        Some(font) => vanilla::visible_width(text, false, |c| font.advance(c), |c| font.glyph_width(c)),
+        None => vanilla::visible_width(text, false, vanilla::advance, vanilla::glyph_width),
+    };
     let text_width = texts.iter().map(|text| measure(text)).max().unwrap_or(0);
     let extra = texts.len() as u32 - 1;
     let text_height = 8 + if extra > 0 { TITLE_GAP + extra * LINE_PITCH } else { 0 };
@@ -83,7 +96,7 @@ pub(super) fn tooltip(
                 underlined: false,
                 strikethrough: false,
                 obfuscated: false,
-                font: None,
+                font: font.map(str::to_string),
                 fit: TextFit::default(),
                 tint: None,
                 source: Some(region.source.clone()),

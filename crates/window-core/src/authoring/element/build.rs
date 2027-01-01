@@ -214,6 +214,8 @@ impl ElementDto {
         Ok(Element::Region(Box::new(Region {
             size: self.optional_size()?,
             tooltip: self.tooltip()?,
+            live_tooltip: self.live_tooltip(),
+            tooltip_font: self.tooltip_font,
             hover,
             default_action: self.default_action,
             item_model: self.item_model,

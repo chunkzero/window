@@ -229,6 +229,7 @@ export function region(opts: RegionOptions = {}): RegionElement {
     const out = element("region", opts, [
         "on_click",
         "tooltip",
+        "tooltip_font",
         "hover",
         "item_model",
         "width",
@@ -246,6 +247,9 @@ export function region(opts: RegionOptions = {}): RegionElement {
             ["action", "builtin", "toggle", "selection"],
             "region onClick",
         ).handle;
+    }
+    if (isRef(out.tooltip)) {
+        out.tooltip = bound(out.tooltip, ["tooltip"], "region tooltip").handle;
     }
     return out as unknown as RegionElement;
 }

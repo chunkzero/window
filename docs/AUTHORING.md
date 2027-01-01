@@ -421,6 +421,9 @@ Every window is built from a few primitives, which the [`industrial`](#industria
 - A region without `width` and `height` fills its parent box and claims the slots the box covers; in a section it claims
   its `span`/`at` area. Its `onClick` is an `action`, `selection.set(value)`, `toggle`, or `builtin`; without one it
   only shows its `tooltip` and hitbox item.
+- `tooltip` is a title, `{ title, lines }`, or a [`tooltip` handle](#live-tooltips) for one that changes at runtime. Its
+  text has the client's default font, or the [text font](#text-fonts) named by `tooltipFont` in the `text` of the window
+  or of any container around the region: `text={{ tooltipFont: "runes" }}`. Parts that set a font keep it.
 - A region may cover slots whose stacks an `<Items>` or `<Collection>` shows: it routes clicks on every slot it covers
   and fills its hitbox item only into the others. A click on an action collection's cell still goes to the collection.
 - Switch cases may hold regions, items, and collections, including in nested switches. Their slots are claimed only
@@ -495,12 +498,45 @@ const ring = texture("ui/ring.png", { insets: 2 }); // a white ring
   `coreShaders.hud`, and like it depends on the client version.
 - Minecraft 26.4 can also move between slots with the keyboard, and draws the focused slot's tooltip, so it draws the
   region's hover too.
-- The region's tooltip is drawn over its hover, on a copy of vanilla's tooltip box. Advanced tooltips (F3+H) add lines
-  the server cannot see, so the hover shows through those. A tooltip with text the server cannot measure gets no copy of
-  the box, so the hover shows through all of it. A resource pack that restyles vanilla's tooltip box does not restyle
-  the copy.
+- The region's tooltip is drawn over its hover, on a copy of the tooltip box. Advanced tooltips (F3+H) add lines the
+  server cannot see, so the hover shows through those. A tooltip with text the server cannot measure gets no copy of the
+  box, so the hover shows through all of it.
+- The copy looks like the pack's own `minecraft:tooltip/background` and `minecraft:tooltip/frame` sprites, with the
+  nine-slice borders of their `.mcmeta` files, and like vanilla's without them. What repeats between the borders is
+  drawn like its middle row and column, so keep a pattern in the corners. The copy does not know the sprites of another
+  resource pack.
 - An item in the player's selected hotbar slot shows its name over the hotbar for a moment, so a region over that slot
   shows its tooltip title there, in its box, behind the window.
+
+#### Live tooltips
+
+A `tooltip` handle gives a region a title and lines that the server sets:
+
+```tsx
+const offer = tooltip("offer", { shape: [6] });
+
+<Repeater columns={3} rows={2}>
+  {(i) => (
+    <Box width={60} height={40}>
+      <Region onClick={buy.at(i)} tooltip={offer.at(i)} hover />
+      <Items bind={icon.at(i)} size={24} models={models} />
+    </Box>
+  )}
+</Repeater>;
+```
+
+```kotlin
+override fun offer(index: Int): Tooltip? =
+    offers.getOrNull(index)?.let { Tooltip(Component.text(it.name), listOf(Component.text("${it.price} coins"))) }
+```
+
+- Without a tooltip, `null` or in Blood an empty `Vec`, the region shows none and still draws its hover.
+- In a [dialog](#dialogs), items on the region show its tooltip instead of their own, or only its hover while it has
+  none. So the tooltip stays the same wherever the player points. In an inventory window, items keep their own.
+- Text without a color is white in the title and gray below, like that of fixed tooltips. Any text the server can
+  measure gets a copy of the tooltip box, also in the pack's text fonts.
+- A change sends the region's item again, and a dialog's page, as a live hover does.
+- Full-screen windows take only fixed tooltips.
 
 #### Live hovers
 
@@ -783,10 +819,11 @@ differs:
   stack's `item_model`, which is its item's id unless the server sets another. A stack with any other model leaves its
   cell empty, and the runtime warns once. Definitions come from the pack or from [`clientAssets`](#plugin-options). A
   `<Repeater item>` takes `models` too.
-- **Hover of items**: an item on a region with a [hover](#hover) shows that hover too, with the item's own tooltip. The
-  tooltip is drawn over the hover when it is only a name and lore that the server can measure; the hover shows through
-  any other, such as one with enchantments, attributes, or an untranslated name. An item without a custom name is called
-  what its type is, so name potions, written books, and player heads yourself.
+- **Hover of items**: an item on a region with a [hover](#hover) shows that hover too, with the item's own tooltip, or
+  the region's if that is a [live one](#live-tooltips). The tooltip is drawn over the hover when it is only a name and
+  lore that the server can measure; the hover shows through any other, such as one with enchantments, attributes, or an
+  untranslated name. An item without a custom name is called what its type is, so name potions, written books, and
+  player heads yourself.
 - **Look of items**: counts are drawn, except in rows 0 to 16. There is no enchantment glint or durability bar, and what
   a model reads from its stack, such as dye, potion colors, or armor trims, shows its default. Player heads work, but
   all heads on a page show the skin of the first.
@@ -1012,6 +1049,7 @@ export const title = text("title");
 | `sprite(id, { only? })`               | `<Image bind>`                                           | `protected abstract fun iconSprite(): WindowSprite?`                    |
 | `tint(id, palette)`                   | `tint` of a box, case, image, or bar; text `color`       | `enum class Tone` and `protected abstract fun tone(): Tone`             |
 | `fraction(id)`                        | `<Bar bind>`                                             | `protected abstract fun health(): Float`                                |
+| `tooltip(id)`                         | `tooltip` of a region or control                         | `protected abstract fun offer(): Tooltip?`                              |
 | `items(id)`                           | `<Items bind>`                                           | `protected abstract fun stack(): ItemStack?`                            |
 | `collection(id, { selectable? })`     | `<Collection bind>`                                      | `protected abstract val products: WindowCollection<ItemStack>`          |
 | `action(id)`                          | `onClick` of a region or control                         | `protected abstract fun onBuy(click: Click)`                            |
@@ -1237,7 +1275,8 @@ runtime contract.
 | `section(kind, opts)`       | `"container"`, `"player"`, or `"hotbar"`                                    | `frame`, `outset` (3 when `frame` is set), `claim`, `flow`, `children`; see [Slot sections](#slot-sections)                                              |
 
 Every constructor except `ui`, `hud`, `case`, `input`, and `section` also takes `layout`, its item layout inside a box,
-section, or switch case. Every element takes `debug_name`. `tooltip` is a string or `{ title: "...", lines: [...] }`.
+section, or switch case. Every element takes `debug_name`. `tooltip` is a string, `{ title: "...", lines: [...] }`, or a
+`tooltip` handle, and `tooltip_font` names its text font.
 
 ### Box layout
 

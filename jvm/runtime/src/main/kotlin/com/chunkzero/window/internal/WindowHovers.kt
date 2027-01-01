@@ -19,35 +19,44 @@ internal val WindowEntry.hoverLayers: Set<LayerEntry>
 internal fun Set<LayerEntry>.names(kind: LayerKind): Set<String> =
     filter { it.kind == kind }.mapTo(HashSet()) { it.name }
 
-/** The live content of one window's hovers: the text in their slots, and which regions each render key changes. */
+/**
+ * The live content of one window's hovers and tooltips: the text in the hovers' slots, the tooltips, and which regions
+ * each render key changes.
+ */
 internal class WindowHovers(
     private val definition: WindowDefinition,
     private val bindings: WindowBindings<*>,
+    private val reactivity: Reactivity,
     private val locale: () -> Locale,
 ) {
     private val entry = definition.entry
     private val slots = entry.hoverLayers.names(LayerKind.SLOT)
     private val texts = HashMap<String, Component>()
+    private val tooltips = HashMap<String, Tooltip?>()
     private val regionsByKey = HashMap<RenderKey, MutableSet<String>>()
 
     init {
         for ((name, region) in entry.regions) {
+            region.hitbox?.liveTooltip?.let {
+                regionsByKey.getOrPut(RenderKey.Tooltip(it), ::LinkedHashSet) += name
+            }
             for (layer in region.hover?.layers.orEmpty()) {
                 for (key in keys(layer)) regionsByKey.getOrPut(key, ::LinkedHashSet) += name
             }
         }
     }
 
-    /** The regions with a hover. */
-    val regions: Set<String> = entry.regions.filterValues { it.hover != null }.keys
+    /** The regions with a hover or a live tooltip. */
+    val regions: Set<String> = entry.regions.filterValues { it.hover != null || it.hitbox?.liveTooltip != null }.keys
 
     fun hasSlot(name: String): Boolean = name in slots
 
-    /** The regions whose hover changes when [key] does. */
+    /** The regions whose hover or tooltip changes when [key] does. */
     fun regions(key: RenderKey): Set<String> = regionsByKey[key].orEmpty()
 
-    /** Evaluates every text slot of the hovers. */
+    /** Evaluates every text slot of the hovers, and every live tooltip. */
     fun seed() {
+        for (name in bindings.tooltips.keys) updateTooltip(name)
         for (name in slots) {
             val label = entry.slots.getValue(name).text
             if (label != null) texts[name] = Component.text(label) else updateSlot(name)
@@ -57,6 +66,14 @@ internal class WindowHovers(
     fun updateSlot(name: String) {
         texts[name] = bindings.slots.content(name)
     }
+
+    fun updateTooltip(name: String) {
+        val render = bindings.tooltips.getValue(name)
+        tooltips[name] = reactivity.withRendering(RenderKey.Tooltip(name), render)
+    }
+
+    /** What live tooltip [name] says now; `null` for nothing. */
+    fun tooltip(name: String): Tooltip? = tooltips.getValue(name)
 
     /** Region [name]'s hitbox with [model] and [tooltip] as its hover is now. */
     fun hitbox(

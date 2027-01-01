@@ -4,8 +4,8 @@ import type { Action, Indexed, Items as ItemsHandle } from "../../bind/handles.t
 import type { Element } from "../../ui/document.ts";
 import { derive } from "../../ui/tokens.ts";
 import type { Child, CollectionProps as CollectionPrimitiveProps, DebugProps } from "../../ui/components.ts";
-import type { BoxStyle, ItemStyle, StyleValue, TextProps } from "../../ui/styles.ts";
-import type { ArtRef, HoverGraphic, ShapeArt, Tooltip } from "../../ui/types.ts";
+import type { BoxStyle, ItemStyle, StyleValue, InheritedText } from "../../ui/styles.ts";
+import type { ArtRef, HoverGraphic, ShapeArt, TooltipValue } from "../../ui/types.ts";
 import { placement } from "./face.ts";
 import type { Layer, VariantStyle } from "./face.ts";
 import { styles } from "./styles.ts";
@@ -65,7 +65,7 @@ export interface RepeaterProps extends ItemStyle, DebugProps {
     fixed?: boolean;
     /** An action indexed by cell; a click calls it with the clicked cell's index. */
     onClick?: Indexed<Action, readonly [number]>;
-    tooltip?: string | Tooltip | ((i: number) => string | Tooltip);
+    tooltip?: TooltipValue | ((i: number) => TooltipValue);
     /** What hovering draws over a cell; see `<Region hover>`. A function gets the cell's index. */
     hover?: HoverGraphic | ((i: number) => Child);
     /** Items indexed by cell, shown in each cell's `itemSlot`; clicks on it still call `onClick`. */
@@ -76,7 +76,7 @@ export interface RepeaterProps extends ItemStyle, DebugProps {
     models?: readonly string[];
     frame?: ArtRef;
     padding?: number;
-    text?: TextProps;
+    text?: InheritedText;
     /** `cell` styles every cell's face. */
     style?: VariantStyle<"cell">;
     /** Content repeated in every cell, or a function rendering cell `i` (row-major) with indexed handles. */

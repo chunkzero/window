@@ -109,6 +109,7 @@ What each [handle](AUTHORING.md#handles) generates:
 | `sprite`     | `icon: Option<Sprite>`, or an enum of its own with `only`         |                             |
 | `tint`       | `tone: MarketTone`, an enum                                       |                             |
 | `fraction`   | `health: f64`                                                     |                             |
+| `tooltip`    | `offer: Vec<mc.Text>`, the title and the lines, or nothing        |                             |
 | `items`      | `stack: bloodyhell.Stack`                                         |                             |
 | `collection` | `goods: Vec<bloodyhell.Stack>`, and `goods_selected: Option<u32>` | `Goods(u32)`, with the cell |
 | `action`     |                                                                   | `Buy`                       |

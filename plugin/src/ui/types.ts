@@ -1,5 +1,6 @@
 import type { Child } from "rpp:jsx";
 
+import type { LiveTooltip } from "../bind/handles.ts";
 import type { Color, Token, Var } from "./tokens.ts";
 
 export type TextAlign = "left" | "center" | "right";
@@ -143,6 +144,9 @@ export interface Tooltip {
     title: string;
     lines?: string[];
 }
+
+/** A region's tooltip: a title, a title and lines, or a `tooltip` handle that supplies both at runtime. */
+export type TooltipValue = string | Tooltip | LiveTooltip;
 
 export interface GeneratedStyle {
     /** Generated kind when `texture` is omitted. */

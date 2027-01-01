@@ -257,8 +257,15 @@ fn solve_fullscreen(
         .iter()
         .enumerate()
         .filter_map(|(index, region)| {
-            let tooltip = region.hitbox.as_ref()?.tooltip.as_ref()?;
-            Some(tooltips::tooltip(&target, index, region, tooltip))
+            let hitbox = region.hitbox.as_ref()?;
+            Some(tooltips::tooltip(
+                &target,
+                index,
+                region,
+                hitbox.tooltip.as_ref()?,
+                hitbox.tooltip_font.as_deref(),
+                fonts,
+            ))
         })
         .collect::<Result<_>>()?;
 

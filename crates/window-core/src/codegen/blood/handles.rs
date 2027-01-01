@@ -122,6 +122,11 @@ impl<'a> Handles<'a> {
                     ("What its text field says.", "str".into(), format!(" = {}", string(self.initial_text(handle))))
                 }
                 HandleKind::Fraction => ("How full the bar is, from 0 to 1.", "f64".into(), String::new()),
+                HandleKind::Tooltip => (
+                    "A title and the lines under it. Without any there is no tooltip.",
+                    "Vec<mc.Text>".into(),
+                    String::new(),
+                ),
                 HandleKind::Action | HandleKind::Builtin => unreachable!("has no field"),
             };
             if !doc.is_empty() {

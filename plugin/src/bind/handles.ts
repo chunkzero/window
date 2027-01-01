@@ -12,7 +12,8 @@ export type HandleKind =
     | "input"
     | "builtin"
     | "tint"
-    | "fraction";
+    | "fraction"
+    | "tooltip";
 
 /** The extent of an indexed handle: `[n]` or `[rows, columns]`. */
 export type Shape = readonly [number] | readonly [number, number];
@@ -67,6 +68,7 @@ export type Action = Ref<"action">;
 export type Input = Ref<"input">;
 export type Builtin = Ref<"builtin">;
 export type Fraction = Ref<"fraction">;
+export type LiveTooltip = Ref<"tooltip">;
 
 export interface Value<V extends string = string> extends Ref<"value", V> {
     readonly values: readonly V[];
@@ -250,6 +252,17 @@ export function fraction<const S extends Shape>(id: string, options: { shape: S 
 export function fraction(id: string, options?: { shape?: Shape }): unknown {
     requireId(id, "fraction");
     return shaped({ kind: "fraction", id } as Fraction, options?.shape, none);
+}
+
+/**
+ * The tooltip of a `<Region>`, a title and lines: `protected abstract fun offer(): Tooltip?`. With `null` the region has
+ * none, and still draws its hover.
+ */
+export function tooltip(id: string): LiveTooltip;
+export function tooltip<const S extends Shape>(id: string, options: { shape: S }): Indexed<LiveTooltip, S>;
+export function tooltip(id: string, options?: { shape?: Shape }): unknown {
+    requireId(id, "tooltip");
+    return shaped({ kind: "tooltip", id } as LiveTooltip, options?.shape, none);
 }
 
 /** Dynamic text: `protected abstract fun title(): Component`. */

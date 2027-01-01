@@ -520,7 +520,9 @@ impl<'a> State<'a> {
                 let known: Vec<&str> = pane
                     .handles
                     .iter()
-                    .filter(|(_, handle)| !matches!(handle.kind, HandleKind::Builtin | HandleKind::Action))
+                    .filter(|(_, handle)| {
+                        !matches!(handle.kind, HandleKind::Builtin | HandleKind::Action | HandleKind::Tooltip)
+                    })
                     .map(|(id, _)| id.as_str())
                     .collect();
                 fail(preview, format!("{} has no handle `{id}`; its handles: {}", pane.label, known.join(", ")))
@@ -569,7 +571,7 @@ impl<'a> State<'a> {
                 (HandleKind::Sprite, _) if handle.only.is_empty() => Some("a catalog sprite name".to_string()),
                 (HandleKind::Sprite, _) => Some(format!("one of {}", handle.only.join(", "))),
                 (HandleKind::Collection, _) => Some("`{ count, items, selected }`".to_string()),
-                (HandleKind::Action | HandleKind::Builtin, _) => Some("no state".to_string()),
+                (HandleKind::Action | HandleKind::Builtin | HandleKind::Tooltip, _) => Some("no state".to_string()),
             };
             if let Some(expected) = expected {
                 let kind = handle.kind.id();

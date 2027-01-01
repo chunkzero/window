@@ -229,6 +229,7 @@ test("bare window and HUD definitions apply their styles", () => {
     const frame = shape({ fill: colors.face });
     const style = { frame, text: { color: colors.text } };
     const { documents } = collectInputs({
+        options: {},
         discovered: (glob: unknown) =>
             glob === "jsx"
                 ? []
@@ -254,6 +255,18 @@ test("bare window and HUD definitions apply their styles", () => {
         assert.ok(!("style" in doc));
         assert.equal((children(doc)[0] as { color?: string }).color, "#ffffff");
     }
+});
+
+test("a container's tooltip font reaches the regions inside that set none", () => {
+    const box = raw.box({
+        style: { text: { tooltipFont: "runes" } },
+        children: [raw.region({ tooltip: "a" }), raw.region({ tooltip: "b", tooltip_font: "plain" }), raw.text("c")],
+    });
+    assert.deepEqual(children(box), [
+        { type: "region", tooltip: "a", tooltip_font: "runes" },
+        { type: "region", tooltip: "b", tooltip_font: "plain" },
+        raw.text("c"),
+    ]);
 });
 
 test("a raw switch cascades its text style into its cases", () => {

@@ -176,20 +176,22 @@ const LINES: [mc.Component; 20] = [
     mc.component.CAN_PLACE_ON, mc.component.OMINOUS_BOTTLE_AMPLIFIER, mc.component.POT_DECORATIONS,
 ]
 
-/// The stack with other lines for its name and lore. With a `style` it shows nothing else.
-fn retold(s: bloodyhell.Stack, lines: Vec<mc.Text>, style: str) -> bloodyhell.Stack {
+/// The stack with other lines for its name and lore. `alone` they are all it shows, in the box of `style`.
+fn retold(s: bloodyhell.Stack, lines: Vec<mc.Text>, style: str, alone: bool) -> bloodyhell.Stack {
     s.clone().with { x =>
-        x.name = .Some(lines[0].clone())
-        x.lore = lines.slice(1, lines.len())
-        if !style.is_empty() {
+        if !lines.is_empty() {
+            x.name = .Some(lines[0].clone())
+            x.lore = lines.slice(1, lines.len())
+        }
+        if alone {
             x.java = [raw.clone() for raw in x.java if !is_display(raw)]
-            x.java.push(own(.TooltipDisplay { split_lines: false, hide_tooltip: false, hidden_components: [c.id.to_i32() for c in LINES] }))
-            x.java.push(own(.TooltipStyle(style.clone())))
+            x.java.push(own(.TooltipDisplay { split_lines: false, hide_tooltip: lines.is_empty(), hidden_components: [c.id.to_i32() for c in LINES] }))
+            if !style.is_empty() { x.java.push(own(.TooltipStyle(style.clone()))) }
         }
     }
 }
 
 priv fn is_display(raw: Vec<u8>) -> bool {
     let r = std.bytes.Reader.new(raw)
-    java.wire.Component.get(mut r) is .Some(.TooltipDisplay { .. })
+    match java.wire.Component.get(mut r) { .Some(.TooltipDisplay { .. }) | .Some(.TooltipStyle(_)) => true, _ => false }
 }

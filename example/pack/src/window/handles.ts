@@ -10,6 +10,7 @@ import {
     text,
     tint,
     toggle,
+    tooltip,
     value,
 } from "plugin:window/bind";
 
@@ -90,10 +91,13 @@ export const canLoadMore = flag("can_load_more");
 export const load = action("load");
 export const canLoad = flag("can_load");
 export const loadLabel = text("load_label");
+/** What loading costs, or why the goods can't be loaded. */
+export const loadTooltip = tooltip("load_tooltip");
 
 export const CRATE_LINES = 3;
 const crateLines = { shape: [CRATE_LINES] } as const;
 export const crate = items("crate");
+export const crateTooltip = tooltip("crate_tooltip");
 export const crateItem = items("crate_item", crateLines);
 export const crateLine = text("crate_line", crateLines);
 export const crateFill = fraction("crate_fill");

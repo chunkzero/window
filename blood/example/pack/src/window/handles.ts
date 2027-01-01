@@ -1,4 +1,4 @@
-import { action, collection, flag, fraction, input, items, selection, text, toggle } from "plugin:window/bind";
+import { action, collection, flag, fraction, input, items, selection, text, toggle, tooltip } from "plugin:window/bind";
 
 export const category = selection("category", ["all", "tools", "food"]);
 export const affordable = toggle("affordable");
@@ -35,6 +35,8 @@ export const about = text("about");
 export const needs = collection("needs");
 export const make = action("make");
 export const makeLabel = text("make_label");
+/** What making one takes. */
+export const recipe = tooltip("recipe");
 export const canMake = flag("can_make");
 export const progress = fraction("progress");
 export const leave = text("leave");

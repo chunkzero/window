@@ -74,6 +74,10 @@ pub struct Region {
     /// Fixed size; `None` fills the parent box.
     pub size: Option<Size>,
     pub tooltip: Option<Tooltip>,
+    /// The entry of the handle supplying the tooltip, instead of `tooltip`.
+    pub live_tooltip: Option<String>,
+    /// The text font of tooltip text that names none.
+    pub tooltip_font: Option<String>,
     /// What it draws while hovered; `None` outlines a region that takes clicks. Needs `coreShaders.hover`.
     pub hover: Option<Hover>,
     /// Item model of the hitbox item filling its slots.

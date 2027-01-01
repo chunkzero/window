@@ -52,10 +52,11 @@ fn Bench.view(b: Bench) -> ui.Workshop {
     for i in 0..n { if found[i].model == b.picked { at = b.list.cell_of(i, n) } }
     let pick = all[0].clone()
     for t in all { if t.model == b.picked { pick = t.clone() } }
-    let needs: Vec<bloodyhell.Stack> = []
+    let (needs, recipe): (Vec<bloodyhell.Stack>, Vec<mc.Text>) = ([], [mc.Text.of(pick.name)])
     for (model, count) in pick.needs {
         for t in all { if t.model == model {
             let (has, want) = (b.has(model), count)
+            recipe.push(mc.Text.of("$has of $want ${t.name}").colored(if has < want { 0xff6060 } else { 0x8dff5a }))
             needs.push(bloodyhell.Stack.of(mc.item.PAPER, want.to_u8()).with { e =>
                 e.model = .Some("example:$model")
                 e.name = .Some(mc.Text.of("$want ${t.name}").colored(if has < want { 0xff6060 } else { 0x8dff5a }))
@@ -63,13 +64,14 @@ fn Bench.view(b: Bench) -> ui.Workshop {
             })
         } }
     }
+    if needs.is_empty() { recipe.push(mc.Text.of("Takes no parts")) }
     let made = b.made.len()
     ui.Workshop {
         kind: b.kind, ready: b.ready,
         shelf: [b.stack(t) for t in b.list.visible(found)], shelf_selected: at,
         can_previous: b.list.can_previous(n), can_next: b.list.can_next(n), page: mc.Text.of("${b.list.page(n)} / ${b.list.page_count(n)}"),
         thing: b.stack(pick), thing_name: mc.Text.of(pick.name), about: mc.Text.of(pick.about), needs,
-        can_make: b.can_make(pick), make_label: mc.Text.of(if pick.needs.is_empty() { "Fetch one" } else if b.can_make(pick) { "Make one" } else { "Parts are missing" }),
+        can_make: b.can_make(pick), recipe, make_label: mc.Text.of(if pick.needs.is_empty() { "Fetch one" } else if b.can_make(pick) { "Make one" } else { "Parts are missing" }),
         tally: mc.Text.of("$made of ${all.len()} made"), progress: made.to_f64() / all.len().to_f64(),
         leave: mc.Text.of(if made == all.len() { "Close up, all done" } else { "Close up for today" }),
     }

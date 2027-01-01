@@ -19,6 +19,8 @@ impl Pack for Sample {
     fn hover_style(_p: Sample) -> str { "s:hover" }
     fn hover_font(_p: Sample, font: str) -> str { font.clone() }
     fn hover_box(_p: Sample) -> str { "" }
+    fn hover_edges(_p: Sample) -> (i32, i32) { (12, 12) }
+    fn hover_tinted(_p: Sample) -> bool { true }
 }
 
 const SLOT: TextSlot = TextSlot { x: 10, y: 0, width: 40, font: "s:y0", ellipsis: true }
@@ -223,12 +225,12 @@ test "the shader can tell a dialog's letters from an inventory's" {
     assert d.hover.cursor == 4096 * 3584 + 6
 }
 
-/// The stack of a cell on a region with a hover.
-priv fn hovered(stack: bloodyhell.Stack) -> bloodyhell.Stack {
+/// The stack of a cell on a region with a hover, and with a live `tooltip` if there is one.
+priv fn hovered(stack: bloodyhell.Stack, tooltip: Option<Vec<mc.Text>> = .None) -> bloodyhell.Stack {
     let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, title_end: "", cells: [] })
     d.item([.Window(1)], stack)
     d.hover("\u{e000}")
-    d.hovered_items([.Window(1), .Window(2)])
+    d.hovered_items([.Window(1), .Window(2)], tooltip)
     d.hovered_hitbox([.Window(0)], [mc.Text.of("Tip")])
     let p = d.done()
     assert p.items.get_cloned(.Window(0)) is .Some(x) && x.more().name is .Some(name) && name.to_plain().contains("\u{e000}") && !p.items.contains(.Window(2))
@@ -265,6 +267,34 @@ test "an item without a tooltip shows just the hover" {
     let .Some(n) = tooltip_nbt(hovered(hidden)) else { return assert false }
     assert dig(n, ["minecraft:tooltip_style"]) == .Str("s:hover") && n.get_view("minecraft:lore").is_none()
     assert dig(n, ["minecraft:tooltip_display", "hidden_components"]) is .List(names) && names.contains(.Str("minecraft:attribute_modifiers"))
+}
+
+test "an item on a region with a live tooltip says what the region does" {
+    let sword = bloodyhell.Stack.of(mc.item.DIAMOND_SWORD).with { x =>
+        x.lore = [mc.Text.of("Sharp")]
+        x.java = [own(.TooltipStyle("s:sword"))]
+    }
+    let .Some(n) = tooltip_nbt(hovered(sword, .Some([mc.Text.of("Offer"), mc.Text.of("Today only")]))) else { return assert false }
+    assert n.get_view("minecraft:tooltip_style").is_none() && dig(n, ["minecraft:tooltip_display", "hidden_components"]) is .List(_)
+    let told = hovered(sword, .Some([mc.Text.of("Offer"), mc.Text.of("Today only")])).more()
+    let name = (told.name ?? mc.Text {}).to_plain()
+    assert name.contains("\u{e000}") && name.contains("Offer") && told.lore.len() == 1 && told.lore[0].to_plain().contains("Today only")
+    // An empty one leaves the hover.
+    let .Some(n) = tooltip_nbt(hovered(sword, .Some([]))) else { return assert false }
+    assert dig(n, ["minecraft:tooltip_style"]) == .Str("s:hover") && n.get_view("minecraft:lore").is_none()
+}
+
+test "without a hover, an empty live tooltip hides what an item says" {
+    let d = Draw.dialog(Sample {}, "d", (388, 170), 0, Dialog { top: DialogBody { width: 400, end: "" }, main: DialogBody { width: 390, end: "" }, title_end: "", cells: [] })
+    d.item([.Window(1)], called(mc.item.STONE))
+    d.hover("")
+    d.hovered_items([.Window(1)], .Some([]))
+    assert tooltip_nbt(d.done().items.get_cloned(.Window(1)) ?? bloodyhell.Stack {}).is_none()
+}
+
+test "tooltip lines keep a font of their own" {
+    let lines = in_font([mc.Text.of("a"), mc.Text { font: "s:b", text: "b" }], "s:a")
+    assert lines[0].font == "s:a" && lines[1].font == "s:a" && lines[1].extra[0].font == "s:b"
 }
 
 test "a dialog doesn't show models that it wasn't built with" {

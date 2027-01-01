@@ -42,6 +42,7 @@ export type {
     TextOverflow,
     TextureArt,
     Tooltip,
+    TooltipValue,
 } from "./types.ts";
 export type { Element, LabelOptions, SlotOptions, TextStyleOptions, WindowDocument } from "./document.ts";
 export { shape, texture } from "./art.ts";
@@ -125,5 +126,6 @@ export type {
     SwitchOnProps,
     SwitchProps,
     TextElementProps,
+    InheritedText,
     TextProps,
 } from "./components.ts";

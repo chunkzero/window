@@ -32,6 +32,12 @@ export interface TextProps {
     align?: TextAlign;
 }
 
+/** The text style of everything inside a container. */
+export interface InheritedText extends TextProps {
+    /** The font of the tooltips of regions, where their text sets none; the client's default if unset. */
+    tooltipFont?: string;
+}
+
 /** Layout of an element inside a box or a slot section. */
 export interface ItemStyle {
     /** Flex grow factor; `true` is 1. */
@@ -84,7 +90,7 @@ export interface ContainerStyle {
     rows?: FlexStyle["rows"];
     flow?: GridFlow;
     /** Default text style of the text inside. */
-    text?: TextProps;
+    text?: InheritedText;
 }
 
 /** Style properties of `<Box>`. */
@@ -93,7 +99,7 @@ export interface BoxStyle extends ItemStyle, ContainerStyle {}
 export interface TextStyle extends ItemStyle, TextProps {}
 /** Style properties of `<Switch>`. */
 export interface SwitchStyle extends ItemStyle {
-    text?: TextProps;
+    text?: InheritedText;
 }
 /** Style properties of `<Collection>`. */
 export interface CollectionStyle extends ItemStyle {
@@ -102,7 +108,7 @@ export interface CollectionStyle extends ItemStyle {
 /** Style properties of `<Section>`, `<Inventory>`, and the raw `ui` and `hud`. */
 export interface SectionStyle {
     frame?: ArtRef;
-    text?: TextProps;
+    text?: InheritedText;
 }
 /** Style properties of `<Case>`. */
 export type CaseStyle = ContainerStyle;
@@ -132,7 +138,7 @@ export type Variants<K extends string = string, S = Style> = { readonly [VARIANT
     readonly [P in K]: StyleFor<S>;
 };
 
-type ExactText<T> = { [P in keyof T]: P extends keyof TextProps ? T[P] : never };
+type ExactText<T> = { [P in keyof T]: P extends keyof InheritedText ? T[P] : never };
 type Exact<S> = { [P in keyof S]: P extends "text" ? ExactText<S[P]> : P extends keyof Style ? S[P] : never };
 type Checked<T> = { [K in keyof T]: T[K] extends { readonly [VARIANTS]: string } ? T[K] : Exact<T[K]> };
 
@@ -205,7 +211,7 @@ export const STYLE_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 
 const ALL_KEYS: ReadonlySet<string> = new Set(Object.values(STYLE_KEYS).flat());
-const TEXT_PROP_KEYS: ReadonlySet<string> = new Set(TEXT_KEYS.map(([key]) => key));
+const TEXT_PROP_KEYS: ReadonlySet<string> = new Set([...TEXT_KEYS.map(([key]) => key), "tooltipFont"]);
 
 function checkStyle(style: unknown, label: string): void {
     if (typeof style !== "object" || style === null || Array.isArray(style) || VARIANTS in style) {
@@ -373,8 +379,8 @@ export function layout(props: ItemStyle): { layout?: ItemLayout } {
     return Object.keys(item).length === 0 ? {} : { layout: item as ItemLayout };
 }
 
-/** Fills unset text fields of the text in `node` without modifying reusable children. */
-export function cascade<T>(node: T, style: TextProps | undefined): T {
+/** Fills unset text fields of the text and tooltips in `node` without modifying reusable children. */
+export function cascade<T>(node: T, style: InheritedText | undefined): T {
     if (style === undefined) {
         return node;
     }
@@ -388,6 +394,9 @@ export function cascade<T>(node: T, style: TextProps | undefined): T {
                     result[key] = value;
                 }
             }
+        }
+        if (el.type === "region" && el.tooltip_font === undefined && style.tooltipFont !== undefined) {
+            result.tooltip_font = style.tooltipFont;
         }
         // A region's `hover` is a list when it holds elements.
         for (const key of ["children", "hover", "windows", "huds", "fullscreens"]) {
@@ -438,5 +447,5 @@ export function applyStyle(out: Fields, kind: string, label: string): Fields {
             }
         }
     }
-    return cascade(result, merged.text as TextProps | undefined);
+    return cascade(result, merged.text as InheritedText | undefined);
 }

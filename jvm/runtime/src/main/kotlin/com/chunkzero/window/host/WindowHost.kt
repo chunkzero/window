@@ -50,8 +50,9 @@ public interface WindowHost<I : Any> {
     public fun item(item: WindowItem): I
 
     /**
-     * [item] with what [change] makes of its tooltip, and otherwise the same. Where the item hid its tooltip, the
-     * client shows nothing but the text [change] returns. An empty item stays as it is.
+     * [item] with what [change] makes of its tooltip, and otherwise the same. Where the item hid its tooltip, or
+     * [change] returns one without [more][ItemTooltip.hasMore], the client shows nothing but the text [change] returns.
+     * An empty item stays as it is.
      */
     public fun changeTooltip(
         item: I,

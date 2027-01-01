@@ -3,7 +3,18 @@ import { test } from "node:test";
 
 import { Fragment, createElement, jsx } from "../.rpp/sdk/jsx.ts";
 import { shape, texture } from "../src/ui/index.ts";
-import { builtin, collection, fraction, selection, sprite, text, tint, toggle, value } from "../src/bind/index.ts";
+import {
+    builtin,
+    collection,
+    fraction,
+    selection,
+    sprite,
+    text,
+    tint,
+    toggle,
+    tooltip,
+    value,
+} from "../src/bind/index.ts";
 import * as raw from "../src/raw/index.ts";
 import {
     Bar,
@@ -238,6 +249,15 @@ test("primitives serialize inline art, regions, sections, and debug names", () =
         on_click: { kind: "selection", id: "category", values: ["all", "gear"], initial: "all", set: "all" },
         tooltip: "All",
     });
+});
+
+test("a region takes a live tooltip, one per cell of a shaped handle", () => {
+    const offer = tooltip("offer", { shape: [3] });
+    assert.deepEqual(Region({ tooltip: offer.at(1) }), {
+        type: "region",
+        tooltip: { kind: "tooltip", id: "offer", at: [1], shape: [3] },
+    });
+    assert.throws(() => Region({ tooltip: text("offer") as never }), /region tooltip/);
 });
 
 test("an image binds a sprite handle as a sized runtime slot", () => {

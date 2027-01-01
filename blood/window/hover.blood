@@ -106,21 +106,36 @@ pub fn Draw.hovered_hitbox<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot], to
     if !d.is_free(slots) { return }
     h.move_to(0, d.pack.hover_box())
     let model = if model.is_empty() { d.pack.hitbox() } else { model.clone() }
-    if tooltip.is_empty() { return d.item(slots, tooltip_item(model, [upright(plainly(h.runs), 0xffffff)], d.pack.hover_style())) }
-    let lines = h.before(d.pack, tooltip, true)
-    d.item(slots, tooltip_item(model, [upright(lines[i], if i == 0 { 0xffffff } else { 0xaaaaaa }) for i in 0..lines.len()], ""))
+    if tooltip.is_empty() { return d.item(slots, tooltip_item(model, h.told(d.pack, tooltip), d.pack.hover_style())) }
+    d.item(slots, tooltip_item(model, h.told(d.pack, tooltip), ""))
+}
+
+/// Lines of a tooltip, in `font` where they set none.
+pub fn in_font(lines: Vec<mc.Text>, font: str) -> Vec<mc.Text> { [mc.Text { font: font.clone(), extra: [l.clone()] } for l in lines] }
+
+/// What a region with this hover and `tooltip` says: the title, and the lines under it.
+priv fn HoverLine.told<P: Pack>(h: HoverLine, pack: P, tooltip: Vec<mc.Text>) -> Vec<mc.Text> {
+    let lines: Vec<mc.Text> = if h.runs.is_empty() { tooltip.clone() } else if tooltip.is_empty() { [plainly(h.runs)] } else { h.before(pack, tooltip, !tooltip.any { t => !is_known(t) }) }
+    [upright(lines[i], if i == 0 { 0xffffff } else { 0xaaaaaa }) for i in 0..lines.len()]
 }
 
 /// Shows the hover also while the player points at what lies in these slots, before the name of each stack.
-pub fn Draw.hovered_items<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot]) {
+/// `tooltip` is shown instead of what the stacks say, and nothing if it is empty.
+pub fn Draw.hovered_items<P: Pack>(mut d: Draw<P>, slots: [bloodyhell.Slot], tooltip: Option<Vec<mc.Text>> = .None) {
     let h = HoverLine { runs: d.hover.runs.clone(), cursor: d.hover.cursor }
-    h.move_to(0, d.pack.hover_box())
+    if !h.runs.is_empty() { h.move_to(0, d.pack.hover_box()) }
+    let style = if tooltip is .Some(t) && !t.is_empty() { "" } else { d.pack.hover_style() }
+    let told: Option<Vec<mc.Text>> = match tooltip { .Some(t) => .Some(h.told(d.pack, t)), .None => .None }
     for at in slots {
         let .Some(stack) = d.painted.items.get_cloned(at) else { continue }
         if stack.is_empty() { continue }
+        if told is .Some(lines) {
+            d.painted.items.insert(at, retold(stack, lines, style, true))
+            continue
+        }
         let tooltip = name_and_lore(stack)
         let lines: Vec<mc.Text> = if tooltip.is_empty() { [upright(plainly(h.runs), 0xffffff)] } else { h.before(d.pack, tooltip, !shows_more(stack) && !tooltip.any { t => !is_known(t) }) }
-        d.painted.items.insert(at, retold(stack, lines, if tooltip.is_empty() { d.pack.hover_style() } else { "" }))
+        d.painted.items.insert(at, retold(stack, lines, if tooltip.is_empty() { d.pack.hover_style() } else { "" }, tooltip.is_empty()))
     }
 }
 
@@ -148,35 +163,35 @@ priv fn is_known(t: mc.Text) -> bool { is_literal(t) && !t.extra.any { x => !is_
 
 priv fn plainly(runs: Vec<Run>) -> mc.Text { mc.Text { extra: [plain(r, Look { font: "", color: 0, shadow: 1 }) for r in runs] } }
 
-const EDGE: i32 = 4
+/// How far the tooltip sprites reach past the text.
+const OUTSET: i32 = 12
 
-/// Vanilla's box behind one line of a tooltip, drawn from glyphs: first the background, then the frame.
+/// The box behind one line of a tooltip, drawn from glyphs: first the background, then the frame.
 priv fn HoverLine.box_line<P: Pack>(mut h: HoverLine, pack: P, line: u64, lines: u64, width: i32) {
     let row: u32 = if lines == 1 { 0 } else if line == 0 { 1 } else if line < lines - 1 { 2 } else { 3 }
     let along = if lines == 1 { 0.5 } else { line.to_f64() / (lines - 1).to_f64() }
     // From 0x5000ff at the top to 0x28007f at the bottom.
-    let frame = (80.0 - 40.0 * along).round().to_u32() << 16 | (255.0 - 128.0 * along).round().to_u32()
+    let frame = if pack.hover_tinted() { (80.0 - 40.0 * along).round().to_u32() << 16 | (255.0 - 128.0 * along).round().to_u32() } else { 0xffffff }
+    let (left_edge, right_edge) = pack.hover_edges()
     let font = pack.hover_box()
     let table = pack.table(font)
     for layer in 0..2u32 {
-        let (first, text, cursor, x) = (0xe000 + (row * 2 + layer) * 9, "", 0i32, -EDGE)
-        // The left edge, middles of up to 64 pixels, and the right edge.
-        let pieces: Vec<(u32, i32)> = [(0, EDGE)]
-        let left = width.to_u32()
-        while left > 0 {
+        let (first, text, cursor, x) = (0xe000 + (row * 2 + layer) * 9, "", 0i32, left_edge - OUTSET)
+        // The left edge, middles of up to 64 pixels, and the right edge, each with where it starts.
+        let (pieces, end): (Vec<(u32, i32)>, i32) = ([(0, -OUTSET)], width + OUTSET - right_edge)
+        while x < end {
             let bit = 6u32
-            while 1u32 << bit > left { bit -= 1 }
-            pieces.push((2 + bit, (1u32 << bit).to_i32()))
-            left -= 1 << bit
+            while (1u32 << bit).to_i32() > end - x { bit -= 1 }
+            pieces.push((2 + bit, x))
+            x += (1u32 << bit).to_i32()
         }
-        pieces.push((1, EDGE))
+        pieces.push((1, end))
         for p in pieces {
             if pack.glyph(table, first + p.0) is .Some(g) {
-                text.push(hover_space(x - cursor))
+                text.push(hover_space(p.1 - cursor))
                 text.push_scalar(first + p.0)
-                cursor = x + g.advance
+                cursor = p.1 + g.advance
             }
-            x += p.1
         }
         text.push(hover_space(-cursor))
         h.push(text, font, 0, if layer == 0 { 0xffffff } else { frame })

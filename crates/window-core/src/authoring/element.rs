@@ -15,8 +15,8 @@ use super::tooltip::TooltipDto;
 use crate::model::{Art, Element, LayoutChild};
 use crate::{Error, Result};
 
-use handles::{ColorDto, HandleRefDto};
-pub(super) use handles::{check_shared, collect_handles};
+use handles::ColorDto;
+pub(super) use handles::{HandleRefDto, check_shared, collect_handles};
 
 #[derive(Debug)]
 pub(super) struct ElementDto {
@@ -46,6 +46,7 @@ pub(super) struct ElementDto {
     color: Option<ColorDto>,
     tint: Option<ColorDto>,
     tooltip: Option<TooltipDto>,
+    tooltip_font: Option<String>,
     hover: Option<HoverDto>,
     shadow: bool,
     bold: bool,
@@ -104,6 +105,7 @@ struct ElementShapeDto {
     color: Option<ColorDto>,
     tint: Option<ColorDto>,
     tooltip: Option<TooltipDto>,
+    tooltip_font: Option<String>,
     hover: Option<HoverDto>,
     #[serde(default)]
     shadow: bool,
@@ -180,6 +182,7 @@ impl ElementDto {
             color: shape.color,
             tint: shape.tint,
             tooltip: shape.tooltip,
+            tooltip_font: shape.tooltip_font,
             hover: shape.hover,
             shadow: shape.shadow,
             bold: shape.bold,

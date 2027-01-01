@@ -98,11 +98,15 @@ public data class FontMetricsEntry(
 @Serializable
 public data class HoverFontsEntry(
     /**
-     * The font drawing a copy of vanilla's tooltip box, one line of the tooltip at a time. From U+E000 it holds 9 glyphs
+     * The font drawing a copy of the tooltip box, one line of the tooltip at a time. From U+E000 it holds 9 glyphs
      * for each of the background and then the frame of the box around a tooltip's only line, its first line, a line
-     * between, and its last line: the 4px left edge, the 4px right edge, and middles of `2^n` px up to 64.
+     * between, and its last line: the left edge, the right edge, and middles of `2^n` px up to 64.
      */
     @SerialName("box_font") val boxFont: String,
+    /** The widths of the left and right edges. They start 12 px outside of the text, like the client's tooltip sprites. */
+    @SerialName("box_edges") val boxEdges: List<Int>,
+    /** Whether the frame is vanilla's, drawn in white to be colored line by line. Otherwise it has its own colors. */
+    @SerialName("box_tinted") val boxTinted: Boolean,
     /** The advance of each glyph of [boxFont] that draws anything. */
     @SerialName("box_advances") val boxAdvances: Map<String, Int>,
     /**

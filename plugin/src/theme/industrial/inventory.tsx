@@ -4,7 +4,7 @@ import { containerLayout } from "../../ui/containers.ts";
 import type { Child, InventoryProps as BaseInventoryProps } from "../../ui/components.ts";
 import type { Window as WindowDef } from "../../ui/document.ts";
 import { assign } from "../../ui/styles.ts";
-import type { TextProps } from "../../ui/styles.ts";
+import type { InheritedText } from "../../ui/styles.ts";
 import type { ArtRef } from "../../ui/types.ts";
 import { art } from "./art.ts";
 import { Header } from "./layout.tsx";
@@ -48,7 +48,7 @@ export function Inventory(props: InventoryProps): { windows: WindowDef[] } {
         <BaseInventory
             {...rest}
             bleed={{ top: 1, right: 4, bottom: Math.max(0, hazard + 6 - layout.height), left: 4 }}
-            text={labels as TextProps}
+            text={labels as InheritedText}
         >
             <Box frame={frame} x={-4} y={-1} width={184} height={hazard + 7} />
             {"input" in layout ? (

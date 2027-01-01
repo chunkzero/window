@@ -12,6 +12,7 @@ import {
     text,
     tint,
     toggle,
+    tooltip,
     value,
 } from "../src/bind/index.ts";
 import type { Indexed, TextHandle } from "../src/bind/index.ts";
@@ -231,6 +232,18 @@ const primitives = (
         <Image bind={icon} size={8} x={4} y={4} />
     </Inventory>
 );
+const offer = tooltip("offer", { shape: [2] });
+const tooltips = (
+    <Box text={{ tooltipFont: "runes" }}>
+        <Region tooltip={offer.at(0)} />
+        <Region tooltip={{ title: "Offer", lines: ["Today only"] }} />
+        {/* @ts-expect-error A tooltip is not text. */}
+        <Region tooltip={text("name")} />
+        {/* @ts-expect-error Text has no tooltip. */}
+        <Text tooltipFont="runes">Offer</Text>
+    </Box>
+);
+void tooltips;
 const catalog = defineWindows({ sprites: { lamp_on: coin, lamp_off: bevel }, windows: [primitives] });
 // @ts-expect-error An image draws art or a sprite handle, not both.
 const artAndBind = <Image art={coin} bind={icon} size={8} />;

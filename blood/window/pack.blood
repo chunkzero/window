@@ -31,6 +31,10 @@ pub trait Pack {
     fn hover_font(p: Self, font: str) -> str
     /// The font that draws the box of a tooltip.
     fn hover_box(p: Self) -> str
+    /// How wide the left and right edges of that box are.
+    fn hover_edges(p: Self) -> (i32, i32)
+    /// Whether the frame of that box takes vanilla's colors.
+    fn hover_tinted(p: Self) -> bool
 }
 
 /// The span of a character in a sorted table.

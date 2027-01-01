@@ -1,11 +1,9 @@
-//! The fonts of hovers: glyphs the runtime places one by one with spacers, and the copy of the vanilla tooltip box that
-//! covers a hover under its tooltip.
+//! The fonts of hovers: glyphs the runtime places one by one with spacers.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use crate::compose::Texture;
 use crate::manifest::{HoverFontsEntry, HoverGlyphsEntry};
 use crate::size::Part;
 use crate::text_font::{CELL_HEIGHT, TextFont};
@@ -15,7 +13,7 @@ use super::fonts::to_json;
 use super::{CompileContext, OutputFile};
 
 /// The font of the tooltip box copy, whose spacers every other hover font has too.
-const BOX_FONT: &str = "hover/box";
+pub(super) const BOX_FONT: &str = "hover/box";
 
 /// The hover font drawing `minecraft:default`.
 const DEFAULT_FONT: &str = "hover/default";
@@ -32,34 +30,6 @@ const MAX_STEP: u32 = 32;
 
 /// The size index of hover text has 4 bits.
 const MAX_CELLS: usize = 16;
-
-/// The first glyph of the tooltip box font.
-const BOX_GLYPHS: u32 = 0xe000;
-/// Each row of box glyphs holds the left edge, the right edge, and middles of 1 to 64 px.
-const BOX_COLUMNS: u32 = 9;
-const BOX_CELL_WIDTH: u32 = 64;
-const BOX_EDGE: u32 = 4;
-/// Vanilla's tooltip background and, in white to be tinted, its 1px frame.
-const BOX_BACKGROUND: [u8; 4] = [16, 0, 16, 240];
-const BOX_FRAME: [u8; 4] = [255, 255, 255, 80];
-
-/// The part of the tooltip box around one of its lines.
-struct BoxLine {
-    name: &'static str,
-    height: u32,
-    ascent: i32,
-    top: bool,
-    bottom: bool,
-}
-
-/// By place in the tooltip: its only line, its first, one between, and its last. The title is followed by 2 px of
-/// space, and the box extends 4 px past the text.
-const BOX_LINES: [BoxLine; 4] = [
-    BoxLine { name: "single", height: 16, ascent: 11, top: true, bottom: true },
-    BoxLine { name: "first", height: 16, ascent: 11, top: true, bottom: false },
-    BoxLine { name: "middle", height: 10, ascent: 7, top: false, bottom: false },
-    BoxLine { name: "last", height: 12, ascent: 7, top: false, bottom: true },
-];
 
 /// The id of the hover font drawing text font `font`, or vanilla glyphs.
 pub(super) fn hover_font(namespace: &str, font: Option<&str>) -> String {
@@ -78,7 +48,10 @@ fn cell_size(font: &TextFont) -> (f32, f32) {
 impl CompileContext<'_> {
     /// Emits the hover fonts and returns what the runtime needs to place their glyphs, with the glyph cell sizes the
     /// shader draws text with.
-    pub(super) fn emit_hover_fonts(&mut self) -> Result<(HoverFontsEntry, Vec<(f32, f32)>)> {
+    pub(super) fn emit_hover_fonts(
+        &mut self,
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(HoverFontsEntry, Vec<(f32, f32)>)> {
         let namespace = self.namespace;
         let mut cells = vanilla::GLYPH_CELLS.to_vec();
         let default = vanilla::glyph_groups().into_iter().map(|group| HoverGlyphsEntry {
@@ -135,84 +108,25 @@ impl CompileContext<'_> {
             )));
         }
 
-        let box_advances = self.emit_tooltip_box()?;
-        Ok((HoverFontsEntry { box_font: format!("{namespace}:{BOX_FONT}"), box_advances, fonts }, cells))
+        let tooltip_box = self.emit_tooltip_box(files)?;
+        let entry = HoverFontsEntry {
+            box_font: format!("{namespace}:{BOX_FONT}"),
+            box_edges: tooltip_box.edges,
+            box_tinted: tooltip_box.tinted,
+            box_advances: tooltip_box.advances,
+            fonts,
+        };
+        Ok((entry, cells))
     }
 
-    /// Emits the font drawing vanilla's tooltip box one line at a time, and returns the advance of each of its glyphs
-    /// that draws anything. Glyph `(line * 2 + layer) * BOX_COLUMNS + column` is the background or frame around a
-    /// [`BOX_LINES`] line.
-    fn emit_tooltip_box(&mut self) -> Result<BTreeMap<char, u32>> {
-        let mut advances = BTreeMap::new();
-        let mut providers = vec![spacers()];
-        for (index, line) in (0..).zip(&BOX_LINES) {
-            let mut sheet = Texture::transparent(BOX_COLUMNS * BOX_CELL_WIDTH, 2 * line.height);
-            let mut chars = Vec::new();
-            for layer in 0..2 {
-                let mut row = String::new();
-                for column in 0..BOX_COLUMNS {
-                    let glyph = char::from_u32(BOX_GLYPHS + (index * 2 + layer) * BOX_COLUMNS + column)
-                        .expect("a private-use character");
-                    let width = if column < 2 { BOX_EDGE } else { 1 << (column - 2) };
-                    let mut ink = 0;
-                    for (x, y) in (0..line.height).flat_map(|y| (0..width).map(move |x| (x, y))) {
-                        // Distance from the outer edge of the box, or none in a middle.
-                        let from_side = match column {
-                            0 => Some(x),
-                            1 => Some(BOX_EDGE - 1 - x),
-                            _ => None,
-                        };
-                        if let Some(pixel) = line.pixel(layer == 1, from_side, y) {
-                            sheet.blend(column * BOX_CELL_WIDTH + x, layer * line.height + y, pixel);
-                            ink = ink.max(x + 1);
-                        }
-                    }
-                    if ink > 0 {
-                        advances.insert(glyph, ink + 1);
-                    }
-                    row.push(glyph);
-                }
-                chars.push(row);
-            }
-            let file = format!("{BOX_FONT}_{}", line.name);
-            providers.push(json!({
-                "type": "bitmap",
-                "file": format!("{}:font/{file}.png", self.namespace),
-                "height": line.height,
-                "ascent": line.ascent,
-                "chars": chars,
-            }));
-            let path = format!("assets/{}/textures/font/{file}.png", self.namespace);
-            self.push(Part::Hover, OutputFile::binary(path, sheet.encode_png()?));
-        }
-        self.push_font(BOX_FONT, providers)?;
-        Ok(advances)
-    }
-
-    fn push_font(&mut self, name: &str, providers: Vec<Value>) -> Result<()> {
+    pub(super) fn push_font(&mut self, name: &str, providers: Vec<Value>) -> Result<()> {
         let document = to_json(&json!({ "providers": providers }))?;
         self.push(Part::Hover, OutputFile::text(format!("assets/{}/font/{name}.json", self.namespace), document));
         Ok(())
     }
 }
 
-impl BoxLine {
-    /// The background or `frame` pixel `from_side` px from the side of the box, in row `y` of this line.
-    fn pixel(&self, frame: bool, from_side: Option<u32>, y: u32) -> Option<[u8; 4]> {
-        let at_side = |distance| from_side == Some(distance);
-        let from_top = self.top.then_some(y);
-        let from_bottom = self.bottom.then_some(self.height - 1 - y);
-        let from_end = [from_top, from_bottom].into_iter().flatten().min();
-        if !frame {
-            // Vanilla leaves out the corner pixels.
-            return (!(at_side(0) && from_end == Some(0))).then_some(BOX_BACKGROUND);
-        }
-        let inside = !at_side(0) && from_end != Some(0);
-        (inside && (at_side(1) || from_end == Some(1))).then_some(BOX_FRAME)
-    }
-}
-
-fn spacers() -> Value {
+pub(super) fn spacers() -> Value {
     let mut advances = Map::new();
     let mut add = |codepoint: u32, advance: i64| {
         let spacer = char::from_u32(codepoint).expect("a private-use character");

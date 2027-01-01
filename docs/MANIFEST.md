@@ -450,20 +450,24 @@ Notes:
   unbound. A region's `action` is its entry name, so regions of the same action handle have one action each (`buy`,
   `buy~2`), all bound to the handle's member.
 - `regions.*.hitbox` is the item the runtime writes into the region's fill slots: `item_model` (default: the emitted
-  invisible `{namespace}:gui/hitbox` model) and an optional `tooltip`. Without `hitbox` the slots stay empty.
+  invisible `{namespace}:gui/hitbox` model) and an optional `tooltip`. Without `hitbox` the slots stay empty. Instead of
+  `tooltip`, `live_tooltip` names the binding that returns it, which regions can share; while it returns none the region
+  has no tooltip. `tooltip_font` is the font of tooltip text that sets none. In a dialog, items on a region with a
+  `live_tooltip` show that tooltip, or nothing, instead of their own.
 - `inputs` describes native inventory input metadata. It is currently valid only for `surface.container = "anvil"`;
   exactly one input owns container slot `0`, whose item name drives the vanilla edit field.
 - `handles` is optional metadata for codegen on windows and HUDs; runtimes ignore it. `kind` is `flag`, `toggle`,
-  `value`, `selection`, `text`, `sprite`, `tint`, `fraction`, `items`, `collection`, `action`, `input`, or `builtin`.
-  `values` lists a value or selection's values or a tint's entries, `colors` a tint's color per entry, `shape` an
-  indexed handle's extents, `initial` a toggle's (`"true"`/`"false"`) or selection's initial value, `selectable` whether
-  a collection marks a selected cell, and `only` the sprites a sprite handle returns, which codegen generates as an enum
-  of those `WindowSprite` constants. Each use names the entry it binds: a `slot`, `sprite_slot`, `item`, `collection`,
-  `input`, `switch`, a region's `click`, the palette a `tint` handle picks from, or the `bar` a `fraction` handle fills.
-  `at` is the index read from an indexed handle, and `value` the value a condition compares with or a click sets. A use
-  is keyed `{id}`, then `[{i}]` per index, `={value}` for a click that sets a value, or `?{value}` for a condition, with
-  `~2`, `~3`, … appended to later uses of the same key. Codegen generates members only from handles and binds every use
-  to its handle's member; an entry no handle uses gets no member.
+  `value`, `selection`, `text`, `sprite`, `tint`, `fraction`, `tooltip`, `items`, `collection`, `action`, `input`, or
+  `builtin`. `values` lists a value or selection's values or a tint's entries, `colors` a tint's color per entry,
+  `shape` an indexed handle's extents, `initial` a toggle's (`"true"`/`"false"`) or selection's initial value,
+  `selectable` whether a collection marks a selected cell, and `only` the sprites a sprite handle returns, which codegen
+  generates as an enum of those `WindowSprite` constants. Each use names the entry it binds: a `slot`, `sprite_slot`,
+  `item`, `collection`, `input`, `switch`, a region's `click`, the palette a `tint` handle picks from, the `bar` a
+  `fraction` handle fills, or a region's live `tooltip`. `at` is the index read from an indexed handle, and `value` the
+  value a condition compares with or a click sets. A use is keyed `{id}`, then `[{i}]` per index, `={value}` for a click
+  that sets a value, or `?{value}` for a condition, with `~2`, `~3`, … appended to later uses of the same key. Codegen
+  generates members only from handles and binds every use to its handle's member; an entry no handle uses gets no
+  member.
 - `switches` is optional on windows and HUDs. At most one case of a switch is active: the case whose `value` the
   switch's binding returns, or none until it is bound. A switch named in a case's `switches` is nested: it and
   everything in its cases are active only while that case is. A case lists only the entries directly inside it. The
@@ -593,7 +597,9 @@ size.
 ```jsonc
 {
   "box_font": "window:hover/box",
-  "box_advances": { "\uE000": 5 }, // the advance of each box glyph that draws anything
+  "box_edges": [12, 12], // the widths of the left and right edges
+  "box_tinted": true, // whether the frame is vanilla's
+  "box_advances": { "\uE000": 13 }, // the advance of each box glyph that draws anything
   "fonts": {
     // Characters by glyph cell size and advance. Fonts draw characters they do not list as `hover/default` does.
     "window:hover/default": [
@@ -606,7 +612,9 @@ size.
 
 - Cells of index 1 start 3 px above the text line; all others start at its top.
 - From U+E000, `box_font` holds 9 glyphs for each of the background and then the frame of the box around a tooltip's
-  only line, its first line, a line between, and its last line: the 4 px left edge, the 4 px right edge, and middles of
-  `2^n` px up to 64. The frame is white, to be colored from `#5000ff` at the first line to `#28007f` at the last.
+  only line, its first line, a line between, and its last line: the left edge, the right edge, and middles of `2^n` px
+  up to 64. The left edge starts 12 px before the text and the right edge ends 12 px after it, like the client's tooltip
+  sprites. With `box_tinted` the frame is white, to be colored from `#5000ff` at the first line to `#28007f` at the
+  last.
 - Every hover font holds the spacers U+F800 + `i` of `2^i` px and U+F820 + `i` of `-2^i` px, for `i` up to 23, and
   U+F840 + `w` of `4095 * w` px, for `w` from 1 to 32.

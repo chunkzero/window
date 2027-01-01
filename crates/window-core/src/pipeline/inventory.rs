@@ -61,7 +61,10 @@ pub(super) fn compile_inventory(
     for region in w.regions.iter().filter(|region| !region.unowned) {
         let path = paths.regions.get(&region.name).map(Vec::as_slice).unwrap_or_default();
         let hover = ctx.hover_entry(w, region)?;
-        let entry = RegionEntry { hover, ..region_entry(&mut claims, region, path)? };
+        let mut entry = RegionEntry { hover, ..region_entry(&mut claims, region, path)? };
+        if let Some(font) = entry.hitbox.as_mut().and_then(|hitbox| hitbox.tooltip_font.as_mut()) {
+            *font = ctx.font_row(font, 0, &format!("the tooltip of {}", region.source))?;
+        }
         entries.regions.insert(region.name.clone(), entry);
     }
     for region in w.regions.iter().filter(|region| region.unowned) {
